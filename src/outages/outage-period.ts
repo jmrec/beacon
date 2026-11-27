@@ -1,4 +1,4 @@
-import { Store } from "@tanstack/store";
+import { z } from "zod";
 import type { OutagePeriod } from "#/outages/types.ts";
 
 export const PERIOD_OPTIONS: { value: OutagePeriod; label: string }[] = [
@@ -12,10 +12,9 @@ export const getPeriodLabel = (period: OutagePeriod): string => {
   return option ? option.label : period;
 };
 
-export const outagePeriodStore = new Store<{ period: OutagePeriod }>({
-  period: "today",
+export const periodSearchSchema = z.object({
+  period: z
+    .enum(["today", "this_week", "last_week"])
+    .default("today")
+    .catch("today"),
 });
-
-export function setOutagePeriod(period: OutagePeriod): void {
-  outagePeriodStore.setState(() => ({ period }));
-}

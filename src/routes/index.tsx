@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useSelector } from "@tanstack/react-store";
 import { useEffect, useMemo } from "react";
 import type { OutageFeed } from "#/outages/types";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import OutageMap from "../components/OutageMap";
 import type { SheetNode } from "../components/sheet.ts";
-import { outagePeriodStore } from "../outages/outage-period";
 import { getResolvedOutageAreas } from "../providers/beneco";
 import { getOutageFeedForMap } from "../providers/beneco/feed";
 
@@ -38,15 +36,16 @@ export const Route = createFileRoute("/")({
 function MapPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const period = useSelector(outagePeriodStore, (s) => s.period);
+  const { period } = search;
 
   const nodes = useMemo<SheetNode[]>(() => parseNodes(search.v), [search.v]);
 
   const setNodes = (next: SheetNode[]) => {
     void navigate({
-      search: {
+      search: (prev) => ({
+        ...prev,
         v: next.length > 0 ? JSON.stringify(next) : undefined,
-      },
+      }),
     });
   };
 

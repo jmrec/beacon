@@ -1,21 +1,29 @@
+import { up } from "up-fetch";
+import { z } from "zod";
 import { env } from "../../env.ts";
 import type { OutagePeriod } from "../../outages/types.ts";
 import type { BenecoRawFeed } from "./types.ts";
+
+const beneco = up(fetch, () => ({
+  timeout: 15_000,
+  retry: {
+    attempts: 2,
+    delay: (ctx) => ctx.attempt * 1000,
+    when: ({ error, response }) =>
+      error !== undefined ||
+      response?.status === 429 ||
+      (response?.status ?? 0) >= 500,
+  },
+}));
+
+const feedSchema = z.array(z.unknown());
 
 async function fetchFeed(
   url: string | undefined,
   period: OutagePeriod,
 ): Promise<unknown[]> {
   if (!url) return [];
-  const response = await fetch(`${url}?period=${period}`);
-  if (!response.ok) {
-    throw new Error(
-      `BENECO request failed: ${response.status} ${response.statusText}`,
-    );
-  }
-  const raw: unknown = await response.json();
-  if (!Array.isArray(raw)) throw new Error("BENECO response must be an array");
-  return raw;
+  return beneco(url, { params: { period }, schema: feedSchema });
 }
 
 export async function fetchBenecoRaw(

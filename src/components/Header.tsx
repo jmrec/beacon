@@ -1,15 +1,13 @@
-import { Link } from "@tanstack/react-router";
-import { useSelector } from "@tanstack/react-store";
-import {
-  outagePeriodStore,
-  PERIOD_OPTIONS,
-  setOutagePeriod,
-} from "#/outages/outage-period.ts";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Header() {
-  const period = useSelector(outagePeriodStore, (s) => s.period);
+  const { period } = useSearch({ from: "__root__" });
+  const navigate = useNavigate();
+  const setPeriod = (next: OutagePeriod) =>
+    void navigate({ to: ".", search: (prev) => ({ ...prev, period: next }) });
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
@@ -54,7 +52,7 @@ export default function Header() {
             <span className="hidden sm:inline">Period</span>
             <select
               value={period}
-              onChange={(e) => setOutagePeriod(e.target.value as OutagePeriod)}
+              onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
               className="h-8 rounded-lg border border-[var(--line)] bg-[var(--surface-strong)] px-2 text-xs font-semibold text-[var(--sea-ink)] outline-none"
               aria-label="Outage period"
             >

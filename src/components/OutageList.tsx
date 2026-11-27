@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useStore } from "@tanstack/react-store";
+import { useSearch } from "@tanstack/react-router";
 import type { ColDef, GridApi } from "ag-grid-community";
 import {
   AllCommunityModule,
@@ -18,7 +18,6 @@ import {
   Zap,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { outagePeriodStore } from "../outages/outage-period";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
@@ -168,7 +167,7 @@ const colDefs: ColDef<OutageRow>[] = [
 ];
 
 export default function OutageList() {
-  const period = useStore(outagePeriodStore, (s) => s.period);
+  const { period } = useSearch({ from: "__root__" });
   const [view, setView] = useState<View>("all");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("all");
