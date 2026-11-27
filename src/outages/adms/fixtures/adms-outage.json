@@ -1,0 +1,754 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+        ]
+      },
+      "properties": {
+        "outage_id": "ADMS_OUTAGE_1",
+        "feederids": ["FEEDER_02", "FEEDER_11", "FEEDER_12", "FEEDER_14"],
+        "device_table": null,
+        "device_type": "Feeder Protection",
+        "device_name": "FEEDER_02, FEEDER_11, FEEDER_12, FEEDER_14",
+        "sectionid": "FEEDER_02, FEEDER_11, FEEDER_12, FEEDER_14",
+        "affected_consumers": 35334,
+        "outage_energy_kwh": 7865377.920000001,
+        "estimated_demand_kw": 18727.09,
+        "feature_count": 10726,
+        "primary_line_count": 3990,
+        "secondary_line_count": 5926,
+        "load_line_count": 0,
+        "service_drop_count": 35334,
+        "area_m2": 53074258.56379154,
+        "outage_details": [
+          {
+            "eta": "4PM",
+            "cause": null,
+            "actions": "Ongoing restoration",
+            "device_id": 8,
+            "updated_at": "2026-09-02T01:08:09.740886+00:00",
+            "device_name": "FEEDER_14",
+            "device_table": "feeder_protection"
+          }
+        ],
+        "label": "35,334 consumers affected",
+        "mode": "outage"
+      }
+    }
+  ],
+  "barangays": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Ambiong BC",
+          "affected_consumers": 5,
+          "overlap_area_m2": 221426.15505767768
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Atok Trail",
+          "affected_consumers": 509,
+          "overlap_area_m2": 1244301.7236289955
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Bakakeng Norte/Sur",
+          "affected_consumers": 822,
+          "overlap_area_m2": 3084904.6086559594
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "BGH Compound",
+          "affected_consumers": 21,
+          "overlap_area_m2": 244552.77193109048
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Cabinet Hill - Teachers Camp",
+          "affected_consumers": 306,
+          "overlap_area_m2": 470288.6277181669
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Camp 7",
+          "affected_consumers": 4059,
+          "overlap_area_m2": 3482286.6895001857
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Camp 8",
+          "affected_consumers": 695,
+          "overlap_area_m2": 40502.31815765494
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Country Club Village",
+          "affected_consumers": 459,
+          "overlap_area_m2": 4832201.879893834
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "DPS Compound",
+          "affected_consumers": 102,
+          "overlap_area_m2": 46500.257492338045
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Engineers Hill",
+          "affected_consumers": 27,
+          "overlap_area_m2": 100973.35880721608
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Gabriela Silang",
+          "affected_consumers": 386,
+          "overlap_area_m2": 75424.03309067481
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Gibraltar",
+          "affected_consumers": 2054,
+          "overlap_area_m2": 744006.813328712
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Greenwater Village",
+          "affected_consumers": 442,
+          "overlap_area_m2": 187831.21480492767
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Happy Hallow",
+          "affected_consumers": 897,
+          "overlap_area_m2": 1200070.1882606228
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Hillside",
+          "affected_consumers": 683,
+          "overlap_area_m2": 121378.25924567178
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Liwanag-Loakan",
+          "affected_consumers": 777,
+          "overlap_area_m2": 863450.2280570396
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Lower Dagsian",
+          "affected_consumers": 550,
+          "overlap_area_m2": 19473.06304541827
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Lualhati Village",
+          "affected_consumers": 326,
+          "overlap_area_m2": 485164.419850716
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Lucnab",
+          "affected_consumers": 617,
+          "overlap_area_m2": 265191.1386576842
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Marcoville",
+          "affected_consumers": 111,
+          "overlap_area_m2": 25337.549005803205
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Military Cut-Off",
+          "affected_consumers": 522,
+          "overlap_area_m2": 544088.181890722
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Mines View Park",
+          "affected_consumers": 519,
+          "overlap_area_m2": 719245.5743582874
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Outlook Drive",
+          "affected_consumers": 849,
+          "overlap_area_m2": 136343.6051105153
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Pacdal",
+          "affected_consumers": 2905,
+          "overlap_area_m2": 1578668.2690132016
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Poliwes",
+          "affected_consumers": 963,
+          "overlap_area_m2": 140317.12741145075
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Pucsusan",
+          "affected_consumers": 187,
+          "overlap_area_m2": 178891.93267577628
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "San Vicente",
+          "affected_consumers": 1873,
+          "overlap_area_m2": 121828.30988317146
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Scout Barrio",
+          "affected_consumers": 465,
+          "overlap_area_m2": 104076.0891392081
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "SLU-SVP Housing",
+          "affected_consumers": 4,
+          "overlap_area_m2": 59581.0526661348
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "South Drive",
+          "affected_consumers": 223,
+          "overlap_area_m2": 430536.66669374984
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Sta. Scholastica",
+          "affected_consumers": 359,
+          "overlap_area_m2": 43628.896099844314
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "St. Joseph Village",
+          "affected_consumers": 265,
+          "overlap_area_m2": 757563.9695449258
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "BAGUIO CITY",
+          "barangay": "Upper Dagsian",
+          "affected_consumers": 191,
+          "overlap_area_m2": 74159.10484708799
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Ampucao",
+          "affected_consumers": 23,
+          "overlap_area_m2": 107588665.47794172
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Gumatdang",
+          "affected_consumers": 404,
+          "overlap_area_m2": 5616017.162379566
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Loacan",
+          "affected_consumers": 110,
+          "overlap_area_m2": 36492737.07749347
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Poblacion IT",
+          "affected_consumers": 18,
+          "overlap_area_m2": 18140301.056709692
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Tuding",
+          "affected_consumers": 2206,
+          "overlap_area_m2": 6729211.999171248
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Ucab",
+          "affected_consumers": 1891,
+          "overlap_area_m2": 5896883.51781615
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "ITOGON",
+          "barangay": "Virac",
+          "affected_consumers": 56,
+          "overlap_area_m2": 8492862.706169177
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "LA TRINIDAD",
+          "barangay": "Ambiong LT",
+          "affected_consumers": 183,
+          "overlap_area_m2": 3579784.6525351177
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "LA TRINIDAD",
+          "barangay": "Bahong",
+          "affected_consumers": 19,
+          "overlap_area_m2": 4650087.437951756
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "LA TRINIDAD",
+          "barangay": "Beckel",
+          "affected_consumers": 288,
+          "overlap_area_m2": 7306139.460535116
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "LA TRINIDAD",
+          "barangay": "Lubas",
+          "affected_consumers": 2,
+          "overlap_area_m2": 4551109.798228038
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "LA TRINIDAD",
+          "barangay": "Shilan",
+          "affected_consumers": 1073,
+          "overlap_area_m2": 7200952.443840095
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "LA TRINIDAD",
+          "barangay": "Tawang",
+          "affected_consumers": 3,
+          "overlap_area_m2": 2640725.998797609
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "MultiPolygon",
+          "coordinates": [
+            [[[120.5, 16.4], [120.6, 16.4], [120.6, 16.5], [120.5, 16.4]]]
+          ]
+        },
+        "properties": {
+          "municipality": "TUBLAY",
+          "barangay": "Caponga",
+          "affected_consumers": 917,
+          "overlap_area_m2": 14435064.262912676
+        }
+      }
+    ]
+  }
+}
