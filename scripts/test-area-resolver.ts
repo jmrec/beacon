@@ -4,7 +4,7 @@ import { type OutageFeed } from "../src/outages/types.ts";
 import {
   resolveOutageAreas,
   tasksFromOutageFeed,
-} from "../src/providers/beneco/resolver.ts";
+} from "../src/resolver/resolver.ts";
 import { benecoProvider } from "../src/providers/beneco/provider.ts";
 
 interface FeedSource {

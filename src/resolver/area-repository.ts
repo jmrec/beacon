@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 
-import { getClient } from "../../db.ts";
+import { getClient } from "../db.ts";
 import { barangays, municipalities } from "./area-schema.ts";
 
 type Municipality = Pick<typeof municipalities.$inferSelect, "id" | "name">;

@@ -1,12 +1,12 @@
 import { type ChatMiddleware, chat, maxIterations } from "@tanstack/ai";
-import { env } from "../../env.ts";
-import { llmEnv } from "../../env-llm.ts";
+import { env } from "../env.ts";
+import { llmEnv } from "./env.ts";
 import {
   createLlmAdapter,
   createLlmModelOptions,
   getActiveLlm,
-} from "../../llm/client.ts";
-import type { Outage, OutageFeed } from "../../outages/types.ts";
+} from "./llm-client.ts";
+import type { Outage, OutageFeed } from "../outages/types.ts";
 import { AreaResolutionWireSchema } from "./area-llm.ts";
 import {
   type AreaResolution,

@@ -12,7 +12,7 @@ import {
   statusKey,
 } from "#/outages/outage-status";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
-import type { Pcode } from "#/providers/beneco/area-types.ts";
+import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import {

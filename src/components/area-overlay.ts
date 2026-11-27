@@ -1,7 +1,7 @@
 import type {
   AreaResolutionOutcome,
   Pcode,
-} from "#/providers/beneco/area-types.ts";
+} from "#/resolver/area-types.ts";
 
 export interface AreaOverlayOutage extends AreaResolutionOutcome {
   ongoing: boolean;

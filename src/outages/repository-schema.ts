@@ -10,7 +10,7 @@ import {
 import type {
   AreaResolution,
   AreaTask,
-} from "../providers/beneco/area-types.ts";
+} from "../resolver/area-types.ts";
 
 export const resolvedOutages = pgTable(
   "resolved_outages",

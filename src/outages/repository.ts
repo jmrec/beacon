@@ -6,7 +6,7 @@ import { env } from "../env.ts";
 import type {
   AreaResolution,
   AreaTask,
-} from "../providers/beneco/area-types.ts";
+} from "../resolver/area-types.ts";
 import { resolvedOutages } from "./repository-schema.ts";
 
 export function fingerprintText(text: string): string {

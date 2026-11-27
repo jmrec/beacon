@@ -8,14 +8,14 @@ import {
   upsertResolvedOutageRows,
 } from "../../outages/repository.ts";
 import type { Outage, OutagePeriod } from "../../outages/types.ts";
-import type { AreaResolutionOutcome } from "./area-types.ts";
+import type { AreaResolutionOutcome } from "../../resolver/area-types.ts";
 import { fetchScheduledFeed, fetchUnscheduledFeed } from "./feed.ts";
 import { benecoProvider } from "./provider.ts";
 import {
   type ResolveTelemetry,
   resolveOutageAreas,
   tasksFromOutageFeed,
-} from "./resolver.ts";
+} from "../../resolver/resolver.ts";
 
 function isOngoing(
   outcome: AreaResolutionOutcome,

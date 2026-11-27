@@ -1,7 +1,7 @@
 import type {
   BarangayAffect,
   MunicipalityAffect,
-} from "#/providers/beneco/area-types.ts";
+} from "#/resolver/area-types.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 
 export type AreaLevel = "barangay" | "city" | "province";

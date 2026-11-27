@@ -1,7 +1,7 @@
 import { createGeminiChat } from "@tanstack/ai-gemini";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { createOpenRouterText } from "@tanstack/ai-openrouter";
-import { llmEnv } from "../env-llm.ts";
+import { llmEnv } from "./env.ts";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-flash";

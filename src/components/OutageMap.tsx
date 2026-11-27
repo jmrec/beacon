@@ -6,7 +6,7 @@ import type {
 } from "maplibre-gl";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
-import type { Pcode } from "#/providers/beneco/area-types.ts";
+import type { Pcode } from "#/resolver/area-types.ts";
 import { env } from "../env";
 import { getPeriodLabel } from "../outages/outage-period";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
