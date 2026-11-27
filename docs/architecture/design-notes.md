@@ -1,135 +1,83 @@
-# Design notes: moving BENECO off the resolver
+# Design notes: BENECO polling and uptime
 
-Status: proposal, not implemented. The LikeC4 model in this directory documents
-the current system; this file records the direction we discussed.
+Status: proposal, not implemented. `model.c4` documents the current system;
+[target.c4](./target.c4) (tagged `#planned`) models this direction. The
+multi-cooperative design is on the `docs/multi-coop-target-architecture`
+branch.
 
 ## Decision
 
-- **BENECO** should use the GIS/ADMS geometry as its area source. No LLM
-  resolution for BENECO.
-- **Other electric cooperatives** keep the resolver. It is a reusable
-  capability, not BENECO-specific logic.
-- The resolver stays in the codebase, but BENECO stops calling it.
+- BENECO only. No LLM resolution, PostGIS, or admin boundaries in the outage
+  logic. The resolver stays in the codebase, but BENECO stops calling it.
+- The TanStack Start server polls ADMS and keeps state in Valkey with AOF.
+  Neon is dropped.
+- Later, closed outages move to Supabase Postgres as plain tables (no PostGIS);
+  Valkey keeps the lock, snapshot, and open outages.
+- No spatial queries: the map renders the ADMS footprint as is, and
+  attribution is set matching.
+- The unit of status is a **feeder–barangay pair**. Feeder and barangay views
+  are groupings of pairs.
+- Uptime is a page inside Beacon, not Gatus or Kener: their UIs assume
+  response times and service-health wording.
+- Valkey over Redis, Dragonfly, or Garnet: BSD-licensed, drop-in Redis
+  clients, and AOF. The workload is too small for throughput to matter.
 
-## Why the merged polygon works for red and green
+## Sources
 
-The `/adms/outages` response gives one merged `MultiPolygon` for the currently
-affected area, plus a `barangays` FeatureCollection with `municipality`,
-`barangay`, `affected_consumers`, and `overlap_area_m2`.
+| Source | Gives | Notes |
+| --- | --- | --- |
+| `/adms/outages?mergePolygons=1&includeBarangays=1` | Merged footprint, `feederids`, affected barangays with `affected_consumers` and `overlap_area_m2` | No CORS; server-side only. `mergePolygons=0` gives per-feeder hulls but no barangays |
+| `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Names match ADMS exactly; ids differ from Beacon's current reference ids |
 
-If we persist that footprint while it is open, the same geometry can drive both
-states:
+## Attribution
 
-- **Red** — the footprint is still present in `/adms/outages`.
-- **Green** — the footprint is no longer present, but it was seen recently and
-  is still inside the selected period.
+ADMS decides whether a barangay is out; the mapping decides which pair.
 
-That gives the map an exact, stored history instead of a re-derived barangay
-approximation. The key is to store the footprint **before** it disappears.
+- Pair (F, B) is **out** when ADMS lists B and F is in `feederids`.
+- A listed barangay with no mapped feeder out is **affected, feeder unknown**.
+- A mapped barangay ADMS does not list stays **up**.
 
-## Open design questions
+Against the sampled outage: 47 barangays listed, 40 attribute cleanly (54
+pairs), 7 have consumers out but no mapped feeder out (e.g. Caponga, 917
+consumers), and 4 FEEDER_14 barangays are mapped but not listed.
 
-### 1. How do we identify a footprint?
+`overlap_area_m2` is shown as is, never as a ratio: the footprint is a buffer
+around lines, and ADMS gives no served area per barangay (Ampucao: 107 km²
+overlap, 23 consumers). `affected_consumers` is shown as a count.
 
-`/adms/outages` returns synthetic ids such as `ADMS_OUTAGE_1` and
-`ADMS_OUTAGE_DEVICE_feeder_protection_1`, not public advisory ids. There is no
-start/end time in the payload, only `outage_details[].updated_at`.
-
-Options:
-
-- **Snapshot identity** — hash the merged geometry (or the feeder set +
-  topology) and treat each distinct footprint as an event. Track `first_seen`
-  and `last_seen`. This needs no public advisory join.
-- **Advisory join** — match on feeder + time window + area text. Feeder labels
-  differ (`FEEDER_14` vs "Feeder 14"), and one advisory can cover several
-  feeders, so this is fuzzy.
-- **Keep them independent** — the map shows grid footprints; the list shows
-  public advisories. The area sheet can show both without a hard foreign key.
-
-Snapshot identity is the simplest and matches the red/green requirement. The
-public advisory link can be added later as an optional association.
-
-### 2. Where do we store it?
-
-A dedicated table is cleaner than overloading `resolved_outages`:
+## Valkey
 
 ```text
-outage_footprints
-  company_id      text
-  footprint_id    text          -- stable hash or generated id
-  geometry        jsonb         -- GeoJSON MultiPolygon
-  barangays       jsonb         -- ADMS barangay intersections
-  consumers       integer
-  first_seen_at   timestamptz
-  last_seen_at    timestamptz
-  restored_at     timestamptz   -- null while open
-  source          text          -- 'adms' | 'resolver'
+pairs          mapping, refreshed daily
+snapshot       latest footprint + barangays (map)
+open:{pair}    start, consumers, feeders
+closed:{pair}  sorted set by start: start, end
+gaps           sorted set: poll failures and stale payloads
 ```
 
-If PostGIS is available, use `geometry(MultiPolygon, 4326)` instead of
-`jsonb`. `resolved_outages` can stay for the resolver path and other
-cooperatives.
+AOF persistence on; trim to the retention window. A `SET NX` lock keeps one
+poller across instances.
 
-### 3. Who captures the footprint?
+## Uptime
 
-If the map only fetches on user request, an outage that opens and closes between
-visits is never stored. A server-side poller (cron / scheduled job) should:
+- States: powered, outage, no data. No partial state per pair.
+- Uptime % excludes no-data time.
+- Resolution is the poll interval; shorter outages are not seen.
 
-1. fetch `/adms/outages?mergePolygons=1&includeBarangays=1` every N minutes;
-2. upsert each footprint and bump `last_seen_at`;
-3. mark footprints missing from the response as restored;
-4. prune restored footprints after the retention window (e.g. the same
-   `today` / `this_week` / `last_week` periods).
+## Payload traps
 
-This also gives the app a health signal when the ADMS endpoint goes stale.
+- **Freshness.** A payload had `updated_at = 2026-09-02` while the public feed
+  was current to 2026-11-17. Stale payloads become gaps, not uptime.
+- `outage_details` is feed-level, identical across features.
+- `outage_id` is a row number (`..._feeder_protection_1..4`), not a stable id;
+  key open outages by pair.
+- `wballoutages.php` returns an error object instead of `[]` on empty days.
+- Primary lines (~19 MB for the service area) are not needed by this design.
+  `adms_energized` is the reliable flag if they are used later; `energized`
+  disagrees on ~2.8k rows.
 
-### 4. What about the resolver for other cooperatives?
+## Open
 
-Keep the current provider seam and add a capability split:
-
-```text
-OutageProvider        -> fetch/parse/normalize advisory text
-AreaResolver          -> text -> municipalities/barangays (LLM)
-GeometrySource        -> ADMS/GIS -> exact footprint (BENECO)
-```
-
-The map overlay should accept either an area resolution or a stored geometry:
-
-```ts
-type OverlayArea =
-  | { kind: "geometry"; geometry: MultiPolygon; barangays: AdmsBarangay[] }
-  | { kind: "resolution"; resolution: AreaResolution };
-```
-
-BENECO uses `geometry`; other co-ops use `resolution`. The UI can keep the
-pcode shading for the resolution path and use the raw polygons for the geometry
-path.
-
-## Operational concerns
-
-- **Freshness.** The payload I pulled had `updated_at = 2026-09-02`, while the
-  public feed was current to 2026-11-17. Do not treat ADMS as live without a
-  freshness check.
-- **CORS.** The GIS API did not return `Access-Control-Allow-Origin` for an
-  `Origin` request. Proxy it through a server function.
-- **Line layer size.** Province-wide primary lines were ~36 MB uncompressed
-  (3.5 MB brotli, 32k features). Lazy-load or simplify; do not put it in the
-  initial payload.
-- **Tile server.** The pcode overlay depends on the boundary tile server, which
-  is currently down during the K3s migration. Geometry footprints can render
-  without it; keep the tile dependency separate from the outage data.
-- **Empty feed shape.** `wballoutages.php` returns an error object on empty
-  days, while `fetchFeed` expects an array. Normalize that before it reaches the
-  list.
-
-## Suggested migration order
-
-1. Add an ADMS server function/proxy and a typed response parser.
-2. Add `outage_footprints` + the poller; verify red/green against the public
-   feed for a few days.
-3. Render geometry footprints on the map; keep the pcode overlay as a fallback
-   for the resolver path.
-4. Switch BENECO's map data path to footprints; stop resolving BENECO outages.
-5. Keep and generalize the resolver for other cooperatives.
-6. Update the area sheet and list so they can show a footprint without a
-   resolved-area join.
+- Poll interval and retention window.
+- Scheduled outages have no geometry in ADMS: list only, or keep the resolver
+  for them.

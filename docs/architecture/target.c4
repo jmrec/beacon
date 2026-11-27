@@ -1,0 +1,140 @@
+model {
+  benecoBarangayApi = externalSystem "BENECO barangay–feeder mapping" {
+    #external #planned
+    technology "HTTPS/JSON · CORS open"
+    description '''
+      api.beneco.com.ph/cwp/barangay.php. 267 barangays with
+      `barangayid`, `barangay`, `municipality`, and a comma-separated `feeder`
+      list (431 feeder–barangay pairs). Names match the ADMS barangays exactly.
+    '''
+  }
+
+  target = system "Beacon — BENECO target" {
+    #planned
+    summary "Poll ADMS, attribute outages to feeder–barangay pairs, keep uptime history in Valkey, and serve the map and an uptime page."
+    description '''
+      No LLM, no Neon, no spatial queries, and no admin boundaries in the
+      outage logic: ADMS gives the footprint, feeders, and affected barangays,
+      and BENECO publishes the barangay–feeder mapping.
+    '''
+
+    server = container "Server" {
+      technology "TanStack Start · Node"
+
+      poller = component "Poller" {
+        technology "interval · Valkey lock"
+        description '''
+          Every N minutes, once across instances: fetch ADMS, attribute, open
+          new outages, close ones that disappeared, and record a gap when the
+          fetch fails or the payload is stale.
+        '''
+      }
+
+      admsClient = component "ADMS client" {
+        technology "fetch · Zod"
+        description '''
+          Server-side only: the GIS API sends no CORS headers. Uses
+          `/adms/outages?mergePolygons=1&includeBarangays=1`; rejects payloads
+          whose `outage_details[].updated_at` is stale.
+        '''
+      }
+
+      mappingClient = component "Mapping client" {
+        technology "fetch · Zod"
+        description "Refreshes the barangay–feeder pairs daily and splits the `feeder` list."
+      }
+
+      attribution = component "Pair attribution" {
+        description '''
+          ADMS decides whether a barangay is out; the mapping decides which
+          pair. A pair (F, B) is out when B is listed and F is in `feederids`.
+          A listed barangay with no mapped feeder out is "affected, feeder
+          unknown". A mapped barangay ADMS does not list stays up.
+        '''
+      }
+
+      mapFn = component "Map overlay" {
+        technology "server function"
+        description "Current footprint polygon plus affected barangays with `affected_consumers`."
+      }
+
+      uptimeFn = component "Uptime" {
+        technology "server function"
+        description "Bars per pair for a window: powered, outage, or no data. Uptime % excludes no-data time."
+      }
+    }
+
+    web = container "Web app" {
+      technology "React · TanStack Router"
+
+      uptimePage = component "Uptime page" {
+        description "Rows per feeder–barangay pair, viewable by feeder or by barangay, linked to the map."
+      }
+    }
+
+    valkey = database "Valkey" {
+      technology "Valkey · AOF persistence"
+      description '''
+        `pairs` (mapping), `snapshot` (latest footprint and barangays),
+        `open:{pair}`, `closed:{pair}` sorted by start, and `gaps`. Trimmed to
+        the retention window. Closed outages move to Supabase Postgres later.
+      '''
+    }
+  }
+
+  target.server.poller -> target.server.admsClient "fetch state"
+  target.server.admsClient -> benecoGisApi "GET /adms/outages" {
+    technology "HTTPS/JSON"
+  }
+  target.server.poller -> target.server.mappingClient "refresh daily"
+  target.server.mappingClient -> benecoBarangayApi "GET barangay.php" {
+    technology "HTTPS/JSON"
+  }
+  target.server.poller -> target.server.attribution "barangays + feederids + pairs"
+  target.server.poller -> target.valkey "write snapshot, open/close, gaps"
+
+  target.server.mapFn -> target.valkey "read snapshot"
+  target.server.uptimeFn -> target.valkey "read pairs, open, closed, gaps"
+
+  beacon.web.map -> target.server.mapFn "getOutageOverlay()"
+  target.web.uptimePage -> target.server.uptimeFn "getUptime({ window })"
+  target.web.uptimePage -> beacon.web.map "links to area"
+  user -> target.web.uptimePage "checks a barangay's history"
+}
+
+views "Target" {
+  view target-containers {
+    title "Target: BENECO polling and uptime"
+    include user, target.server.*, target.web.*, target.valkey
+    include beacon.web.map, benecoGisApi, benecoBarangayApi
+    autoLayout LeftRight
+  }
+
+  dynamic view target-poll {
+    title "Target: one poll cycle"
+    variant sequence
+
+    target.server.poller -> target.valkey "acquire lock"
+    target.server.poller -> target.server.admsClient "fetch state"
+    target.server.admsClient -> benecoGisApi "GET /adms/outages?mergePolygons=1&includeBarangays=1"
+    target.server.admsClient <- benecoGisApi "footprint, feederids, barangays"
+    target.server.poller <- target.server.admsClient "fresh payload, or stale → gap"
+    target.server.poller -> target.server.attribution "barangays + feederids + pairs"
+    target.server.poller <- target.server.attribution "pairs out, barangays with feeder unknown"
+    target.server.poller -> target.valkey "write snapshot, open new, close missing"
+  }
+
+  dynamic view target-read {
+    title "Target: map and uptime reads"
+    variant sequence
+
+    user -> beacon.web.map "opens /"
+    beacon.web.map -> target.server.mapFn "getOutageOverlay()"
+    target.server.mapFn -> target.valkey "read snapshot"
+    beacon.web.map <- target.server.mapFn "footprint + affected barangays"
+    user -> target.web.uptimePage "opens uptime"
+    target.web.uptimePage -> target.server.uptimeFn "getUptime({ window })"
+    target.server.uptimeFn -> target.valkey "read pairs, open, closed, gaps"
+    target.web.uptimePage <- target.server.uptimeFn "bars per pair"
+  }
+}

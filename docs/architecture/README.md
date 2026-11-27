@@ -4,9 +4,13 @@ LikeC4 model of the system **as it exists today**. It documents the current
 BENECO-only pipeline: public advisories → LLM area resolution → durable cache →
 map overlay and outage list.
 
-The model is intentionally current-state. The proposed BENECO geometry path is
-described in [design-notes.md](./design-notes.md), and `benecoGisApi` appears in
-the context view as a dashed, not-yet-integrated candidate.
+`model.c4` is intentionally current-state. The proposed BENECO refactor —
+poll ADMS from the server, attribute outages to feeder–barangay pairs, keep
+uptime history in Valkey — is modelled in `target.c4` and tagged `#planned`.
+[design-notes.md](./design-notes.md) records the reasoning. The multi-cooperative
+design lives on the `docs/multi-coop-target-architecture` branch.
+`benecoGisApi` still appears in the current-state context view as a dashed,
+not-yet-integrated candidate.
 
 ## Run
 
@@ -14,11 +18,37 @@ the context view as a dashed, not-yet-integrated candidate.
 pnpm c4:dev       # preview at http://localhost:5173
 pnpm c4:build     # static build
 pnpm c4:validate  # syntax + semantic check
+pnpm c4:check     # run the docs guard against the working tree
 ```
 
-`--no-use-dot` is set in the scripts so the model uses LikeC4's WASM layouter
-(the devcontainer does not install Graphviz). Remove the flag if you have
-Graphviz and prefer its layout.
+If Graphviz is not installed (e.g. the devcontainer), append `--no-use-dot` to
+the LikeC4 commands; the model then uses LikeC4's WASM layouter.
+
+## Agent docs guard
+
+The guard is model-agnostic and lives in
+[`.agents/hooks/likec4-docs/`](../../.agents/hooks/likec4-docs/). Any harness
+can run `hook.mjs` directly; the per-agent files are only adapters:
+
+- **AGENTS.md-aware agents** (DSH, Codex, etc.) load the `Architecture docs
+  (LikeC4)` section from [`AGENTS.md`](../../AGENTS.md) with every session.
+- **Claude Code** runs the `PostToolUse` hook in
+  [`.claude/settings.json`](../../.claude/settings.json) after `Edit` / `Write`;
+  it calls the hook with `--claude` and injects a reminder only when source
+  changed without a `docs/architecture/` update.
+- **Manual / CI**: `pnpm c4:check` uses the `--all` mode and exits 1 on the
+  same condition.
+
+Bypass the manual check with:
+
+```bash
+C4_ALLOW_STALE_DOCS=1 pnpm c4:check
+```
+
+The hook is a reminder, not a generator: it cannot infer the model change.
+When it fires, update `model.c4` or `views.c4` and run `pnpm c4:validate`.
+It deliberately does not run `likec4 format`, which rewrites `'''` to `"""` and
+creates needless quote churn.
 
 ## Views
 
@@ -32,6 +62,9 @@ Graphviz and prefer its layout.
 | `resolve-flow` | Sequence: cold-cache resolution from feed to rendered map |
 | `browse-area` | Sequence: client-side area drill-down |
 | `deployment-production` | Current Docker/Compose deployment, managed Neon, and external APIs |
+| `target-containers` | Target: poller, clients, Valkey, map and uptime reads |
+| `target-poll` | Sequence: one poll cycle |
+| `target-read` | Sequence: map and uptime reads |
 
 ## Current flow
 

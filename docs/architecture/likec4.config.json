@@ -1,7 +1,7 @@
 {
   "$schema": "https://likec4.dev/schemas/config.json",
   "name": "beacon",
-  "title": "Beacon — current system",
+  "title": "Beacon — current and target",
   "exclude": ["**/node_modules/**", "**/dist/**", "**/.likec4/**"],
   "manualLayouts": {
     "outDir": ".likec4"

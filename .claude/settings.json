@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agents/hooks/likec4-docs/hook.mjs --claude"
+          }
+        ]
+      }
+    ]
+  }
+}

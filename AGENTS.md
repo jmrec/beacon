@@ -230,3 +230,16 @@ tanstackIntent:
     run: "pnpm dlx @tanstack/intent@latest load dotenv#dotenvx"
     for: "Use dotenvx to run commands with environment variables, manage multiple .env files, expand variables, and encrypt env files for safe commits and CI/CD."
 <!-- intent-skills:end -->
+
+<!-- architecture-docs:start -->
+## Architecture docs (LikeC4)
+
+When a change affects routes, providers, server functions, data stores,
+external integrations, or deployment, update `docs/architecture/model.c4` or
+`docs/architecture/views.c4` in the same turn and run `pnpm c4:validate`.
+If the change has no architectural impact, say so explicitly.
+
+The model-agnostic hook lives in `.agents/hooks/likec4-docs/`; every model can
+run it directly. Claude Code wires it through `.claude/settings.json`, and
+`pnpm c4:check` is the manual/CI entry point.
+<!-- architecture-docs:end -->
