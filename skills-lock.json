@@ -13,6 +13,13 @@
       "skillPath": "skills/ag-update/SKILL.md",
       "computedHash": "8419b66c52e36abf26d480522571217bfd70d9a6f1db2caf90fa53e98d002235"
     },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "commit": "2fc5e1459efbbf06d92c7306517c286bf12490cf",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "ba5494cb853df34dc3284176083f954829717c42474107d5d01934b2f43930b4"
+    },
     "likec4-dsl": {
       "source": "likec4.dev",
       "sourceUrl": "https://likec4.dev/",
