@@ -127,33 +127,18 @@ importers:
       '@tanstack/ai':
         specifier: 1.4.0
         version: 1.4.0(zod@4.5.4)
-      '@tanstack/ai-anthropic':
-        specifier: 1.1.1
-        version: 1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(zod@4.5.4)
-      '@tanstack/ai-client':
-        specifier: 1.1.0
-        version: 1.1.0(zod@4.5.4)
       '@tanstack/ai-gemini':
         specifier: 1.2.2
         version: 1.2.2(@tanstack/ai@1.4.0(zod@4.5.4))(supports-color@7.2.0)
-      '@tanstack/ai-ollama':
-        specifier: 1.1.1
-        version: 1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))
       '@tanstack/ai-openai':
         specifier: 1.1.1
         version: 1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4)
       '@tanstack/ai-openrouter':
         specifier: ^0.19.8
         version: 0.19.8(@tanstack/ai@1.4.0(zod@4.5.4))
-      '@tanstack/ai-react':
-        specifier: 1.0.2
-        version: 1.0.2(@tanstack/ai@1.4.0(zod@4.5.4))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.5.4)
       '@tanstack/markdown':
         specifier: ^0.0.13
         version: 0.0.13(react@19.2.8)
-      '@tanstack/match-sorter-utils':
-        specifier: 9.2.6
-        version: 9.2.6
       '@tanstack/react-devtools':
         specifier: 0.10.14
         version: 0.10.14(@types/react-dom@19.2.5(@types/react@19.2.18))(@types/react@19.2.18)(csstype@3.2.3)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(solid-js@1.9.15)
@@ -175,15 +160,9 @@ importers:
       '@tanstack/react-start':
         specifier: 1.169.5
         version: 1.169.5(esbuild@0.28.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(rolldown@1.2.19)(supports-color@7.2.0)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12))
-      '@tanstack/react-store':
-        specifier: 0.11.2
-        version: 0.11.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tanstack/react-table':
         specifier: ^9.2.4
         version: 9.2.4(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@tanstack/store':
-        specifier: 0.11.2
-        version: 0.11.2
       ag-grid-community:
         specifier: ^36.1.0
         version: 36.1.0
@@ -301,7 +280,7 @@ importers:
         version: 0.0.2
       likec4:
         specifier: ^1.61.0
-        version: 1.61.0(@rolldown/plugin-babel@0.2.3(@babel/core@7.29.7(supports-color@7.2.0))(@babel/runtime@7.29.7)(rolldown@1.2.19)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)))(@tanstack/ai-anthropic@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(zod@4.5.4))(@tanstack/ai-gemini@1.2.2(@tanstack/ai@1.4.0(zod@4.5.4))(supports-color@7.2.0))(@tanstack/ai-ollama@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4)))(@tanstack/ai-openai@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4))(@tanstack/ai-openrouter@0.19.8(@tanstack/ai@1.4.0(zod@4.5.4)))(@tanstack/ai@1.4.0(zod@4.5.4))(@types/node@22.20.1)(@types/react@19.2.18)(babel-plugin-react-compiler@1.0.0)(esbuild@0.28.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tsx@4.23.12)
+        version: 1.61.0(@rolldown/plugin-babel@0.2.3(@babel/core@7.29.7(supports-color@7.2.0))(@babel/runtime@7.29.7)(rolldown@1.2.19)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)))(@tanstack/ai-gemini@1.2.2(@tanstack/ai@1.4.0(zod@4.5.4))(supports-color@7.2.0))(@tanstack/ai-openai@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4))(@tanstack/ai-openrouter@0.19.8(@tanstack/ai@1.4.0(zod@4.5.4)))(@tanstack/ai@1.4.0(zod@4.5.4))(@types/node@22.20.1)(@types/react@19.2.18)(babel-plugin-react-compiler@1.0.0)(esbuild@0.28.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tsx@4.23.12)
       tsx:
         specifier: ^4.21.0
         version: 4.23.12
@@ -321,15 +300,6 @@ packages:
     resolution: {integrity: sha512-yCRhsQvb4+lmGMrDsi4TOJxqKpm/kb3H64wwL+Z90jNVrkhy17RErfzsNgybfbjNKLM0nenEDYDVJsZHJJSigQ==}
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
-    peerDependenciesMeta:
-      zod:
-        optional: true
-
-  '@anthropic-ai/sdk@0.135.0':
-    resolution: {integrity: sha512-WWrdL57JhU5KoynpTjt9GXK6k7ud9nPw2uw/Trn+oBXh6s0KpjhAccWZm2Qxw08ARYG1UDQj5iC+JO42j1rt/g==}
-    hasBin: true
-    peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
     peerDependenciesMeta:
       zod:
         optional: true
@@ -2114,9 +2084,6 @@ packages:
     peerDependencies:
       solid-js: ^1.6.12
 
-  '@stablelib/base64@1.0.1':
-    resolution: {integrity: sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ==}
-
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
@@ -2239,18 +2206,6 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tanstack/ai-anthropic@1.1.1':
-    resolution: {integrity: sha512-pQvU543yZ+HoLvuInTqx9xe93hWu0nBYyPPkXtsUQOBF2yO+aAfTyJpBZE9zz6EO2t/s5uVVJFq1BBwiNYOFag==}
-    peerDependencies:
-      '@anthropic-ai/vertex-sdk': ^0.19.0
-      '@tanstack/ai': ^1.2.0
-    peerDependenciesMeta:
-      '@anthropic-ai/vertex-sdk':
-        optional: true
-
-  '@tanstack/ai-client@1.1.0':
-    resolution: {integrity: sha512-XMTdKzB9JG851Sztd/ywaL9D9Mw5DS87nV2i+5/Yq9dT+JKMcGoXCriztyO+djwxHu5ZGY32o9o29zbMMBo9VQ==}
-
   '@tanstack/ai-event-client@1.0.1':
     resolution: {integrity: sha512-IURnn4oRKJbtbAuC3GcXRcuKHi8DrPmwuACqaTq6ApSGlyJyHhq0NTksKEmzql2Z12+njFjsKSXG9c7UbSHTxg==}
 
@@ -2258,11 +2213,6 @@ packages:
     resolution: {integrity: sha512-TvPtHF2aajwgXIxsZKBIeQYT/X5Da3ZvTQgwpIX4blh/BCnC7N/4hs2Q3JG0r4IqIFToJSNfohoSVNBxpFTajg==}
     peerDependencies:
       '@tanstack/ai': ^1.4.0
-
-  '@tanstack/ai-ollama@1.1.1':
-    resolution: {integrity: sha512-mxWIZp/1p2Q4+ctbjQVAq1fkExpLpOTT1TRsQcWJM1HObc/4W12SV2b3oQfmL8BoMq61LWrj+s6Sv0JVCwxBsw==}
-    peerDependencies:
-      '@tanstack/ai': ^1.3.0
 
   '@tanstack/ai-openai@1.1.1':
     resolution: {integrity: sha512-IzieUf8FmAaZOVV4ADM3PrL0W7GQ+SPB1BOLHU/EG+cVGcg+KuunlflNrjJJB7pcvJTZUoOhgBn2ljn8NH4mdw==}
@@ -2273,20 +2223,6 @@ packages:
     resolution: {integrity: sha512-8IMeeEpzrYOVSVbXA6HV6cge0aZ0IkSiLFDUmGlx8wxrjZKJGgBzuRO7ThEy23/c1EQF8QlnfkUbTNnpqfDhYw==}
     peerDependencies:
       '@tanstack/ai': ^0.53.0
-
-  '@tanstack/ai-react@1.0.2':
-    resolution: {integrity: sha512-c4khP6tKUVWUI0rehUuBSJTGJ2lH99qvdkxT6aBxmvhZVCps3icJYso0PCXJTCwEadML3k8j3+7o6159cu42/A==}
-    peerDependencies:
-      '@mcp-ui/client': ^7
-      '@tanstack/ai': ^1.1.0
-      '@types/react': '>=18.0.0'
-      react: '>=18.0.0'
-      react-dom: '>=18.0.0'
-    peerDependenciesMeta:
-      '@mcp-ui/client':
-        optional: true
-      react-dom:
-        optional: true
 
   '@tanstack/ai-utils@0.4.0':
     resolution: {integrity: sha512-xqvAgPJkIuGk1m+jZKyb7vBTQIaBmUD9EVzlPkDWWMp80n69uwL0TnBZCVk+OwL9goTQiFy648dnBfLsiJgl6A==}
@@ -3229,9 +3165,6 @@ packages:
   fast-json-patch@3.1.1:
     resolution: {integrity: sha512-vf6IHUX2SBcA+5/+4883dsIjpBTqmfBjmYiWK1savxQmFk4JfBMLa7ynTYOs1Rolp/T1betJxHiGD3g1Mn8lUQ==}
 
-  fast-sha256@1.3.0:
-    resolution: {integrity: sha512-n11RGP/lrWEFI/bWdygLxhI+pVeo1ZYIVwvvPkW7azl/rOy+F3HYRZ2K5zeE9mmkhQppyv9sQFx0JM9UabnpPQ==}
-
   fdir@6.4.0:
     resolution: {integrity: sha512-3oB133prH1o4j/L5lLW7uOCF1PlD+/It2L0eL/iAqWMB91RBbqTewABqxhj0ibBd90EEmWZq7ntIWzVaWcXTGQ==}
     peerDependencies:
@@ -3460,10 +3393,6 @@ packages:
 
   json-bigint@1.0.0:
     resolution: {integrity: sha512-SiPv/8VpZuWbvLSMtTDU8hEfrZWg/mH/nV/b4o0CYbSxu1UIQPLdwKOCIyLQX+VIPO5vrLX3i8qtqFyhdPSUSQ==}
-
-  json-schema-to-ts@3.1.1:
-    resolution: {integrity: sha512-+DWg8jCJG2TEnpy7kOm/7/AxaYoaRbjVB4LFZLySZlWn8exGs3A4OLJR966cVvU26N7X9TWxl+Jsw7dzAqKT6g==}
-    engines: {node: '>=16'}
 
   json-stringify-pretty-compact@4.0.0:
     resolution: {integrity: sha512-3CNZ2DnrpByG9Nqj6Xo8vqbjT4F6N+tb4Gb28ESAZjYZ5yqvmc56J+/kuIwkaAMOyblTQhUW7PxMkUb8Q36N3Q==}
@@ -3944,9 +3873,6 @@ packages:
   ohash@2.0.12:
     resolution: {integrity: sha512-65S/5gk9YSsaRjcyf7Nfa6h/d3E8/1gslpXfI4W7Dxn/oap8IKRuNT5VXkLQ1YFKIEg4apRY4Pj6aiwFzrDdmw==}
 
-  ollama@0.6.3:
-    resolution: {integrity: sha512-KEWEhIqE5wtfzEIZbDCLH51VFZ6Z3ZSa6sIOg/E/tBV8S51flyqBOXi+bRxlOYKDf8i327zG9eSTb8IJxvm3Zg==}
-
   open@10.2.0:
     resolution: {integrity: sha512-YgBpdJHPyQ2UE5x+hlSXcnejzAvD0b22U2OuAP+8OnlJT+PjWPxtgmGqKKc+RgTM63U9gN0YzrYc71R2WT/hTA==}
     engines: {node: '>=18'}
@@ -4331,9 +4257,6 @@ packages:
     engines: {node: '>=20.16.0'}
     hasBin: true
 
-  standardwebhooks@1.1.1:
-    resolution: {integrity: sha512-bCbX9ZEyFkWPsRz7Bl3NuQUJohmwGSev/yhr7vhaGPlc4AfIrspIRa6cPTBuI1ItmrTDJ4d/S2hCsfe4+vQGnQ==}
-
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
@@ -4427,9 +4350,6 @@ packages:
 
   trough@2.2.0:
     resolution: {integrity: sha512-tmMpK00BjZiUyVyvrBK7knerNgmgvcV/KLVyuma/SC+TQN167GrMRciANTz09+k3zW8L8t60jWO1GpfkZdjTaw==}
-
-  ts-algebra@2.0.0:
-    resolution: {integrity: sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==}
 
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
@@ -4807,9 +4727,6 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
-  whatwg-fetch@3.6.20:
-    resolution: {integrity: sha512-EqhiFU6daOA8kpjOWTL0olhVOF3i7OrFzSYiGsEMB8GcXS+RrzauAERX65xMeNWVqxA6HXH2m69Z9LaKKdisfg==}
-
   why-is-node-running@3.2.1:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
     engines: {node: '>=20.11'}
@@ -4886,14 +4803,6 @@ packages:
 snapshots:
 
   '@ag-ui/core@1.0.0(zod@4.5.4)':
-    optionalDependencies:
-      zod: 4.5.4
-
-  '@anthropic-ai/sdk@0.135.0(zod@4.5.4)':
-    dependencies:
-      '@opentelemetry/api': 1.10.0
-      json-schema-to-ts: 3.1.1
-      standardwebhooks: 1.1.1
     optionalDependencies:
       zod: 4.5.4
 
@@ -4974,7 +4883,8 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.8
 
-  '@babel/runtime@7.29.7': {}
+  '@babel/runtime@7.29.7':
+    optional: true
 
   '@babel/template@7.29.7':
     dependencies:
@@ -6449,8 +6359,6 @@ snapshots:
     dependencies:
       solid-js: 1.9.15
 
-  '@stablelib/base64@1.0.1': {}
-
   '@standard-schema/spec@1.1.0': {}
 
   '@swc/helpers@0.5.23':
@@ -6536,24 +6444,6 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)
 
-  '@tanstack/ai-anthropic@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(zod@4.5.4)':
-    dependencies:
-      '@anthropic-ai/sdk': 0.135.0(zod@4.5.4)
-      '@tanstack/ai': 1.4.0(zod@4.5.4)
-      '@tanstack/ai-utils': 1.1.0
-    transitivePeerDependencies:
-      - zod
-
-  '@tanstack/ai-client@1.1.0(zod@4.5.4)':
-    dependencies:
-      '@tanstack/ai': 1.4.0(zod@4.5.4)
-      '@tanstack/ai-event-client': 1.0.1
-      '@tanstack/ai-utils': 1.1.0
-      '@tanstack/store': 0.11.2
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-      - zod
-
   '@tanstack/ai-event-client@1.0.1':
     dependencies:
       '@tanstack/devtools-event-client': 0.4.4
@@ -6569,12 +6459,6 @@ snapshots:
       - bufferutil
       - supports-color
       - utf-8-validate
-
-  '@tanstack/ai-ollama@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))':
-    dependencies:
-      '@tanstack/ai': 1.4.0(zod@4.5.4)
-      '@tanstack/ai-utils': 1.1.0
-      ollama: 0.6.3
 
   '@tanstack/ai-openai@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4)':
     dependencies:
@@ -6595,20 +6479,6 @@ snapshots:
       '@openrouter/sdk': 0.13.20
       '@tanstack/ai': 1.4.0(zod@4.5.4)
       '@tanstack/ai-utils': 0.4.0
-
-  '@tanstack/ai-react@1.0.2(@tanstack/ai@1.4.0(zod@4.5.4))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.5.4)':
-    dependencies:
-      '@tanstack/ai': 1.4.0(zod@4.5.4)
-      '@tanstack/ai-client': 1.1.0(zod@4.5.4)
-      '@tanstack/markdown': 0.0.13(react@19.2.8)
-      '@types/react': 19.2.18
-      react: 19.2.8
-    optionalDependencies:
-      react-dom: 19.2.8(react@19.2.8)
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-      - octane
-      - zod
 
   '@tanstack/ai-utils@0.4.0': {}
 
@@ -7504,8 +7374,6 @@ snapshots:
 
   fast-json-patch@3.1.1: {}
 
-  fast-sha256@1.3.0: {}
-
   fdir@6.4.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
@@ -7751,11 +7619,6 @@ snapshots:
     dependencies:
       bignumber.js: 9.3.1
 
-  json-schema-to-ts@3.1.1:
-    dependencies:
-      '@babel/runtime': 7.29.7
-      ts-algebra: 2.0.0
-
   json-stringify-pretty-compact@4.0.0: {}
 
   json5@2.2.3: {}
@@ -7876,7 +7739,7 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  likec4@1.61.0(@rolldown/plugin-babel@0.2.3(@babel/core@7.29.7(supports-color@7.2.0))(@babel/runtime@7.29.7)(rolldown@1.2.19)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)))(@tanstack/ai-anthropic@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(zod@4.5.4))(@tanstack/ai-gemini@1.2.2(@tanstack/ai@1.4.0(zod@4.5.4))(supports-color@7.2.0))(@tanstack/ai-ollama@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4)))(@tanstack/ai-openai@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4))(@tanstack/ai-openrouter@0.19.8(@tanstack/ai@1.4.0(zod@4.5.4)))(@tanstack/ai@1.4.0(zod@4.5.4))(@types/node@22.20.1)(@types/react@19.2.18)(babel-plugin-react-compiler@1.0.0)(esbuild@0.28.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tsx@4.23.12):
+  likec4@1.61.0(@rolldown/plugin-babel@0.2.3(@babel/core@7.29.7(supports-color@7.2.0))(@babel/runtime@7.29.7)(rolldown@1.2.19)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)))(@tanstack/ai-gemini@1.2.2(@tanstack/ai@1.4.0(zod@4.5.4))(supports-color@7.2.0))(@tanstack/ai-openai@1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4))(@tanstack/ai-openrouter@0.19.8(@tanstack/ai@1.4.0(zod@4.5.4)))(@tanstack/ai@1.4.0(zod@4.5.4))(@types/node@22.20.1)(@types/react@19.2.18)(babel-plugin-react-compiler@1.0.0)(esbuild@0.28.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tsx@4.23.12):
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@hpcc-js/wasm-graphviz': 1.29.2
@@ -7903,9 +7766,7 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       '@tanstack/ai': 1.4.0(zod@4.5.4)
-      '@tanstack/ai-anthropic': 1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(zod@4.5.4)
       '@tanstack/ai-gemini': 1.2.2(@tanstack/ai@1.4.0(zod@4.5.4))(supports-color@7.2.0)
-      '@tanstack/ai-ollama': 1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))
       '@tanstack/ai-openai': 1.1.1(@tanstack/ai@1.4.0(zod@4.5.4))(ws@8.21.3)(zod@4.5.4)
       '@tanstack/ai-openrouter': 0.19.8(@tanstack/ai@1.4.0(zod@4.5.4))
     transitivePeerDependencies:
@@ -8442,10 +8303,6 @@ snapshots:
 
   ohash@2.0.12: {}
 
-  ollama@0.6.3:
-    dependencies:
-      whatwg-fetch: 3.6.20
-
   open@10.2.0:
     dependencies:
       default-browser: 5.5.1
@@ -8903,11 +8760,6 @@ snapshots:
 
   srvx@1.0.5: {}
 
-  standardwebhooks@1.1.1:
-    dependencies:
-      '@stablelib/base64': 1.0.1
-      fast-sha256: 1.3.0
-
   std-env@4.3.0: {}
 
   streamdown@2.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@7.2.0):
@@ -9012,8 +8864,6 @@ snapshots:
   trim-lines@3.0.1: {}
 
   trough@2.2.0: {}
-
-  ts-algebra@2.0.0: {}
 
   tslib@2.8.1: {}
 
@@ -9211,8 +9061,6 @@ snapshots:
   web-streams-polyfill@3.3.3: {}
 
   webpack-virtual-modules@0.6.2: {}
-
-  whatwg-fetch@3.6.20: {}
 
   why-is-node-running@3.2.1: {}
 

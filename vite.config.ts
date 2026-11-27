@@ -21,11 +21,7 @@ const config = defineConfig({
         ignore: { components: [/AgGrid/i] },
       },
     }),
-    nitro({
-      rollupConfig: {
-        external: [/^@sentry\//],
-      },
-    }),
+    nitro(),
     neon,
     tailwindcss(),
     tanstackStart(),
