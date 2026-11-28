@@ -7,10 +7,7 @@ import {
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
-import type {
-  AreaResolution,
-  AreaTask,
-} from "../resolver/area-types.ts";
+import type { AreaResolution, AreaTask } from "../resolver/area-types.ts";
 
 export const resolvedOutages = pgTable(
   "resolved_outages",

@@ -3,10 +3,7 @@ import { inArray, notInArray, sql } from "drizzle-orm";
 import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import { getClient } from "../db.ts";
 import { env } from "../env.ts";
-import type {
-  AreaResolution,
-  AreaTask,
-} from "../resolver/area-types.ts";
+import type { AreaResolution, AreaTask } from "../resolver/area-types.ts";
 import { resolvedOutages } from "./repository-schema.ts";
 
 export function fingerprintText(text: string): string {

@@ -1,11 +1,5 @@
 import { type ChatMiddleware, chat, maxIterations } from "@tanstack/ai";
 import { env } from "../env.ts";
-import { llmEnv } from "./env.ts";
-import {
-  createLlmAdapter,
-  createLlmModelOptions,
-  getActiveLlm,
-} from "./llm-client.ts";
 import type { Outage, OutageFeed } from "../outages/types.ts";
 import { AreaResolutionWireSchema } from "./area-llm.ts";
 import {
@@ -14,6 +8,12 @@ import {
   type AreaTask,
   parseAreaResolution,
 } from "./area-types.ts";
+import { llmEnv } from "./env.ts";
+import {
+  createLlmAdapter,
+  createLlmModelOptions,
+  getActiveLlm,
+} from "./llm-client.ts";
 import { areaResolverTools } from "./tools.ts";
 
 const SYSTEM_PROMPT = `Map BENECO outage "affected area" text to affected municipalities/barangays from a reference dataset. Output ONE object: municipalities[] + unresolved[].

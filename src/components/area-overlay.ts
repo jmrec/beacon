@@ -1,7 +1,4 @@
-import type {
-  AreaResolutionOutcome,
-  Pcode,
-} from "#/resolver/area-types.ts";
+import type { AreaResolutionOutcome, Pcode } from "#/resolver/area-types.ts";
 
 export interface AreaOverlayOutage extends AreaResolutionOutcome {
   ongoing: boolean;
