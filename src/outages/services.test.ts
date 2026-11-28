@@ -39,7 +39,7 @@ async function seededStore() {
     pairs: await mapping.fetchPairs(),
     refreshedAt: NOW,
   });
-  await store.markCoverageStart(iso("2026-10-01T00:00:00Z"));
+  await store.extendCoverage(iso("2026-10-01T00:00:00Z"));
   return store;
 }
 
@@ -244,7 +244,7 @@ describe("UptimeService", () => {
       pairs: (await store.loadPairs())?.pairs ?? [],
       refreshedAt: NOW,
     });
-    await fresh.markCoverageStart(iso("2026-11-27T13:00:00Z"));
+    await fresh.extendCoverage(iso("2026-11-27T13:00:00Z"));
     const row = feeder(
       await new UptimeService({ store: fresh, clock }).getUptime("24h"),
       "FEEDER_03",
@@ -256,7 +256,7 @@ describe("UptimeService", () => {
 
   it("keeps a known outage visible before coverage began", async () => {
     const fresh = new InMemoryOutageStore({ clock });
-    await fresh.markCoverageStart(iso("2026-11-27T13:00:00Z"));
+    await fresh.extendCoverage(iso("2026-11-27T13:00:00Z"));
     await fresh.upsertAdvisories([
       advisory({
         id: 5,

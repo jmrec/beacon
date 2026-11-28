@@ -43,8 +43,10 @@ export class InMemoryOutageStore implements OutageStore {
     return this.pairSet ? structuredClone(this.pairSet) : null;
   }
 
-  async markCoverageStart(at: Date): Promise<void> {
-    this.coverageStart ??= new Date(at);
+  async extendCoverage(from: Date): Promise<void> {
+    if (!this.coverageStart || from < this.coverageStart) {
+      this.coverageStart = new Date(from);
+    }
   }
 
   async loadCoverageStart(): Promise<Date | null> {

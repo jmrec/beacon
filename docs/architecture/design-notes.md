@@ -64,12 +64,45 @@ consumers), and 4 FEEDER_14 barangays are mapped but not listed.
 around lines, and ADMS gives no served area per barangay (Ampucao: 107 km²
 overlap, 23 consumers). `affected_consumers` is shown as a count.
 
+## Map overlay and crosswalk
+
+The map shades by `adm4_pcode` from the PMTiles file, but the mapping API only
+gives BENECO's own `barangayid`. `src/outages/crosswalk/` bridges them:
+`tile-barangays.json` holds the 269 barangays in the tiles (pcode, name, city),
+and `overrides.json` pins 31 names that do not match.
+
+- Match by city and barangay name, ignoring case, punctuation, word order, and
+  `Sto.`/`Sta.`. `Poblacion XX` matches the city's single poblacion tile.
+- 264 of 267 BENECO barangays match. Unmatched: Suyoc (Mankayan), Sto.
+  Nino-Slaughter Compound and Bakakeng Norte/Sur (Baguio). They are shown as
+  unresolved text, not shaded. A name that matches two tiles is also left
+  unmatched.
+- Judgement calls in the overrides: Sto. Rosario Valley to Santo Rosario,
+  Phil-Am Compound to Phil-Am, DPS Compound to DPS Area. Revisit if wrong.
+- Regenerate `tile-barangays.json` when the tiles change: decode the `barangay`
+  layer of every tile at zoom 11, 13, and 14 with `@maplibre/mlt` and collect
+  `adm4_pcode`, `adm4_name`, `adm3_pcode`, `adm3_name`.
+
+`getOutageOverlay({ period })` returns the shape the map already consumes
+(`AreaOverlayOutage`), one entry per advisory:
+
+- `ongoing` is true while the advisory is downtime now. This includes a
+  scheduled advisory inside its window. `resolvedRecently` is true for a
+  restored unscheduled advisory overlapping the period; completed scheduled
+  ones are not shaded.
+- Every barangay on the advisory's feeder is listed with scope `partial` and
+  confidence `medium`, because a feeder does not mean the whole barangay is out.
+  Unmapped feeders and unmatched barangays go to `unresolved`.
+- The period is the selected range in Philippine time (`today`, Monday-based
+  `this_week`, previous Monday to Sunday for `last_week`).
+
 ## Valkey
 
 ```text
 advisory:{kind}:{id}  JSON advisory (kind is unscheduled or scheduled)
 advisories:index      sorted set, score = start time ms (0 if unknown)
 advisories:open       set of ongoing advisory ids
+coverage:start        earliest time the feeds cover; only moves earlier
 pairs                 feeder-barangay pairs + refreshedAt, refreshed daily
 snapshot              latest ADMS payload (optional footprint)
 gaps                  sorted set, score = time: failed or stale fetches
@@ -98,7 +131,22 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
 - An unscheduled advisory is downtime from `timeoff` until `timerestored`, or
   until now while ongoing. One whose times contradict each other
   (`timesConsistent: false`) is not counted.
-- Uptime % excludes no-data time.
+- A scheduled advisory that has finished still counts as downtime for the time
+  it ran; it is only "completed" for display.
+- No data: time before coverage, and time inside poll gaps (a gap covers the
+  poll interval before it). Coverage starts at the earliest period fetched, e.g.
+  the Monday of last week, because a successful `last_week` fetch covers that
+  whole week. It only ever moves earlier. A known outage stays visible even
+  where there is no coverage.
+- A bar is no data when at least half of it is no data and it has no downtime;
+  any downtime makes it an outage bar.
+- Uptime % is `1 - downtime / observed time`, where observed time excludes
+  no-data time. It is null when nothing was observed.
+- Windows: `24h` (24 hourly bars), `7d` (28 six-hour bars), `30d` and `90d`
+  (daily bars). Bars end at now. Weeks are Monday to Sunday in Philippine time,
+  matching the feeds' `this_week` and `last_week`.
+- Pairs on one feeder share bars: the report has one row per feeder plus the
+  pair list, and a barangay's view groups the feeders that serve it.
 - History comes from advisory intervals (`timeoff` to `timerestored`), not
   from polling alone; a poll only finds new and still-open advisories and keeps
   history past the three periods the feeds serve.

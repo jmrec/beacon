@@ -28,7 +28,7 @@ export interface AdvisoryStore {
 export interface ReferenceStore {
   savePairs(set: PairSet): Promise<void>;
   loadPairs(): Promise<PairSet | null>;
-  markCoverageStart(at: Date): Promise<void>;
+  extendCoverage(from: Date): Promise<void>;
   loadCoverageStart(): Promise<Date | null>;
   saveSnapshot(snapshot: AdmsSnapshot): Promise<void>;
   loadSnapshot(): Promise<AdmsSnapshot | null>;

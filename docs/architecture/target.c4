@@ -65,14 +65,31 @@ model {
         '''
       }
 
+      crosswalk = component "Barangay crosswalk" {
+        description '''
+          Maps BENECO `barangayid` to the `adm4_pcode` in the PMTiles file by
+          name, with explicit overrides. 264 of 267 match; the rest stay
+          unresolved text.
+        '''
+      }
+
       mapFn = component "Map overlay" {
         technology "server function"
-        description "Current footprint polygon plus affected barangays with `affected_consumers`."
+        description '''
+          `getOutageOverlay({ period })`: one entry per advisory with its
+          feeder's barangays as partial scope, `ongoing` while it is downtime,
+          `resolvedRecently` when restored within the period.
+        '''
       }
 
       uptimeFn = component "Uptime" {
         technology "server function"
-        description "Bars per pair for a window: powered, outage, or no data. Uptime % excludes no-data time."
+        description '''
+          `getUptime({ window })`: bars per feeder (powered, outage, no data),
+          uptime % excluding no data, the pair list, unmapped outages, and
+          upcoming planned outages. Planned outages are downtime only inside
+          their window.
+        '''
       }
     }
 
@@ -110,8 +127,9 @@ model {
   target.server.poller -> target.server.attribution "advisories + pairs (+ ADMS when fresh)"
   target.server.poller -> target.valkey "write snapshot, open/close, gaps"
 
-  target.server.mapFn -> target.valkey "read snapshot"
-  target.server.uptimeFn -> target.valkey "read pairs, open, closed, gaps"
+  target.server.mapFn -> target.server.crosswalk "barangayid to pcode"
+  target.server.mapFn -> target.valkey "read advisories, pairs"
+  target.server.uptimeFn -> target.valkey "read advisories, pairs, gaps, coverage"
 
   beacon.web.map -> target.server.mapFn "getOutageOverlay()"
   target.web.uptimePage -> target.server.uptimeFn "getUptime({ window })"
@@ -151,11 +169,12 @@ views "Target" {
 
     user -> beacon.web.map "opens /"
     beacon.web.map -> target.server.mapFn "getOutageOverlay()"
-    target.server.mapFn -> target.valkey "read snapshot"
-    beacon.web.map <- target.server.mapFn "footprint + affected barangays"
+    target.server.mapFn -> target.server.crosswalk "barangayid to pcode"
+  target.server.mapFn -> target.valkey "read advisories, pairs"
+    beacon.web.map <- target.server.mapFn "advisories with affected barangays"
     user -> target.web.uptimePage "opens uptime"
     target.web.uptimePage -> target.server.uptimeFn "getUptime({ window })"
-    target.server.uptimeFn -> target.valkey "read pairs, open, closed, gaps"
-    target.web.uptimePage <- target.server.uptimeFn "bars per pair"
+    target.server.uptimeFn -> target.valkey "read advisories, pairs, gaps, coverage"
+    target.web.uptimePage <- target.server.uptimeFn "bars per feeder, pairs, planned"
   }
 }

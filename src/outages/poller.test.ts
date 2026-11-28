@@ -124,6 +124,29 @@ describe("OutagePoller.runOnce", () => {
     expect(await store.listAdvisories(everything)).toHaveLength(2);
   });
 
+  it("covers everything back to the start of the earliest period fetched", async () => {
+    const { poller, store } = setup();
+    await poller.runOnce();
+    expect(await store.loadCoverageStart()).toEqual(
+      new Date("2026-11-15T16:00:00.000Z"),
+    );
+  });
+
+  it("extends coverage later when a failed period succeeds", async () => {
+    const advisories = new FakeAdvisories({});
+    advisories.failing.add("last_week");
+    const { poller, store } = setup({ advisories });
+    await poller.runOnce();
+    expect(await store.loadCoverageStart()).toEqual(
+      new Date("2026-11-22T16:00:00.000Z"),
+    );
+    advisories.failing.clear();
+    await poller.runOnce();
+    expect(await store.loadCoverageStart()).toEqual(
+      new Date("2026-11-15T16:00:00.000Z"),
+    );
+  });
+
   it("records a gap and keeps the other period when one fetch fails", async () => {
     const advisories = new FakeAdvisories({
       this_week: [advisory({ id: 1 })],

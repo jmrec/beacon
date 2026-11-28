@@ -6,6 +6,7 @@ import type {
   PairMappingSource,
 } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
+import { periodRange } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
 
@@ -173,8 +174,12 @@ export class OutagePoller {
       }
     }
     await this.store.upsertAdvisories([...byKey.values()]);
-    if (results.some((result) => result.status === "fulfilled")) {
-      await this.store.markCoverageStart(this.clock.now());
+    const now = this.clock.now();
+    const covered = this.periods
+      .filter((_, index) => results[index].status === "fulfilled")
+      .map((period) => periodRange(period, now).from.getTime());
+    if (covered.length > 0) {
+      await this.store.extendCoverage(new Date(Math.min(...covered)));
     }
     return byKey.size;
   }

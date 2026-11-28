@@ -86,8 +86,11 @@ export class ValkeyOutageStore implements OutageStore {
     return json ? decodePairSet(json) : null;
   }
 
-  async markCoverageStart(at: Date): Promise<void> {
-    await this.client.set(this.key("coverage:start"), at.toISOString(), "NX");
+  async extendCoverage(from: Date): Promise<void> {
+    const current = await this.loadCoverageStart();
+    if (!current || from < current) {
+      await this.client.set(this.key("coverage:start"), from.toISOString());
+    }
   }
 
   async loadCoverageStart(): Promise<Date | null> {
