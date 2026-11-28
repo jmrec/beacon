@@ -21,7 +21,7 @@ const config = defineConfig({
         ignore: { components: [/AgGrid/i] },
       },
     }),
-    nitro(),
+    nitro({ plugins: ["./src/server/poller-plugin.ts"] }),
     neon,
     tailwindcss(),
     tanstackStart(),

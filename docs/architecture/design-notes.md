@@ -117,8 +117,28 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
   `adms_energized` is the reliable flag if they are used later; `energized`
   disagrees on ~2.8k rows.
 
+## Poller
+
+`OutagePoller` runs inside the Nitro server (`src/server/poller-plugin.ts`) and
+only starts when `VALKEY_URL` is set. Each run, under the Valkey lock:
+
+1. Fetch the `this_week` and `last_week` advisories (`today` is a subset) and
+   upsert them. A failed period records an `advisories` gap and the other
+   period is still stored.
+2. Refresh the feeder-barangay pairs when older than 24 hours. A failure keeps
+   the old pairs and records a `mapping` gap.
+3. Fetch ADMS. It is saved only when its newest `updated_at` is within 1 hour;
+   otherwise it is ignored. This is not a gap, because advisories carry the
+   outage data and ADMS only adds a footprint.
+4. Trim advisories and gaps older than 90 days. Open advisories are kept.
+
+Defaults: every 5 minutes, 90 days of retention. The lock TTL equals the
+interval, so a crashed poller is replaced within one cycle.
+
 ## Open
 
-- Poll interval and retention window.
+- An advisory stored as ongoing that later drops out of both feeds (its start
+  falls outside `this_week` and `last_week`) stays open. It needs a rule, such
+  as closing it as unknown after N days.
 - Scheduled outages have no geometry in ADMS: list only, or keep the resolver
   for them.

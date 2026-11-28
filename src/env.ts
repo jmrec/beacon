@@ -7,8 +7,12 @@ export const env = createEnv({
     DATABASE_URL: z.string().optional(),
     VALKEY_URL: z.string().optional(),
 
-    BENECO_UNSCHEDULED_OUTAGE_URL: z.url().optional(),
-    BENECO_SCHEDULED_OUTAGE_URL: z.url().optional(),
+    BENECO_UNSCHEDULED_OUTAGE_URL: z
+      .url()
+      .default("https://api.beneco.com.ph/wballoutages.php"),
+    BENECO_SCHEDULED_OUTAGE_URL: z
+      .url()
+      .default("https://api.beneco.com.ph/wbscheduledoutages.php"),
     BENECO_UNSCHEDULED_PERIOD: z
       .enum(["today", "this_week", "last_week"])
       .default("today"),
