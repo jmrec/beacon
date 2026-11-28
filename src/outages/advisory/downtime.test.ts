@@ -66,6 +66,17 @@ describe("scheduled advisories", () => {
   });
 });
 
+describe("withdrawn advisories", () => {
+  it("are never downtime, even while their window or start has passed", () => {
+    const now = at("2026-11-23T05:00:00Z");
+    for (const base of [scheduled, unscheduled]) {
+      const withdrawn = { ...base, state: "withdrawn" as const };
+      expect(isDowntimeAt(withdrawn, now)).toBe(false);
+      expect(advisoryPhase(withdrawn, now)).toBe("withdrawn");
+    }
+  });
+});
+
 describe("unscheduled advisories", () => {
   it("are downtime from the start until restored", () => {
     expect(isDowntimeAt(unscheduled, at("2026-11-23T00:59:59Z"))).toBe(false);

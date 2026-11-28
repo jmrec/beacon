@@ -1,7 +1,12 @@
 import type { OutagePeriod } from "../types.ts";
 
 export type AdvisoryKind = "unscheduled" | "scheduled";
-export type AdvisoryState = "ongoing" | "restored" | "scheduled" | "cancelled";
+export type AdvisoryState =
+  | "ongoing"
+  | "restored"
+  | "scheduled"
+  | "cancelled"
+  | "withdrawn";
 
 export interface Advisory {
   id: number;

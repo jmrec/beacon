@@ -37,7 +37,7 @@ function advisory(overrides: Partial<Advisory>): Advisory {
 class FakeAdvisories implements AdvisorySource {
   calls: OutagePeriod[] = [];
   failing = new Set<OutagePeriod>();
-  constructor(private readonly byPeriod: Record<string, Advisory[]>) {}
+  constructor(readonly byPeriod: Record<string, Advisory[]>) {}
   async fetchAdvisories(period: OutagePeriod): Promise<Advisory[]> {
     this.calls.push(period);
     if (this.failing.has(period)) throw new Error(`${period} timed out`);
@@ -242,6 +242,70 @@ describe("OutagePoller.runOnce", () => {
     const { poller, store } = setup({ advisories });
     await poller.runOnce();
     expect(await store.listAdvisories(everything)).toEqual([]);
+  });
+});
+
+describe("OutagePoller withdrawal", () => {
+  const ongoing = advisory({ id: 7 });
+
+  it("withdraws an ongoing advisory that dropped out of the feeds", async () => {
+    const advisories = new FakeAdvisories({ this_week: [ongoing] });
+    const { poller, store } = setup({ advisories });
+    expect((await poller.runOnce()).open).toBe(1);
+
+    advisories.byPeriod.this_week = [];
+    const result = await poller.runOnce();
+    expect(result).toMatchObject({ open: 0, withdrawn: 1 });
+    expect(await store.listOpenAdvisories()).toEqual([]);
+    const [stored] = await store.listAdvisories(everything);
+    expect(stored.state).toBe("withdrawn");
+  });
+
+  it("keeps it open when a period failed, since the feed is incomplete", async () => {
+    const advisories = new FakeAdvisories({ this_week: [ongoing] });
+    const { poller, store } = setup({ advisories });
+    await poller.runOnce();
+
+    advisories.byPeriod.this_week = [];
+    advisories.failing.add("last_week");
+    const result = await poller.runOnce();
+    expect(result.withdrawn).toBe(0);
+    expect((await store.listOpenAdvisories()).map((a) => a.id)).toEqual([7]);
+  });
+
+  it("restores normally when the advisory is still in the feed", async () => {
+    const advisories = new FakeAdvisories({ this_week: [ongoing] });
+    const { poller, store } = setup({ advisories });
+    await poller.runOnce();
+
+    advisories.byPeriod.this_week = [
+      advisory({
+        id: 7,
+        state: "restored",
+        endsAt: new Date("2026-11-27T23:00:00Z"),
+      }),
+    ];
+    const result = await poller.runOnce();
+    expect(result.withdrawn).toBe(0);
+    const [stored] = await store.listAdvisories(everything);
+    expect(stored.state).toBe("restored");
+  });
+
+  it("does not touch restored advisories that age out of the feeds", async () => {
+    const advisories = new FakeAdvisories({
+      this_week: [
+        advisory({
+          id: 8,
+          state: "restored",
+          endsAt: new Date("2026-11-27T22:00:00Z"),
+        }),
+      ],
+    });
+    const { poller, store } = setup({ advisories });
+    await poller.runOnce();
+    advisories.byPeriod.this_week = [];
+    expect((await poller.runOnce()).withdrawn).toBe(0);
+    expect((await store.listAdvisories(everything))[0].state).toBe("restored");
   });
 });
 

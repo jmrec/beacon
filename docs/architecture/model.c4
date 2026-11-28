@@ -85,8 +85,9 @@ model {
         description '''
           Every 5 minutes, once across instances: fetch the this_week and
           last_week advisories, refresh the feeder–barangay pairs daily, keep
-          a fresh ADMS snapshot, record gaps on failures, and trim past 90
-          days. Started by a Nitro plugin.
+          a fresh ADMS snapshot, withdraw ongoing advisories that vanished from
+          the feeds, record gaps on failures, and trim past 90 days. Started by
+          a Nitro plugin.
         '''
       }
 

@@ -129,7 +129,7 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
   is listed as planned, after that as completed, and cancelled ones never count.
   A scheduled advisory without a full window is never downtime.
 - An unscheduled advisory is downtime from `timeoff` until `timerestored`, or
-  until now while ongoing. One whose times contradict each other
+  until now while ongoing. A `withdrawn` one is never downtime. One whose times contradict each other
   (`timesConsistent: false`) is not counted.
 - A scheduled advisory that has finished still counts as downtime for the time
   it ran; it is only "completed" for display.
@@ -180,15 +180,17 @@ lock:
 3. Fetch ADMS. It is saved only when its newest `updated_at` is within 1 hour;
    otherwise it is ignored. This is not a gap, because advisories carry the
    outage data and ADMS only adds a footprint.
-4. Trim advisories and gaps older than 90 days. Open advisories are kept.
+4. Withdraw stored ongoing advisories that are no longer in the feeds. A
+   missing advisory is no longer applicable, so it becomes `withdrawn`: not
+   downtime, not shaded, and its past hours do not count against uptime. This
+   only happens after a poll where every period was fetched; a failed fetch
+   withdraws nothing. Restored advisories that age out of the feeds are kept.
+5. Trim advisories and gaps older than 90 days. Open advisories are kept.
 
 Defaults: every 5 minutes, 90 days of retention. The lock TTL equals the
 interval, so a crashed poller is replaced within one cycle.
 
 ## Open
 
-- An advisory stored as ongoing that later drops out of both feeds (its start
-  falls outside `this_week` and `last_week`) stays open. It needs a rule, such
-  as closing it as unknown after N days.
 - Scheduled outages have no geometry in ADMS: list only, or keep the resolver
   for them.

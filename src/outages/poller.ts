@@ -42,6 +42,7 @@ export interface PollResult {
   advisories: number;
   open: number;
   gaps: number;
+  withdrawn: number;
   mapping: MappingStatus;
   adms: AdmsStatus;
 }
@@ -51,6 +52,7 @@ const SKIPPED: PollResult = {
   advisories: 0,
   open: 0,
   gaps: 0,
+  withdrawn: 0,
   mapping: "cached",
   adms: "disabled",
 };
@@ -112,7 +114,7 @@ export class OutagePoller {
       const result = await this.runOnce(controller.signal);
       if (result.ran) {
         this.logger.info(
-          `poll: ${result.advisories} advisories, ${result.open} open, ${result.gaps} gaps, mapping ${result.mapping}, adms ${result.adms}`,
+          `poll: ${result.advisories} advisories, ${result.open} open, ${result.withdrawn} withdrawn, ${result.gaps} gaps, mapping ${result.mapping}, adms ${result.adms}`,
         );
       }
     } catch (error) {
@@ -136,7 +138,10 @@ export class OutagePoller {
         await this.store.recordGap({ at: now, source, reason });
       };
 
-      const advisories = await this.pollAdvisories(signal, recordGap);
+      const { count: advisories, withdrawn } = await this.pollAdvisories(
+        signal,
+        recordGap,
+      );
       const mapping = await this.pollMapping(now, signal, recordGap);
       const adms = await this.pollAdms(now, signal);
       await this.store.trim(new Date(now.getTime() - this.retentionMs));
@@ -146,6 +151,7 @@ export class OutagePoller {
         advisories,
         open: (await this.store.listOpenAdvisories()).length,
         gaps,
+        withdrawn,
         mapping,
         adms,
       };
@@ -157,7 +163,7 @@ export class OutagePoller {
   private async pollAdvisories(
     signal: AbortSignal | undefined,
     recordGap: (source: "advisories", reason: string) => Promise<void>,
-  ): Promise<number> {
+  ): Promise<{ count: number; withdrawn: number }> {
     const results = await Promise.allSettled(
       this.periods.map((period) =>
         this.advisories.fetchAdvisories(period, signal),
@@ -184,7 +190,21 @@ export class OutagePoller {
     if (covered.length > 0) {
       await this.store.extendCoverage(new Date(Math.min(...covered)));
     }
-    return byKey.size;
+    const withdrawn = results.every((result) => result.status === "fulfilled")
+      ? await this.withdrawMissing(byKey)
+      : 0;
+    return { count: byKey.size, withdrawn };
+  }
+
+  private async withdrawMissing(
+    seen: ReadonlyMap<string, Advisory>,
+  ): Promise<number> {
+    const open = await this.store.listOpenAdvisories();
+    const gone = open.filter((a) => !seen.has(`${a.kind}:${a.id}`));
+    await this.store.upsertAdvisories(
+      gone.map((a) => ({ ...a, state: "withdrawn" as const })),
+    );
+    return gone.length;
   }
 
   private async pollMapping(

@@ -121,6 +121,11 @@ describe("OverlayService", () => {
     expect(outages[0].ongoing).toBe(true);
   });
 
+  it("does not shade withdrawn advisories", async () => {
+    await store.upsertAdvisories([advisory({ id: 50, state: "withdrawn" })]);
+    expect(await overlay.getOverlay("today")).toEqual([]);
+  });
+
   it("keeps last week's advisories out of today's overlay", async () => {
     await store.upsertAdvisories([
       advisory({
@@ -318,6 +323,15 @@ describe("UptimeService", () => {
       { id: 6, feederRaw: "Kayapa Line", area: "Kayapa" },
     ]);
     expect(report.feeders.every((f) => f.downtimeMs === 0)).toBe(true);
+  });
+
+  it("does not count withdrawn advisories as downtime", async () => {
+    await store.upsertAdvisories([advisory({ id: 8, state: "withdrawn" })]);
+    const report = await uptime.getUptime("24h");
+    expect(feeder(report, "FEEDER_03")).toMatchObject({
+      downtimeMs: 0,
+      uptimePct: 100,
+    });
   });
 
   it("skips advisories whose times contradict each other", async () => {

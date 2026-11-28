@@ -86,7 +86,10 @@ export function downtimeInterval(
   advisory: Advisory,
   now: Date,
 ): Interval | null {
-  if (advisory.state === "cancelled" || !advisory.timesConsistent) return null;
+  if (advisory.state === "cancelled" || advisory.state === "withdrawn") {
+    return null;
+  }
+  if (!advisory.timesConsistent) return null;
   const { startsAt, endsAt } = advisory;
   if (!startsAt) return null;
   const start = startsAt.getTime();

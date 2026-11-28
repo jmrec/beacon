@@ -87,7 +87,10 @@ export class OverlayService {
 }
 
 function wasDowntime(advisory: Advisory, now: Date): boolean {
-  if (advisory.state === "cancelled" || !advisory.timesConsistent) return false;
+  if (advisory.state === "cancelled" || advisory.state === "withdrawn") {
+    return false;
+  }
+  if (!advisory.timesConsistent) return false;
   const { startsAt, endsAt } = advisory;
   return !!startsAt && !!endsAt && startsAt <= now && endsAt <= now;
 }
