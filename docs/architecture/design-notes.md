@@ -80,6 +80,13 @@ poller across instances.
 ## Uptime
 
 - States: powered, outage, no data. No partial state per pair.
+- Planned outages are not downtime. A scheduled advisory is downtime only while
+  it is not cancelled and now is within `startsAt` to `endsAt`; before that it
+  is listed as planned, after that as completed, and cancelled ones never count.
+  A scheduled advisory without a full window is never downtime.
+- An unscheduled advisory is downtime from `timeoff` until `timerestored`, or
+  until now while ongoing. One whose times contradict each other
+  (`timesConsistent: false`) is not counted.
 - Uptime % excludes no-data time.
 - History comes from advisory intervals (`timeoff` to `timerestored`), not
   from polling alone; a poll only finds new and still-open advisories and keeps
