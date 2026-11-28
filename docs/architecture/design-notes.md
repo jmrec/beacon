@@ -67,15 +67,26 @@ overlap, 23 consumers). `affected_consumers` is shown as a count.
 ## Valkey
 
 ```text
-pairs          mapping, refreshed daily
-snapshot       latest footprint + barangays (map)
-open:{pair}    start, consumers, feeders
-closed:{pair}  sorted set by start: start, end
-gaps           sorted set: poll failures and stale payloads
+advisory:{kind}:{id}  JSON advisory (kind is unscheduled or scheduled)
+advisories:index      sorted set, score = start time ms (0 if unknown)
+advisories:open       set of ongoing advisory ids
+pairs                 feeder-barangay pairs + refreshedAt, refreshed daily
+snapshot              latest ADMS payload (optional footprint)
+gaps                  sorted set, score = time: failed or stale fetches
+lock                  SET NX PX, value = owner
 ```
 
-AOF persistence on; trim to the retention window. A `SET NX` lock keeps one
-poller across instances.
+Keys are prefixed `beacon:`. An advisory is rewritten whenever it changes, so
+`ongoing` becomes `restored` in place. AOF persistence is on (`everysec`);
+`trim(before)` drops completed advisories and gaps older than the retention
+window and never drops open ones. Advisories with no parseable start are kept
+only while ongoing. Range queries read the index up to the range end, then
+filter by overlap. The lock is released with a compare-and-delete script so
+one poller cannot free another's lock.
+
+The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
+`InMemoryOutageStore` and `ValkeyOutageStore` run the same contract tests; set
+`VALKEY_URL` to run them against a real server.
 
 ## Uptime
 

@@ -5,6 +5,7 @@ export const env = createEnv({
   server: {
     SERVER_URL: z.url().optional(),
     DATABASE_URL: z.string().optional(),
+    VALKEY_URL: z.string().optional(),
 
     BENECO_UNSCHEDULED_OUTAGE_URL: z.url().optional(),
     BENECO_SCHEDULED_OUTAGE_URL: z.url().optional(),

@@ -87,9 +87,10 @@ model {
     valkey = database "Valkey" {
       technology "Valkey · AOF persistence"
       description '''
-        `pairs` (mapping), `snapshot` (latest footprint and barangays),
-        `open:{pair}`, `closed:{pair}` sorted by start, and `gaps`. Trimmed to
-        the retention window. Closed outages move to Supabase Postgres later.
+        `advisory:{kind}:{id}` with an `advisories:index` sorted set by start
+        and an `advisories:open` set, plus `pairs`, `snapshot`, `gaps`, and a
+        `lock`. Trimmed to the retention window. Closed advisories move to
+        Supabase Postgres later.
       '''
     }
   }
