@@ -28,9 +28,11 @@ export const env = createEnv({
 
   client: {
     VITE_APP_TITLE: z.string().min(1).optional(),
-    VITE_TILE_SERVER_URL: z
+    VITE_BOUNDARY_PMTILES_URL: z
       .url()
-      .default("https://ph-boundaries.jmrecondo.com/benguet"),
+      .default(
+        "https://assets.jmrecondo.com/ph-administrative-boundaries/benguet-mlt.pmtiles",
+      ),
   },
 
   runtimeEnv: {

@@ -20,9 +20,7 @@ deployment {
         description "Not integrated yet; candidate source of exact outage geometry."
       }
       llm = instanceOf llmProvider
-      tiles = instanceOf boundaryTiles {
-        description "Currently unavailable while it is migrated to K3s."
-      }
+      tiles = instanceOf boundaryTiles
       basemapApi = instanceOf basemap
     }
   }
@@ -31,7 +29,7 @@ deployment {
 views {
   deployment view deployment-production {
     title "Production deployment (current)"
-    description "One Node container, managed Neon, and external APIs. The boundary tile server is being migrated to K3s."
+    description "One Node container, managed Neon, and external APIs. Boundary tiles are a static PMTiles file read by the browser."
     include production.**
     include production.external.gisApi
     autoLayout LeftRight

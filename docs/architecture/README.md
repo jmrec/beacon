@@ -90,7 +90,7 @@ creates needless quote churn.
 | BENECO GIS / ADMS API | Exact outage geometry, lines, substations | Not integrated yet; see the design notes |
 | LLM provider | Area resolution | Gemini / DeepSeek / Together / OpenRouter |
 | Neon Postgres | Reference areas + resolution cache | `beneco.*` and `resolved_outages` |
-| Boundary tile server | Admin boundaries by pcode | Currently down during the K3s migration |
+| Boundary tiles (PMTiles) | Admin boundaries by pcode | Static file on assets.jmrecondo.com; needs CORS and range requests |
 | OpenFreeMap | Basemap style and labels | Positron / Dark |
 
 ## Model conventions

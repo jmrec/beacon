@@ -164,12 +164,14 @@ model {
     description "Produces the structured area resolution and drives the resolver's tool calls."
   }
 
-  boundaryTiles = externalSystem "Boundary tile server" {
+  boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
     #external
-    technology "Vector tiles · adm2_pcode / adm3_pcode / adm4_pcode"
+    technology "PMTiles · MLT · layers province / city / barangay"
     description '''
-      ph-boundaries.jmrecondo.com/benguet. Supplies the admin boundaries the
-      map shades. Currently down while it is migrated to K3s.
+      A static benguet-mlt.pmtiles file at
+      assets.jmrecondo.com/ph-administrative-boundaries. No tile server: the
+      browser reads it with HTTP range requests through the pmtiles protocol.
+      Zoom 0-14; features carry adm2_pcode / adm3_pcode / adm4_pcode.
     '''
   }
 

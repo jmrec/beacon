@@ -18,6 +18,7 @@ import {
   type CountMap,
   tallyColor,
 } from "./area-overlay";
+import { pmtilesUrl, registerPmtilesProtocol } from "./pmtiles-protocol";
 import {
   areaLevelOf,
   currentAreaNode,
@@ -485,12 +486,12 @@ function updateHighlightLayers(
 
 function addBenguetSource(map: MapLibreMap) {
   if (map.getSource(MAP_ID.source)) return;
+  registerPmtilesProtocol();
   map.addSource(MAP_ID.source, {
     type: "vector",
-    url: env.VITE_TILE_SERVER_URL,
+    url: pmtilesUrl(env.VITE_BOUNDARY_PMTILES_URL),
     promoteId: LEVEL_PCODE_MAP,
     encoding: "mlt",
-    maxzoom: MAX_ZOOM,
   });
 }
 
