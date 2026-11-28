@@ -10,6 +10,7 @@ export class InMemoryOutageStore implements OutageStore {
   private gaps: Gap[] = [];
   private pairSet: PairSet | null = null;
   private snapshot: AdmsSnapshot | null = null;
+  private coverageStart: Date | null = null;
   private lock: { owner: string; expiresAt: number } | null = null;
 
   constructor(options: { clock?: Clock } = {}) {
@@ -40,6 +41,14 @@ export class InMemoryOutageStore implements OutageStore {
 
   async loadPairs(): Promise<PairSet | null> {
     return this.pairSet ? structuredClone(this.pairSet) : null;
+  }
+
+  async markCoverageStart(at: Date): Promise<void> {
+    this.coverageStart ??= new Date(at);
+  }
+
+  async loadCoverageStart(): Promise<Date | null> {
+    return this.coverageStart ? new Date(this.coverageStart) : null;
   }
 
   async saveSnapshot(snapshot: AdmsSnapshot): Promise<void> {

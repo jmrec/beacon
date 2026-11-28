@@ -172,6 +172,13 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(await store.loadSnapshot()).toEqual(snapshot);
   });
 
+  it("marks the coverage start once", async () => {
+    expect(await store.loadCoverageStart()).toBeNull();
+    await store.markCoverageStart(at("2026-11-20T00:00:00Z"));
+    await store.markCoverageStart(at("2026-11-25T00:00:00Z"));
+    expect(await store.loadCoverageStart()).toEqual(at("2026-11-20T00:00:00Z"));
+  });
+
   it("records gaps and lists them in order", async () => {
     await store.recordGap({
       at: at("2026-11-23T05:00:00Z"),

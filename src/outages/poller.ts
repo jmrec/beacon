@@ -173,6 +173,9 @@ export class OutagePoller {
       }
     }
     await this.store.upsertAdvisories([...byKey.values()]);
+    if (results.some((result) => result.status === "fulfilled")) {
+      await this.store.markCoverageStart(this.clock.now());
+    }
     return byKey.size;
   }
 

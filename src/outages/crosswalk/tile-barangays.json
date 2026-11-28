@@ -1,0 +1,1616 @@
+[
+  {
+    "pcode": "PH1401101001",
+    "barangay": "Abiang",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101002",
+    "barangay": "Caliking",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101003",
+    "barangay": "Cattubo",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101004",
+    "barangay": "Naguey",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101005",
+    "barangay": "Paoay",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101006",
+    "barangay": "Pasdong",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101007",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401101008",
+    "barangay": "Topdac",
+    "cityPcode": "PH1401101",
+    "city": "Atok"
+  },
+  {
+    "pcode": "PH1401102001",
+    "barangay": "Apugan-Loakan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102002",
+    "barangay": "Asin Road",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102003",
+    "barangay": "Atok Trail",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102004",
+    "barangay": "Bakakeng Central",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102005",
+    "barangay": "Bakakeng North",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102006",
+    "barangay": "Happy Hollow",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102007",
+    "barangay": "Balsigan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102008",
+    "barangay": "Bayan Park West (Bayan Park)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102010",
+    "barangay": "Bayan Park East",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102011",
+    "barangay": "Brookspoint",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102012",
+    "barangay": "Brookside",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102013",
+    "barangay": "Cabinet Hill-Teacher's Camp",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102016",
+    "barangay": "Camp Allen",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102017",
+    "barangay": "Camp 7",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102018",
+    "barangay": "Camp 8",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102019",
+    "barangay": "Campo Filipino",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102022",
+    "barangay": "City Camp Central",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102023",
+    "barangay": "City Camp Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102025",
+    "barangay": "Country Club Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102026",
+    "barangay": "Cresencia Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102028",
+    "barangay": "Dagsian, Upper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102029",
+    "barangay": "DPS Area",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102030",
+    "barangay": "Dizon Subdivision",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102034",
+    "barangay": "Quirino Hill, East",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102035",
+    "barangay": "Engineers' Hill",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102036",
+    "barangay": "Fairview Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102037",
+    "barangay": "Fort del Pilar",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102038",
+    "barangay": "General Luna, Upper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102039",
+    "barangay": "General Luna, Lower",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102040",
+    "barangay": "Gibraltar",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102041",
+    "barangay": "Greenwater Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102042",
+    "barangay": "Guisad Central",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102043",
+    "barangay": "Guisad Sorong",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102045",
+    "barangay": "Hillside",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102046",
+    "barangay": "Holy Ghost Extension",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102047",
+    "barangay": "Holy Ghost Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102049",
+    "barangay": "Imelda Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102050",
+    "barangay": "Irisan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102051",
+    "barangay": "Kayang Extension",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102052",
+    "barangay": "Kias",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102053",
+    "barangay": "Kagitingan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102054",
+    "barangay": "Loakan Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102055",
+    "barangay": "Lopez Jaena",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102056",
+    "barangay": "Lourdes Subdivision Extension",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102058",
+    "barangay": "Dagsian, Lower",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102059",
+    "barangay": "Lourdes Subdivision, Lower",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102061",
+    "barangay": "Quirino Hill, Lower",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102062",
+    "barangay": "General Emilio F. Aguinaldo (Quirino-Magsaysay, Lower)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102063",
+    "barangay": "Lualhati",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102064",
+    "barangay": "Lucnab",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102065",
+    "barangay": "Magsaysay, Lower",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102066",
+    "barangay": "Magsaysay Private Road",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102067",
+    "barangay": "Aurora Hill Proper (Malvar-Sgt. Floresca)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102068",
+    "barangay": "Bal-Marcoville (Marcoville)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102069",
+    "barangay": "Quirino Hill, Middle",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102071",
+    "barangay": "Military Cut-off",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102072",
+    "barangay": "Mines View Park",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102074",
+    "barangay": "Modern Site, East",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102075",
+    "barangay": "Modern Site, West",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102076",
+    "barangay": "New Lucban",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102078",
+    "barangay": "Aurora Hill, North Central",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102079",
+    "barangay": "Sanitary Camp, North",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102081",
+    "barangay": "Outlook Drive",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102082",
+    "barangay": "Pacdal",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102086",
+    "barangay": "Pinget",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102087",
+    "barangay": "Pinsao Pilot Project",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102088",
+    "barangay": "Pinsao Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102089",
+    "barangay": "Poliwes",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102090",
+    "barangay": "Pucsusan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102091",
+    "barangay": "MRR-Queen of Peace",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102092",
+    "barangay": "Rock Quarry, Lower",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102094",
+    "barangay": "Salud Mitra",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102096",
+    "barangay": "San Antonio Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102097",
+    "barangay": "San Luis Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102098",
+    "barangay": "San Roque Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102099",
+    "barangay": "San Vicente",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102100",
+    "barangay": "Santa Escolastica",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102101",
+    "barangay": "Santo Rosario",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102102",
+    "barangay": "Santo Tomas School Area",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102103",
+    "barangay": "Santo Tomas Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102105",
+    "barangay": "Scout Barrio",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102106",
+    "barangay": "Session Road Area",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102107",
+    "barangay": "Slaughter House Area (Santo Niño Slaughter)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102109",
+    "barangay": "Sanitary Camp, South",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102110",
+    "barangay": "Saint Joseph Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102111",
+    "barangay": "Teodora Alonzo",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102112",
+    "barangay": "Trancoville",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102114",
+    "barangay": "Rock Quarry, Upper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102115",
+    "barangay": "Victoria Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102116",
+    "barangay": "Quirino Hill, West",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102117",
+    "barangay": "Andres Bonifacio (Lower Bokawkan)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102119",
+    "barangay": "Legarda-Burnham-Kisad",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102120",
+    "barangay": "Imelda R. Marcos (La Salle)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102122",
+    "barangay": "Lourdes Subdivision, Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102124",
+    "barangay": "Quirino-Magsaysay, Upper (Upper QM)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102125",
+    "barangay": "A. Bonifacio-Caguioa-Rimando (ABCR)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102126",
+    "barangay": "Ambiong",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102128",
+    "barangay": "Aurora Hill, South Central",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102129",
+    "barangay": "Abanao-Zandueta-Kayong-Chugum-Otek (AZKCO)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102130",
+    "barangay": "Bagong Lipunan (Market Area)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102131",
+    "barangay": "BGH Compound",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102132",
+    "barangay": "Bayan Park Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102133",
+    "barangay": "Camdas Subdivision",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102134",
+    "barangay": "Palma-Urbano (Cariño-Palma)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102135",
+    "barangay": "Dominican Hill-Mirador",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102136",
+    "barangay": "Alfonso Tabora",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102137",
+    "barangay": "Dontogan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102138",
+    "barangay": "Ferdinand (Happy Homes-Campo Sioco)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102139",
+    "barangay": "Happy Homes (Happy Homes-Lucban)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102140",
+    "barangay": "Harrison-Claudio Carantes",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102141",
+    "barangay": "Honeymoon (Honeymoon-Holy Ghost)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102142",
+    "barangay": "Kabayanihan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102143",
+    "barangay": "Kayang-Hilltop",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102144",
+    "barangay": "Gabriela Silang",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102145",
+    "barangay": "Liwanag-Loakan",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102147",
+    "barangay": "Malcolm Square-Perfecto (Jose Abad Santos)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102148",
+    "barangay": "Manuel A. Roxas",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102149",
+    "barangay": "Padre Burgos",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102150",
+    "barangay": "Quezon Hill, Upper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102151",
+    "barangay": "Rock Quarry, Middle",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102152",
+    "barangay": "Phil-Am",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102153",
+    "barangay": "Quezon Hill Proper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102154",
+    "barangay": "Middle Quezon Hill Subdivision(Quezon Hill Middle)",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102155",
+    "barangay": "Rizal Monument Area",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102156",
+    "barangay": "SLU-SVP Housing Village",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102157",
+    "barangay": "South Drive",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102159",
+    "barangay": "Magsaysay, Upper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102160",
+    "barangay": "Market Subdivision, Upper",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401102161",
+    "barangay": "Padre Zamora",
+    "cityPcode": "PH1401102",
+    "city": "Baguio City"
+  },
+  {
+    "pcode": "PH1401103001",
+    "barangay": "Ampusongan",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401103002",
+    "barangay": "Bagu",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401103004",
+    "barangay": "Dalipey",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401103005",
+    "barangay": "Gambang",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401103007",
+    "barangay": "Kayapa",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401103009",
+    "barangay": "Poblacion (Central)",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401103010",
+    "barangay": "Sinacbat",
+    "cityPcode": "PH1401103",
+    "city": "Bakun"
+  },
+  {
+    "pcode": "PH1401104001",
+    "barangay": "Ambuclao",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104002",
+    "barangay": "Bila",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104003",
+    "barangay": "Bobok-Bisal",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104004",
+    "barangay": "Daclan",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104005",
+    "barangay": "Ekip",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104006",
+    "barangay": "Karao",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104007",
+    "barangay": "Nawal",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104008",
+    "barangay": "Pito",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104009",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401104010",
+    "barangay": "Tikey",
+    "cityPcode": "PH1401104",
+    "city": "Bokod"
+  },
+  {
+    "pcode": "PH1401105001",
+    "barangay": "Abatan",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105002",
+    "barangay": "Amgaleyguey",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105003",
+    "barangay": "Amlimay",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105004",
+    "barangay": "Baculongan Norte",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105006",
+    "barangay": "Bangao",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105007",
+    "barangay": "Buyacaoan",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105008",
+    "barangay": "Calamagan",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105009",
+    "barangay": "Catlubong",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105010",
+    "barangay": "Loo",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105012",
+    "barangay": "Natubleng",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105013",
+    "barangay": "Poblacion (Central)",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105014",
+    "barangay": "Baculongan Sur",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105015",
+    "barangay": "Lengaoan",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401105016",
+    "barangay": "Sebang",
+    "cityPcode": "PH1401105",
+    "city": "Buguias"
+  },
+  {
+    "pcode": "PH1401106001",
+    "barangay": "Ampucao",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106002",
+    "barangay": "Dalupirip",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106003",
+    "barangay": "Gumatdang",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106004",
+    "barangay": "Loacan",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106005",
+    "barangay": "Poblacion (Central)",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106006",
+    "barangay": "Tinongdan",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106007",
+    "barangay": "Tuding",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106008",
+    "barangay": "Ucab",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401106009",
+    "barangay": "Virac",
+    "cityPcode": "PH1401106",
+    "city": "Itogon"
+  },
+  {
+    "pcode": "PH1401107001",
+    "barangay": "Adaoay",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107002",
+    "barangay": "Anchukey",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107003",
+    "barangay": "Ballay",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107004",
+    "barangay": "Bashoy",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107005",
+    "barangay": "Batan",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107009",
+    "barangay": "Duacan",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107010",
+    "barangay": "Eddet",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107012",
+    "barangay": "Gusaran",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107013",
+    "barangay": "Kabayan Barrio",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107014",
+    "barangay": "Lusod",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107016",
+    "barangay": "Pacso",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107017",
+    "barangay": "Poblacion (Central)",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401107018",
+    "barangay": "Tawangan",
+    "cityPcode": "PH1401107",
+    "city": "Kabayan"
+  },
+  {
+    "pcode": "PH1401108001",
+    "barangay": "Balakbak",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108002",
+    "barangay": "Beleng-Belis",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108003",
+    "barangay": "Boklaoan",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108004",
+    "barangay": "Cayapes",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108006",
+    "barangay": "Cuba",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108008",
+    "barangay": "Datakan",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108009",
+    "barangay": "Gadang",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108010",
+    "barangay": "Gasweling",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108011",
+    "barangay": "Labueg",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108013",
+    "barangay": "Paykek",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108014",
+    "barangay": "Poblacion Central",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108015",
+    "barangay": "Pudong",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108016",
+    "barangay": "Pongayan",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108017",
+    "barangay": "Sagubo",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401108018",
+    "barangay": "Taba-ao",
+    "cityPcode": "PH1401108",
+    "city": "Kapangan"
+  },
+  {
+    "pcode": "PH1401109001",
+    "barangay": "Badeo",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401109002",
+    "barangay": "Lubo",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401109003",
+    "barangay": "Madaymen",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401109004",
+    "barangay": "Palina",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401109005",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401109006",
+    "barangay": "Sagpat",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401109007",
+    "barangay": "Tacadang",
+    "cityPcode": "PH1401109",
+    "city": "Kibungan"
+  },
+  {
+    "pcode": "PH1401110001",
+    "barangay": "Alapang",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110002",
+    "barangay": "Alno",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110003",
+    "barangay": "Ambiong",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110004",
+    "barangay": "Bahong",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110005",
+    "barangay": "Balili",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110006",
+    "barangay": "Beckel",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110007",
+    "barangay": "Bineng",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110008",
+    "barangay": "Betag",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110009",
+    "barangay": "Cruz",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110010",
+    "barangay": "Lubas",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110011",
+    "barangay": "Pico",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110012",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110013",
+    "barangay": "Puguis",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110014",
+    "barangay": "Shilan",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110015",
+    "barangay": "Tawang",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401110016",
+    "barangay": "Wangal",
+    "cityPcode": "PH1401110",
+    "city": "La Trinidad (Capital)"
+  },
+  {
+    "pcode": "PH1401111001",
+    "barangay": "Balili",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111002",
+    "barangay": "Bedbed",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111003",
+    "barangay": "Bulalacao",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111004",
+    "barangay": "Cabiten",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111005",
+    "barangay": "Colalo",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111006",
+    "barangay": "Guinaoang",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111008",
+    "barangay": "Paco",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111009",
+    "barangay": "Palasaan",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111010",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111011",
+    "barangay": "Sapid",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111012",
+    "barangay": "Tabio",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401111013",
+    "barangay": "Taneg",
+    "cityPcode": "PH1401111",
+    "city": "Mankayan"
+  },
+  {
+    "pcode": "PH1401112002",
+    "barangay": "Bagong",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112003",
+    "barangay": "Balluay",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112004",
+    "barangay": "Banangan",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112005",
+    "barangay": "Banengbeng",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112006",
+    "barangay": "Bayabas",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112007",
+    "barangay": "Kamog",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112010",
+    "barangay": "Pappa",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401112011",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401112",
+    "city": "Sablan"
+  },
+  {
+    "pcode": "PH1401113001",
+    "barangay": "Ansagan",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113002",
+    "barangay": "Camp One",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113003",
+    "barangay": "Camp 3",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113004",
+    "barangay": "Camp 4",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113006",
+    "barangay": "Nangalisan",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113007",
+    "barangay": "Poblacion",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113008",
+    "barangay": "San Pascual",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113009",
+    "barangay": "Tabaan Norte",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113010",
+    "barangay": "Tabaan Sur",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113011",
+    "barangay": "Tadiangan",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113012",
+    "barangay": "Taloy Norte",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113013",
+    "barangay": "Taloy Sur",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401113014",
+    "barangay": "Twin Peaks",
+    "cityPcode": "PH1401113",
+    "city": "Tuba"
+  },
+  {
+    "pcode": "PH1401114001",
+    "barangay": "Ambassador",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114002",
+    "barangay": "Ambongdolan",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114003",
+    "barangay": "Ba-ayan",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114004",
+    "barangay": "Basil",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114005",
+    "barangay": "Daclan",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114006",
+    "barangay": "Caponga (Pob.)",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114007",
+    "barangay": "Tublay Central",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  },
+  {
+    "pcode": "PH1401114008",
+    "barangay": "Tuel",
+    "cityPcode": "PH1401114",
+    "city": "Tublay"
+  }
+]

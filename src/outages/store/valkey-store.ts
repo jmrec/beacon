@@ -86,6 +86,15 @@ export class ValkeyOutageStore implements OutageStore {
     return json ? decodePairSet(json) : null;
   }
 
+  async markCoverageStart(at: Date): Promise<void> {
+    await this.client.set(this.key("coverage:start"), at.toISOString(), "NX");
+  }
+
+  async loadCoverageStart(): Promise<Date | null> {
+    const value = await this.client.get(this.key("coverage:start"));
+    return value ? new Date(value) : null;
+  }
+
   async saveSnapshot(snapshot: AdmsSnapshot): Promise<void> {
     await this.client.set(this.key("snapshot"), encodeSnapshot(snapshot));
   }

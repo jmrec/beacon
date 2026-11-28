@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import mappingFixture from "../adms/fixtures/barangay-mapping.json";
+import { type BenecoBarangay, buildCrosswalk } from "./crosswalk.ts";
+import tiles from "./tile-barangays.json";
+
+const barangays: BenecoBarangay[] = mappingFixture.map((row) => ({
+  barangayId: row.barangayid,
+  barangay: row.barangay,
+  municipality: row.municipality,
+}));
+
+describe("buildCrosswalk", () => {
+  const { entries, unmatched } = buildCrosswalk(barangays);
+
+  it("matches all but three BENECO barangays to a tile pcode", () => {
+    expect(entries.size).toBe(264);
+    expect(unmatched.map((b) => b.barangayId).sort((a, b) => a - b)).toEqual([
+      20, 121, 236,
+    ]);
+  });
+
+  it("never assigns one tile to two BENECO barangays outside the known pairs", () => {
+    const counts = new Map<string, number>();
+    for (const entry of entries.values()) {
+      counts.set(entry.pcode, (counts.get(entry.pcode) ?? 0) + 1);
+    }
+    const shared = [...counts].filter(([, count]) => count > 1);
+    expect(shared).toEqual([]);
+  });
+
+  it("derives city and province pcodes", () => {
+    const asin = entries.get(14);
+    expect(asin).toMatchObject({ barangay: "Asin Road", city: "Baguio City" });
+    expect(asin?.pcode).toHaveLength(12);
+    expect(asin?.cityPcode).toHaveLength(9);
+    expect(asin?.provincePcode).toHaveLength(7);
+    expect(asin?.pcode.startsWith(asin?.cityPcode ?? "?")).toBe(true);
+  });
+
+  it("matches word-order and abbreviation differences by name", () => {
+    const upperQuezonHill = barangays.find(
+      (b) => b.barangay === "Upper Quezon Hill",
+    );
+    expect(upperQuezonHill).toBeDefined();
+    expect(entries.get(upperQuezonHill?.barangayId ?? -1)?.barangay).toBe(
+      "Quezon Hill, Upper",
+    );
+  });
+
+  it("maps Poblacion suffixes to the city's single poblacion", () => {
+    const poblacion = barangays.find((b) => b.barangay === "Poblacion AT");
+    expect(entries.get(poblacion?.barangayId ?? -1)).toMatchObject({
+      city: "Atok",
+    });
+  });
+
+  it("only points overrides at tiles that exist", () => {
+    const known = new Set(tiles.map((t) => t.pcode));
+    for (const entry of entries.values())
+      expect(known.has(entry.pcode)).toBe(true);
+  });
+
+  it("leaves a barangay unmatched when two tiles share its name", () => {
+    const twin = [
+      {
+        pcode: "PH0000000001",
+        barangay: "Twin",
+        cityPcode: "PH000000",
+        city: "X",
+      },
+      {
+        pcode: "PH0000000002",
+        barangay: "Twin",
+        cityPcode: "PH000000",
+        city: "X",
+      },
+    ];
+    const result = buildCrosswalk(
+      [{ barangayId: 1, barangay: "Twin", municipality: "X" }],
+      twin,
+      {},
+    );
+    expect(result.entries.size).toBe(0);
+    expect(result.unmatched).toHaveLength(1);
+  });
+});
