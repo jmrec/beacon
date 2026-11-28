@@ -73,6 +73,7 @@ export class OutagePoller {
   private readonly admsMaxAgeMs: number;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private controller: AbortController | null = null;
+  private started: Promise<void> | null = null;
 
   constructor(options: OutagePollerOptions) {
     this.advisories = options.advisories;
@@ -89,15 +90,17 @@ export class OutagePoller {
     this.admsMaxAgeMs = options.admsMaxAgeMs ?? HOUR;
   }
 
-  start(): void {
-    if (this.controller) return;
+  start(): Promise<void> {
+    if (this.started) return this.started;
     this.controller = new AbortController();
-    void this.loop();
+    this.started = this.loop();
+    return this.started;
   }
 
   async stop(): Promise<void> {
     this.controller?.abort();
     this.controller = null;
+    this.started = null;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }

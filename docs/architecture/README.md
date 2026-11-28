@@ -1,16 +1,16 @@
 # Beacon architecture
 
-LikeC4 model of the system **as it exists today**. It documents the current
-BENECO-only pipeline: public advisories → LLM area resolution → durable cache →
-map overlay and outage list.
+LikeC4 model of the system **as it exists today**: BENECO's public advisories
+are polled every five minutes, each advisory's feeder is mapped to the
+barangays it serves, the history is kept in Valkey, and the map and list read
+from there.
 
-`model.c4` is intentionally current-state. The proposed BENECO refactor —
-poll ADMS from the server, attribute outages to feeder–barangay pairs, keep
-uptime history in Valkey — is modelled in `target.c4` and tagged `#planned`.
-[design-notes.md](./design-notes.md) records the reasoning. The multi-cooperative
-design lives on the `docs/multi-coop-target-architecture` branch.
-`benecoGisApi` still appears in the current-state context view as a dashed,
-not-yet-integrated candidate.
+`model.c4` is current-state. The one remaining planned piece, the uptime page
+over `getUptime`, is in `target.c4` and tagged `#planned`. The LLM resolver, its
+tools, and the Neon reference data are still in the codebase but nothing calls
+them; they are tagged `#dormant`. [design-notes.md](./design-notes.md) records
+the reasoning. The multi-cooperative design lives on the
+`docs/multi-coop-target-architecture` branch.
 
 ## Run
 
@@ -55,41 +55,42 @@ creates needless quote churn.
 | View | What it shows |
 | --- | --- |
 | `index` | System context: user, Beacon, and external dependencies |
-| `containers` | Web app, server, Neon data store, and external systems |
-| `components` | Client components, server services, and data stores |
-| `resolver` | The LLM resolution path, its tools, and the durable cache |
-| `map-data` | The cache-hit path that feeds the map and area sheet |
-| `resolve-flow` | Sequence: cold-cache resolution from feed to rendered map |
+| `containers` | Web app, server, Valkey, and external systems |
+| `components` | Client components, server services, and the store |
+| `resolver` | Dormant: the LLM resolution path and its tools |
+| `map-data` | How the map gets its shading and boundaries |
+| `poll-cycle` | Sequence: one poll cycle |
+| `read-map` | Sequence: opening the map |
 | `browse-area` | Sequence: client-side area drill-down |
-| `deployment-production` | Current Docker/Compose deployment, managed Neon, and external APIs |
-| `target-containers` | Target: poller, clients, Valkey, map and uptime reads |
-| `target-poll` | Sequence: one poll cycle |
-| `target-read` | Sequence: map and uptime reads |
+| `deployment-production` | Node container with the poller, Valkey, and external APIs |
+| `uptime-page` | Planned: the uptime page over `getUptime` |
 
 ## Current flow
 
-1. **Collect** — `getOutages` / `getResolvedOutageAreas` fetch
-   `wballoutages.php` and `wbscheduledoutages.php` for the selected period.
-2. **Normalize** — the BENECO adapter strips HTML, collapses whitespace, and
-   maps status/schedule fields into `OutageFeed`.
-3. **Resolve** — for each outage missing from the store, or whose area text
-   fingerprint changed, the LLM resolver maps the free-text area into
-   municipalities, barangays, and sub-areas. It may call
-   `list_municipalities` and `list_barangays_in_municipality`, which read the
-   `beneco` reference schema.
-4. **Store** — resolutions are upserted into `resolved_outages` with a
-   fingerprint and `resolved_at`.
-5. **Display** — the map aggregates pcodes into barangay/city/province fills;
-   the area sheet and the AG Grid list read the same feed.
+1. **Poll** — a Nitro plugin starts the poller at boot. Every five minutes,
+   under a Valkey lock, it fetches the `this_week` and `last_week` advisories
+   from `wballoutages.php` and `wbscheduledoutages.php`.
+2. **Normalize** — each advisory gets start and end instants (Philippine time)
+   and its `feeder` normalized to a mapping id. Advisories are upserted into
+   Valkey; coverage, gaps, and the daily feeder–barangay pairs are kept too.
+3. **Attribute** — an advisory affects every barangay on its feeder, mapped to
+   `adm4_pcode` by the barangay crosswalk. Scheduled outages count as downtime
+   only inside their window.
+4. **Display** — `getOutageOverlay` returns the shading the map aggregates
+   into barangay/city/province fills; the area sheet and the AG Grid list read
+   the live advisory feed.
+
+Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
 
 ## External dependencies
 
 | System | Role | Notes |
 | --- | --- | --- |
-| BENECO public outage API | Advisory text and status | Empty days return `{"error": "No results available"}` instead of `[]` |
-| BENECO GIS / ADMS API | Exact outage geometry, lines, substations | Not integrated yet; see the design notes |
-| LLM provider | Area resolution | Gemini / DeepSeek / Together / OpenRouter |
-| Neon Postgres | Reference areas + resolution cache | `beneco.*` and `resolved_outages` |
+| BENECO public outage API | Advisories: feeder, times, status, area text | Empty days return `{"error": "No results available"}` instead of `[]` |
+| BENECO barangay mapping | Feeder to barangay pairs | 267 barangays, 431 pairs; CORS open |
+| BENECO GIS / ADMS API | Optional footprint | Frozen since 2026-09-02, so ignored while stale |
+| LLM provider | Area resolution | Dormant; Gemini / DeepSeek / Together / OpenRouter |
+| Neon Postgres | Reference areas for the dormant resolver | `beneco.*` |
 | Boundary tiles (PMTiles) | Admin boundaries by pcode | Static file on assets.jmrecondo.com; needs CORS and range requests |
 | OpenFreeMap | Basemap style and labels | Positron / Dark |
 
@@ -97,7 +98,8 @@ creates needless quote churn.
 
 - `#overview` tags the system/container-level summary edges. Detailed views
   exclude them so the component diagrams only show the real data path.
-- `#planned` marks the dashed ADMS candidate edge; it is not part of the
-  running system.
+- `#planned` marks what is not built yet (the uptime page).
+- `#dormant` marks code that still exists but is not called: the resolver, its
+  tools, the LLM client, and the Neon reference data.
 - The `beneco` adapter is the provider seam; other cooperatives can add an
   adapter without changing the map or list.

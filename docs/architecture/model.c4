@@ -12,12 +12,13 @@ model {
   beacon = system "Beacon" {
     summary "Public outage map and advisory list for BENECO's service area."
     description '''
-      Beacon collects BENECO's public outage advisories, resolves their
-      free-text affected-area descriptions into barangays, stores the results,
-      and renders them on a MapLibre map and an AG Grid list.
+      Beacon polls BENECO's public outage advisories every five minutes, maps
+      each advisory's feeder to the barangays it serves, keeps the history in
+      Valkey, and renders it on a MapLibre map and an AG Grid list.
 
-      This model documents the system as it exists today: BENECO is the only
-      enabled provider, and every cache miss goes through the LLM resolver.
+      BENECO no longer goes through the LLM resolver or Neon: the feeder
+      mapping replaces it. The resolver stays in the codebase, tagged
+      `dormant`, for cooperatives without a feeder mapping.
     '''
 
     web = container "Web app" {
@@ -28,7 +29,7 @@ model {
       '''
 
       map = component "Outage map" {
-        technology "MapLibre GL JS · mapcn"
+        technology "MapLibre GL JS · mapcn · pmtiles"
         description "Shades affected barangays, cities, and provinces; hosts the area sheet and the legend."
       }
 
@@ -47,21 +48,21 @@ model {
       }
 
       periodStore = component "Period selector" {
-        technology "TanStack Store"
-        description "today / this_week / last_week, shared by the map and the list."
+        technology "URL search param · TanStack Router"
+        description "today / this_week / last_week, kept in the URL and shared by the map and the list."
       }
     }
 
     server = container "Server" {
       technology "TanStack Start server functions · Nitro"
       description '''
-        Server-side data access and orchestration. Server functions fetch the
-        public feeds, resolve areas, persist resolutions, and return either the
-        map overlay or the normalized outage feed.
+        Server-side data access. A Nitro plugin starts the poller at boot;
+        server functions serve the map overlay, the uptime report, and the
+        normalized outage feed.
       '''
 
       feed = component "Outage feed service" {
-        description "Generic fetch → parse → normalize pipeline over an OutageProvider. Used by both the list and the map."
+        description "Generic fetch → parse → normalize pipeline over an OutageProvider. Feeds the list and the area sheet live, without the store."
       }
 
       providers = component "Outage providers" {
@@ -71,7 +72,7 @@ model {
         '''
 
         beneco = component "BENECO adapter" {
-          technology "fetch · Zod"
+          technology "up-fetch · Zod"
           description '''
             Fetches wballoutages.php and wbscheduledoutages.php, strips HTML,
             collapses whitespace, and normalizes status and schedule fields.
@@ -79,32 +80,79 @@ model {
         }
       }
 
-      mapData = component "Map data service" {
+      poller = component "Poller" {
+        technology "interval · Valkey lock"
         description '''
-          getResolvedOutageAreas: combines the live feed statuses with stored
-          resolutions. Resolves only outages that are missing from the store or
-          whose area text fingerprint changed.
+          Every 5 minutes, once across instances: fetch the this_week and
+          last_week advisories, refresh the feeder–barangay pairs daily, keep
+          a fresh ADMS snapshot, record gaps on failures, and trim past 90
+          days. Started by a Nitro plugin.
         '''
       }
 
-      store = component "Resolution store" {
+      advisoryClient = component "Advisory client" {
+        technology "up-fetch · Zod"
         description '''
-          Fingerprint cache in resolved_outages. Reads rows for the live outage
-          ids and upserts fresh resolutions with a company/outage primary key.
+          Fetches both advisory feeds for a period, parses the Philippine-time
+          timestamps into start and end instants, and normalizes `feeder` to a
+          mapping id (`Feeder 3A ` to `FEEDER_03A`).
+        '''
+      }
+
+      mappingClient = component "Mapping client" {
+        technology "up-fetch · Zod"
+        description "Fetches barangay.php and splits the comma-separated `feeder` list into 431 feeder–barangay pairs."
+      }
+
+      admsClient = component "ADMS client" {
+        technology "up-fetch · Zod"
+        description '''
+          Optional. Reports the ADMS footprint and its `updated_at`. The poller
+          keeps the snapshot only while it is under an hour old; the live
+          payload has been frozen since 2026-09-02, so it is ignored.
+        '''
+      }
+
+      crosswalk = component "Barangay crosswalk" {
+        description '''
+          Maps BENECO `barangayid` to the `adm4_pcode` in the PMTiles file by
+          name, with explicit overrides. 264 of 267 match; the rest stay
+          unresolved text.
+        '''
+      }
+
+      overlayFn = component "Map overlay" {
+        technology "server function"
+        description '''
+          `getOutageOverlay({ period })`: one entry per advisory with its
+          feeder's barangays as partial scope, `ongoing` while it is downtime,
+          `resolvedRecently` when restored within the period. Scheduled
+          outages count as downtime only inside their window.
+        '''
+      }
+
+      uptimeFn = component "Uptime" {
+        technology "server function"
+        description '''
+          `getUptime({ window })`: bars per feeder (powered, outage, no data),
+          uptime % excluding no data, the pair list, unmapped outages, and
+          upcoming planned outages. Not used by a page yet.
         '''
       }
 
       resolver = component "LLM area resolver" {
+        #dormant
         technology "@tanstack/ai · structured output"
         description '''
           Provider-agnostic resolver: one chat per outage, a bounded tool-call
           budget, validation retries, and bounded concurrency. Outputs
           municipalities → barangays → sub-areas with confidence and scope.
-          BENECO is the only caller today; other cooperatives can reuse it.
+          Nothing calls it now; BENECO uses the feeder mapping instead.
         '''
       }
 
       areaTools = component "Area reference tools" {
+        #dormant
         description '''
           list_municipalities and list_barangays_in_municipality. These are the
           only tools the resolver may call; they read the BENECO reference schema.
@@ -112,56 +160,69 @@ model {
       }
 
       llmClient = component "LLM client" {
+        #dormant
         technology "@tanstack/ai-gemini · @tanstack/ai-openai · @tanstack/ai-openrouter"
         description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY."
       }
+    }
 
-      telemetry = component "Resolve telemetry" {
-        description "Optional JSONL metrics per resolution: attempts, iterations, tokens, cost, and tool calls."
-      }
+    valkey = database "Valkey" {
+      technology "Valkey · AOF persistence"
+      description '''
+        `advisory:{kind}:{id}` with an `advisories:index` sorted set by start
+        and an `advisories:open` set, plus `pairs`, `snapshot`, `gaps`,
+        `coverage:start`, and a `lock`. Without `VALKEY_URL` the server falls
+        back to an in-memory store and loses history on restart.
+      '''
     }
 
     db = container "Neon Postgres" {
+      #dormant
       technology "Neon serverless Postgres · Drizzle ORM"
-      description "Durable store for the reference areas and every resolved outage."
+      description "Only the dormant resolver reads it. BENECO no longer stores resolutions."
 
       reference = database "beneco reference schema" {
         description "municipalities and barangays, each with id, name, and pcode."
-      }
-
-      resolutions = database "resolved_outages" {
-        description "One row per company/outage: kind, key, area-text fingerprint, resolution JSONB, and resolved_at."
       }
     }
   }
 
   benecoPublicApi = externalSystem "BENECO public outage API" {
     description '''
-      wballoutages.php and wbscheduledoutages.php. Returns arrays of advisories;
-      the affected area is free text in `area` (unscheduled) or `areas`
-      (scheduled). Empty result sets are returned as an error object, not [].
+      wballoutages.php and wbscheduledoutages.php, with `period` and a `_t`
+      cache-buster. Each advisory has a structured `feeder`, start and restore
+      times in Philippine time, and a status; the affected area is free text.
+      Empty result sets are returned as an error object, not [].
+    '''
+  }
+
+  benecoBarangayApi = externalSystem "BENECO barangay–feeder mapping" {
+    #external
+    technology "HTTPS/JSON · CORS open"
+    description '''
+      api.beneco.com.ph/cwp/barangay.php. 267 barangays with `barangayid`,
+      `barangay`, `municipality`, and a comma-separated `feeder` list (431
+      feeder–barangay pairs).
     '''
   }
 
   benecoGisApi = externalSystem "BENECO GIS / ADMS API" {
-    #external #planned
+    #external
     technology "Express · PostGIS · GeoJSON"
     description '''
       /adms/outages (merged affected polygons + affected barangays),
       /adms/primary-lines, /gis/substations, and /gis/crew.
 
-      Not consumed by Beacon yet. As of 2026-11-28 the ADMS payload is frozen
-      (`updated_at` 2026-09-02, byte-identical across fetches), so it is only
-      an optional footprint source while fresh. The advisory feeds are the
-      source of outage events; the resolver stays for free-text refinement and
-      for cooperatives without a feeder mapping.
+      Only /adms/outages is fetched, and only as an optional footprint. As of
+      2026-11-28 its payload is frozen (`updated_at` 2026-09-02,
+      byte-identical across fetches), so it is ignored.
     '''
   }
 
   llmProvider = externalSystem "LLM provider" {
-    #external #llm
+    #external #llm #dormant
     technology "Gemini / DeepSeek / Together / OpenRouter"
-    description "Produces the structured area resolution and drives the resolver's tool calls."
+    description "Produces the structured area resolution and drives the resolver's tool calls. Not called now."
   }
 
   boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
@@ -188,7 +249,7 @@ model {
   user -> beacon.web.map "browses map"
   user -> beacon.web.outageList "browses advisories"
 
-  beacon.web.map -> beacon.server.mapData "getResolvedOutageAreas({ period })" {
+  beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })" {
     technology "TanStack Start server function"
   }
   beacon.web.map -> beacon.server.feed "getOutageFeedForMap({ period })" {
@@ -205,36 +266,43 @@ model {
   beacon.web.areaSheet -> beacon.web.map "highlights affected pcodes"
 
   beacon.web.map -> boundaryTiles "loads ADM2–4 boundaries" {
-    technology "vector tiles"
+    technology "PMTiles range requests"
   }
   beacon.web.map -> basemap "loads style and labels" {
     technology "MapLibre style"
   }
 
   //
-  // Server-side resolution flow
+  // Server-side flow
   //
-
-  beacon.server.mapData -> beacon.server.feed "reads live statuses"
-  beacon.server.mapData -> beacon.server.store "loads/persists resolutions"
-  beacon.server.mapData -> beacon.server.resolver "resolves missing/changed outages"
 
   beacon.server.feed -> beacon.server.providers.beneco "fetchRaw → parse → normalize"
   beacon.server.providers.beneco -> benecoPublicApi "GET ?period=..." {
     technology "HTTPS/JSON"
   }
 
-  beacon.server.store -[sql]-> beacon.db.resolutions "SELECT / INSERT ... ON CONFLICT"
+  beacon.server.poller -> beacon.server.advisoryClient "fetch advisories"
+  beacon.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
+    technology "HTTPS/JSON"
+  }
+  beacon.server.poller -> beacon.server.mappingClient "refresh daily"
+  beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php" {
+    technology "HTTPS/JSON"
+  }
+  beacon.server.poller -> beacon.server.admsClient "fetch footprint (optional)"
+  beacon.server.admsClient -> benecoGisApi "GET /adms/outages" {
+    technology "HTTPS/JSON"
+  }
+  beacon.server.poller -> beacon.valkey "lock, upsert advisories, pairs, gaps, coverage"
+
+  beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
+  beacon.server.overlayFn -> beacon.valkey "read advisories, pairs"
+  beacon.server.uptimeFn -> beacon.valkey "read advisories, pairs, gaps, coverage"
 
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
-
   beacon.server.resolver -> beacon.server.areaTools "exposes tools"
   beacon.server.areaTools -[sql]-> beacon.db.reference "queries municipalities/barangays"
-
-  beacon.server.resolver -> beacon.server.telemetry "emits per-outage metrics" {
-    technology "optional JSONL"
-  }
 
   //
   // Summary edges for the context and container views
@@ -242,26 +310,23 @@ model {
 
   user -> beacon "uses" { #overview }
   beacon -> benecoPublicApi "fetches advisories" { #overview }
-  beacon -> llmProvider "resolves affected areas" { #overview }
-  beacon -> boundaryTiles "loads admin boundaries" { #overview }
-  beacon -> basemap "loads basemap style" { #overview }
-  beacon -> benecoGisApi "candidate: exact outage geometry (not integrated)" {
-    #planned
-    description '''
-      The ADMS endpoint returns a merged affected-area polygon plus the
-      intersecting barangays. It is not wired into Beacon yet.
-    '''
+  beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
+  beacon -> benecoGisApi "optional footprint (ignored while stale)" {
+    #overview
     style {
       line dashed
       color muted
     }
   }
+  beacon -> boundaryTiles "loads admin boundaries" { #overview }
+  beacon -> basemap "loads basemap style" { #overview }
 
   user -> beacon.web "uses" { #overview }
   beacon.web -> beacon.server "calls server functions" { #overview }
   beacon.server -> benecoPublicApi "fetches advisories" { #overview }
-  beacon.server -> llmProvider "resolves affected areas" { #overview }
-  beacon.server -> beacon.db "reads/writes resolutions and reference areas" { #overview }
+  beacon.server -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
+  beacon.server -> benecoGisApi "optional footprint" { #overview }
+  beacon.server -> beacon.valkey "reads and writes advisories" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }
 }

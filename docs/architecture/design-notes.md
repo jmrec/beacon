@@ -1,8 +1,8 @@
 # Design notes: BENECO polling and uptime
 
-Status: proposal, not implemented. `model.c4` documents the current system;
-[target.c4](./target.c4) (tagged `#planned`) models this direction. The
-multi-cooperative design is on the `docs/multi-coop-target-architecture`
+Status: implemented except the uptime page. `model.c4` documents the current
+system; [target.c4](./target.c4) (tagged `#planned`) models the uptime page.
+The multi-cooperative design is on the `docs/multi-coop-target-architecture`
 branch.
 
 ## Decision
@@ -168,7 +168,9 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
 ## Poller
 
 `OutagePoller` runs inside the Nitro server (`src/server/poller-plugin.ts`) and
-only starts when `VALKEY_URL` is set. Each run, under the Valkey lock:
+starts at boot. With `VALKEY_URL` it uses Valkey; without it, an in-memory
+store and a logged warning, so history is lost on restart. Each run, under the
+lock:
 
 1. Fetch the `this_week` and `last_week` advisories (`today` is a subset) and
    upsert them. A failed period records an `advisories` gap and the other

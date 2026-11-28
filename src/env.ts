@@ -26,7 +26,6 @@ export const env = createEnv({
       .url()
       .default("https://api.beneco.com.ph/cwp/barangay.php"),
     BENECO_AREA_CONCURRENCY: z.coerce.number().int().min(1).max(8).optional(),
-    BENECO_AREA_TELEMETRY_FILE: z.string().optional(),
   },
 
   clientPrefix: "VITE_",

@@ -6,18 +6,24 @@ deployment {
         web = instanceOf beacon.web
         server = instanceOf beacon.server
       }
+
+      host valkeyHost {
+        description "Valkey container from Compose, AOF on, with a data volume."
+        cache = instanceOf beacon.valkey
+      }
     }
 
     zone managed {
       neon = instanceOf beacon.db {
-        description "Managed Neon Postgres. Drizzle talks to it over the Neon HTTP driver."
+        description "Managed Neon Postgres. Only the dormant resolver reads it."
       }
     }
 
     zone external {
       outageApi = instanceOf benecoPublicApi
+      mappingApi = instanceOf benecoBarangayApi
       gisApi = instanceOf benecoGisApi {
-        description "Not integrated yet; candidate source of exact outage geometry."
+        description "Optional footprint; currently frozen and ignored."
       }
       llm = instanceOf llmProvider
       tiles = instanceOf boundaryTiles
@@ -29,9 +35,8 @@ deployment {
 views {
   deployment view deployment-production {
     title "Production deployment (current)"
-    description "One Node container, managed Neon, and external APIs. Boundary tiles are a static PMTiles file read by the browser."
+    description "One Node container with the poller, a Valkey container, and external APIs. Boundary tiles are a static PMTiles file read by the browser."
     include production.**
-    include production.external.gisApi
     autoLayout LeftRight
   }
 }

@@ -5,7 +5,7 @@ import type { OutageFeed } from "#/outages/types";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import OutageMap from "../components/OutageMap";
 import type { SheetNode } from "../components/sheet.ts";
-import { getResolvedOutageAreas } from "../providers/beneco";
+import { getOutageOverlay } from "../outages/outage.functions";
 import { getOutageFeedForMap } from "../providers/beneco/feed";
 
 const EMPTY_FEED: OutageFeed = { unscheduled: [], scheduled: [] };
@@ -53,7 +53,7 @@ function MapPage() {
     queryKey: ["beneco-map", period],
     queryFn: async () => {
       const [resolvedAreas, outages] = await Promise.all([
-        getResolvedOutageAreas({ data: { period } }),
+        getOutageOverlay({ data: { period } }),
         getOutageFeedForMap({ data: { period } }).catch(() => EMPTY_FEED),
       ]);
       return { resolvedAreas, outages };

@@ -20,13 +20,13 @@ const windowInput = z.object({
 export const getOutageOverlay = createServerFn({ method: "GET" })
   .validator((data: { period: OutagePeriod }) => periodInput.parse(data))
   .handler(async ({ data }): Promise<AreaOverlayOutage[]> => {
-    const services = getOutageServices();
-    return services ? services.overlay.getOverlay(data.period) : [];
+    const { overlay } = await getOutageServices();
+    return overlay.getOverlay(data.period);
   });
 
 export const getUptime = createServerFn({ method: "GET" })
   .validator((data: { window: UptimeWindow }) => windowInput.parse(data))
-  .handler(async ({ data }): Promise<UptimeReport | null> => {
-    const services = getOutageServices();
-    return services ? services.uptime.getUptime(data.window) : null;
+  .handler(async ({ data }): Promise<UptimeReport> => {
+    const { uptime } = await getOutageServices();
+    return uptime.getUptime(data.window);
   });
