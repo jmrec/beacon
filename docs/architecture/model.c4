@@ -62,13 +62,21 @@ model {
       '''
 
       feed = component "Outage feed service" {
-        description "Generic fetch → parse → normalize pipeline over an OutageProvider. Feeds the list and the area sheet live, without the store."
+        technology "server function"
+        description '''
+          `getOutageFeed({ period })` for the list and the area sheet. Reads the
+          period's advisories from the store, merges a scheduled outage with the
+          unscheduled report of the same event, and derives each status from the
+          downtime rule, so a scheduled outage inside its window is "ongoing".
+        '''
       }
 
       providers = component "Outage providers" {
+        #dormant
         description '''
           Provider seam: the OutageProvider interface makes room for other
-          electric cooperatives. Only the BENECO adapter is enabled today.
+          electric cooperatives. The list and the map no longer use it; the
+          poller's advisory client replaced it for BENECO.
         '''
 
         beneco = component "BENECO adapter" {
@@ -253,10 +261,10 @@ model {
   beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })" {
     technology "TanStack Start server function"
   }
-  beacon.web.map -> beacon.server.feed "getOutageFeedForMap({ period })" {
+  beacon.web.map -> beacon.server.feed "getOutageFeed({ period })" {
     technology "TanStack Start server function"
   }
-  beacon.web.outageList -> beacon.server.feed "getOutages({ period })" {
+  beacon.web.outageList -> beacon.server.feed "getOutageFeed({ period })" {
     technology "TanStack Start server function"
   }
 
@@ -277,8 +285,9 @@ model {
   // Server-side flow
   //
 
-  beacon.server.feed -> beacon.server.providers.beneco "fetchRaw → parse → normalize"
+  beacon.server.feed -> beacon.valkey "read advisories"
   beacon.server.providers.beneco -> benecoPublicApi "GET ?period=..." {
+    #dormant
     technology "HTTPS/JSON"
   }
 

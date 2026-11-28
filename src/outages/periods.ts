@@ -20,6 +20,14 @@ function startOfWeekPht(at: Date): number {
   return dayStart - sinceMonday * DAY_MS;
 }
 
+export function periodSpan(period: OutagePeriod, now: Date): PeriodRange {
+  const { from } = periodRange(period, now);
+  if (period === "today") {
+    return { from, to: new Date(from.getTime() + DAY_MS - 1) };
+  }
+  return { from, to: new Date(from.getTime() + 7 * DAY_MS - 1) };
+}
+
 export function periodRange(period: OutagePeriod, now: Date): PeriodRange {
   if (period === "today") {
     return { from: new Date(startOfDayPht(now)), to: now };

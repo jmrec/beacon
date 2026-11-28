@@ -64,6 +64,30 @@ consumers), and 4 FEEDER_14 barangays are mapped but not listed.
 around lines, and ADMS gives no served area per barangay (Ampucao: 107 km²
 overlap, 23 consumers). `affected_consumers` is shown as a count.
 
+## One event, two advisories
+
+BENECO often logs one event twice: a scheduled advisory and an unscheduled
+report with the same feeder and the same area text (for example `55385` and
+`69295`, "Kapangan: Parts of Poblacion Central"). They are linked, not
+doubled:
+
+- A scheduled advisory and an unscheduled one are twins when the feeder is the
+  same, the area text is equal after lower-casing and stripping punctuation,
+  and the unscheduled one started no more than an hour before the window and
+  ended no more than an hour after it (still ongoing counts as ending now).
+  The same feeder alone is not enough: many unrelated outages happen on a
+  feeder during a planned one, and only about 19 of 23 same-feeder candidates
+  in a live week had matching text.
+- The unscheduled twin is hidden from the list, the area sheet, and the map
+  overlay. The scheduled entry stays and carries the twin's id.
+- If the outage outlasts the window, the twin is no longer linked and both show:
+  the scheduled one as completed, the unscheduled one as ongoing.
+
+The list and area sheet read the same store as the map (`getOutageFeed`), not
+a separate live fetch, so all three agree. A scheduled outage's status follows
+the downtime rule: scheduled before its window, ongoing inside it, completed
+after, cancelled if cancelled.
+
 ## Map overlay and crosswalk
 
 The map shades by `adm4_pcode` from the PMTiles file, but the mapping API only

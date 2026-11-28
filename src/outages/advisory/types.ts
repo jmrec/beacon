@@ -20,6 +20,7 @@ export interface Advisory {
   startsAt: Date | null;
   endsAt: Date | null;
   timesConsistent: boolean;
+  twinIds?: number[];
 }
 
 export interface AdvisorySource {

@@ -78,7 +78,8 @@ creates needless quote churn.
    only inside their window.
 4. **Display** — `getOutageOverlay` returns the shading the map aggregates
    into barangay/city/province fills; the area sheet and the AG Grid list read
-   the live advisory feed.
+   `getOutageFeed` from the same store. A scheduled advisory and the unscheduled
+   report of the same event show once.
 
 Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
 

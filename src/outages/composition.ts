@@ -3,6 +3,7 @@ import { env } from "../env.ts";
 import { AdmsClient } from "./adms/adms-client.ts";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { AdvisoryClient } from "./advisory/advisory-client.ts";
+import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
@@ -16,6 +17,7 @@ interface Runtime {
   persistent: boolean;
   poller: OutagePoller;
   overlay: OverlayService;
+  feed: OutageFeedService;
   uptime: UptimeService;
 }
 
@@ -44,6 +46,7 @@ function getRuntime(): Runtime {
     store,
     persistent,
     overlay: new OverlayService({ store }),
+    feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
     poller: new OutagePoller({
       store,
@@ -61,12 +64,16 @@ function getRuntime(): Runtime {
 }
 
 export async function getOutageServices(): Promise<
-  Pick<Runtime, "overlay" | "uptime">
+  Pick<Runtime, "overlay" | "feed" | "uptime">
 > {
   const current = getRuntime();
   const firstPoll = current.poller.start();
   if (!current.persistent) await firstPoll;
-  return { overlay: current.overlay, uptime: current.uptime };
+  return {
+    overlay: current.overlay,
+    feed: current.feed,
+    uptime: current.uptime,
+  };
 }
 
 export function startOutagePoller(): { close(): Promise<void> } {

@@ -18,6 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { getOutageFeed } from "../outages/outage.functions";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
@@ -26,7 +27,6 @@ import {
   statusKey,
 } from "../outages/outage-status";
 import type { Outage, OutageFeed } from "../outages/types";
-import { getOutages } from "../providers/beneco/feed";
 import { Badge } from "./ui/badge";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -177,7 +177,7 @@ export default function OutageList() {
 
   const { data, isLoading, isError } = useQuery<OutageFeed>({
     queryKey: ["beneco", period],
-    queryFn: () => getOutages({ data: { period } }),
+    queryFn: () => getOutageFeed({ data: { period } }),
   });
 
   const rows = useMemo<OutageRow[]>(() => {
@@ -379,7 +379,7 @@ function EmptyNote({ text }: { text: string }) {
 
 function Overview({ data }: { data: OutageFeed }) {
   const total = data.unscheduled.length + data.scheduled.length;
-  const ongoing = data.unscheduled.filter(
+  const ongoing = [...data.unscheduled, ...data.scheduled].filter(
     (o) => o.status.state === "ongoing",
   ).length;
   const cancelled = data.scheduled.filter(

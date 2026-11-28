@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import { getOutageServices } from "./composition.ts";
-import type { OutagePeriod } from "./types.ts";
+import type { OutageFeed, OutagePeriod } from "./types.ts";
 import {
   UPTIME_WINDOWS,
   type UptimeReport,
@@ -22,6 +22,13 @@ export const getOutageOverlay = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<AreaOverlayOutage[]> => {
     const { overlay } = await getOutageServices();
     return overlay.getOverlay(data.period);
+  });
+
+export const getOutageFeed = createServerFn({ method: "GET" })
+  .validator((data: { period: OutagePeriod }) => periodInput.parse(data))
+  .handler(async ({ data }): Promise<OutageFeed> => {
+    const { feed } = await getOutageServices();
+    return feed.getFeed(data.period);
   });
 
 export const getUptime = createServerFn({ method: "GET" })

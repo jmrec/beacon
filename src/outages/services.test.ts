@@ -3,6 +3,7 @@ import mappingFixture from "./adms/fixtures/barangay-mapping.json";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
@@ -159,6 +160,138 @@ describe("OverlayService", () => {
     const outages = await overlay.getOverlay("today");
     const outage = outages.find((o) => o.outageId === 41);
     expect(outage?.unresolved).toContain("Suyoc (MANKAYAN)");
+  });
+});
+
+describe("twin advisories", () => {
+  const plan = advisory({
+    id: 55385,
+    kind: "scheduled",
+    state: "scheduled",
+    consumers: 186,
+    startsAt: iso("2026-11-28T00:00:00Z"),
+    endsAt: iso("2026-11-28T08:00:00Z"),
+  });
+  const report = advisory({ id: 69295, startsAt: iso("2026-11-28T00:30:00Z") });
+  let store: InMemoryOutageStore;
+  beforeEach(async () => {
+    store = await seededStore();
+    await store.upsertAdvisories([plan, report]);
+  });
+
+  it("shows one overlay entry, the scheduled one, as ongoing", async () => {
+    const outages = await new OverlayService({ store, clock }).getOverlay(
+      "today",
+    );
+    expect(outages.map((o) => o.key)).toEqual(["scheduled:55385"]);
+    expect(outages[0].ongoing).toBe(true);
+  });
+
+  it("lists one entry: scheduled, currently ongoing", async () => {
+    const feed = await new OutageFeedService({ store, clock }).getFeed("today");
+    expect(feed.unscheduled).toEqual([]);
+    expect(feed.scheduled).toHaveLength(1);
+    expect(feed.scheduled[0]).toMatchObject({
+      id: 55385,
+      kind: "scheduled",
+      consumers: 186,
+      status: { kind: "scheduled", state: "ongoing" },
+      schedule: "Nov 28 · 8:00 AM–4:00 PM",
+    });
+  });
+
+  it("shows both again once the outage outlasts the schedule", async () => {
+    const later = { now: () => iso("2026-11-28T12:00:00Z") };
+    const feed = await new OutageFeedService({ store, clock: later }).getFeed(
+      "today",
+    );
+    expect(feed.unscheduled.map((o) => o.id)).toEqual([69295]);
+    expect(feed.scheduled[0].status.state).toBe("completed");
+  });
+});
+
+describe("OutageFeedService", () => {
+  let store: InMemoryOutageStore;
+  let feedService: OutageFeedService;
+  beforeEach(async () => {
+    store = await seededStore();
+    feedService = new OutageFeedService({ store, clock });
+  });
+
+  it("derives scheduled status from the window", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 1,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: iso("2026-11-28T10:00:00Z"),
+        endsAt: iso("2026-11-28T14:00:00Z"),
+      }),
+      advisory({
+        id: 2,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: iso("2026-11-27T02:00:00Z"),
+        endsAt: iso("2026-11-27T06:00:00Z"),
+        feeder: "CIRCUIT_04",
+      }),
+      advisory({
+        id: 3,
+        kind: "scheduled",
+        state: "cancelled",
+        startsAt: iso("2026-11-28T10:00:00Z"),
+        endsAt: iso("2026-11-28T14:00:00Z"),
+        feeder: "CIRCUIT_05",
+      }),
+    ]);
+    const feed = await feedService.getFeed("this_week");
+    const state = (id: number) =>
+      feed.scheduled.find((o) => o.id === id)?.status.state;
+    expect(state(1)).toBe("scheduled");
+    expect(state(2)).toBe("completed");
+    expect(state(3)).toBe("cancelled");
+  });
+
+  it("includes upcoming scheduled outages later in the period", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 4,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: iso("2026-11-29T01:00:00Z"),
+        endsAt: iso("2026-11-29T09:00:00Z"),
+      }),
+    ]);
+    expect(
+      (await feedService.getFeed("this_week")).scheduled.map((o) => o.id),
+    ).toEqual([4]);
+    expect((await feedService.getFeed("today")).scheduled).toEqual([]);
+  });
+
+  it("omits withdrawn advisories and describes unscheduled timing", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 5, state: "withdrawn" }),
+      advisory({
+        id: 6,
+        state: "ongoing",
+        startsAt: iso("2026-11-28T00:05:00Z"),
+      }),
+      advisory({
+        id: 7,
+        state: "restored",
+        feeder: "CIRCUIT_04",
+        startsAt: iso("2026-11-27T20:00:00Z"),
+        endsAt: iso("2026-11-27T21:30:00Z"),
+      }),
+    ]);
+    const { unscheduled } = await feedService.getFeed("today");
+    expect(unscheduled.map((o) => o.id).sort()).toEqual([6, 7]);
+    expect(unscheduled.find((o) => o.id === 6)?.schedule).toBe(
+      "Off Nov 28, 8:05 AM · ongoing",
+    );
+    expect(unscheduled.find((o) => o.id === 7)?.schedule).toBe(
+      "Off Nov 28, 4:00 AM · restored 5:30 AM",
+    );
   });
 });
 

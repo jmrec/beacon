@@ -16,14 +16,14 @@ views {
 
   view components {
     title "Components"
-    description "Client components, server services, and the store. Dormant resolver parts are left out."
+    description "Client components, server services, and the store. Dormant resolver and provider parts are left out."
     include beacon.web.*
     include beacon.server.*
-    include beacon.server.providers.*
     include beacon.valkey
     include benecoPublicApi, benecoBarangayApi, benecoGisApi, boundaryTiles, basemap
 
     exclude beacon.server.resolver, beacon.server.areaTools, beacon.server.llmClient
+    exclude beacon.server.providers
 
     // The container/system summary edges would duplicate the component edges.
     exclude * -> * where tag is #overview
@@ -44,7 +44,7 @@ views {
     title "Map data path"
     description "How the map gets its shading: advisories from Valkey, the crosswalk to pcodes, and the boundary tiles."
     include beacon.web.map, beacon.web.areaSheet
-    include beacon.server.overlayFn, beacon.server.crosswalk, beacon.server.feed, beacon.server.providers.beneco
+    include beacon.server.overlayFn, beacon.server.crosswalk, beacon.server.feed
     include beacon.valkey, benecoPublicApi, boundaryTiles, basemap
     exclude * -> * where tag is #overview
     autoLayout LeftRight

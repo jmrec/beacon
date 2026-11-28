@@ -6,6 +6,7 @@ import type {
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { isDowntimeAt } from "./advisory/downtime.ts";
+import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import {
   buildCrosswalk,
@@ -46,7 +47,7 @@ export class OverlayService {
     );
     const pairsByFeeder = groupByFeeder(pairs);
 
-    return advisories.flatMap((advisory) => {
+    return linkTwins(advisories, now).flatMap((advisory) => {
       const ongoing = isDowntimeAt(advisory, now);
       const resolvedRecently =
         !ongoing &&

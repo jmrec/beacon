@@ -1,0 +1,64 @@
+import type { Advisory } from "./types.ts";
+
+const TOLERANCE_MS = 60 * 60 * 1000;
+
+const normalizeArea = (area: string) =>
+  area
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+export function isTwin(
+  scheduled: Advisory,
+  unscheduled: Advisory,
+  now: Date,
+): boolean {
+  if (scheduled.kind !== "scheduled" || unscheduled.kind !== "unscheduled") {
+    return false;
+  }
+  if (scheduled.state === "cancelled" || scheduled.state === "withdrawn") {
+    return false;
+  }
+  if (unscheduled.state === "withdrawn") return false;
+  if (!scheduled.feeder || scheduled.feeder !== unscheduled.feeder) {
+    return false;
+  }
+  if (normalizeArea(scheduled.area) !== normalizeArea(unscheduled.area)) {
+    return false;
+  }
+
+  const { startsAt: from, endsAt: to } = scheduled;
+  const { startsAt, endsAt } = unscheduled;
+  if (!from || !to || !startsAt) return false;
+  const windowStart = from.getTime() - TOLERANCE_MS;
+  const windowEnd = to.getTime() + TOLERANCE_MS;
+  const end = endsAt ?? now;
+  return startsAt.getTime() >= windowStart && end.getTime() <= windowEnd;
+}
+
+export function linkTwins(
+  advisories: readonly Advisory[],
+  now: Date,
+): Advisory[] {
+  const scheduled = advisories.filter((a) => a.kind === "scheduled");
+  const unscheduled = advisories.filter((a) => a.kind === "unscheduled");
+  const hidden = new Set<number>();
+  const twinsOf = new Map<number, number[]>();
+
+  for (const plan of scheduled) {
+    const twins = unscheduled.filter((u) => isTwin(plan, u, now));
+    if (twins.length === 0) continue;
+    twinsOf.set(
+      plan.id,
+      twins.map((u) => u.id),
+    );
+    for (const twin of twins) hidden.add(twin.id);
+  }
+
+  return advisories.flatMap((advisory) => {
+    if (advisory.kind === "unscheduled" && hidden.has(advisory.id)) return [];
+    const twinIds =
+      advisory.kind === "scheduled" ? twinsOf.get(advisory.id) : undefined;
+    return [twinIds ? { ...advisory, twinIds } : advisory];
+  });
+}

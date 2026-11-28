@@ -4,7 +4,10 @@ export type OutageKind = "unscheduled" | "scheduled";
 
 export type OutageStatus =
   | { kind: "unscheduled"; state: "ongoing" | "restored" }
-  | { kind: "scheduled"; state: "scheduled" | "cancelled" };
+  | {
+      kind: "scheduled";
+      state: "scheduled" | "ongoing" | "completed" | "cancelled";
+    };
 
 export interface Outage {
   id: number;
