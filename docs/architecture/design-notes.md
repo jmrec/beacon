@@ -9,12 +9,17 @@ branch.
 
 - BENECO only. No LLM resolution, PostGIS, or admin boundaries in the outage
   logic. The resolver stays in the codebase, but BENECO stops calling it.
-- The TanStack Start server polls ADMS and keeps state in Valkey with AOF.
+- Outages come from BENECO's advisory feeds (`wballoutages.php`,
+  `wbscheduledoutages.php`): they are live and carry start, restore time,
+  status, and feeder. ADMS is frozen (see Payload traps), so it is optional,
+  used for the footprint only while its `updated_at` is fresh.
+- The TanStack Start server polls the feeds and keeps state in Valkey with AOF.
   Neon is dropped.
 - Later, closed outages move to Supabase Postgres as plain tables (no PostGIS);
   Valkey keeps the lock, snapshot, and open outages.
-- No spatial queries: the map renders the ADMS footprint as is, and
-  attribution is set matching.
+- No spatial queries: attribution is set matching on feeder, and the map shades
+  the barangays of the pairs that are out. A fresh ADMS footprint, when there
+  is one, is drawn as is.
 - The unit of status is a **feeder–barangay pair**. Feeder and barangay views
   are groupings of pairs.
 - Uptime is a page inside Beacon, not Gatus or Kener: their UIs assume
@@ -26,14 +31,28 @@ branch.
 
 | Source | Gives | Notes |
 | --- | --- | --- |
+| `api.beneco.com.ph/wballoutages.php?period=&_t=` | Unscheduled: `id`, `feeder`, `timeoff`, `timerestored`, `status`, `duration`, `cause`, free-text `area` | Live. `period` is `today`, `this_week`, or `last_week`; `_t` busts caches. Times are local (PHT) |
+| `api.beneco.com.ph/wbscheduledoutages.php?period=&_t=` | Scheduled: `feeder`, `date`, `timeoff`, `timerestored`, `noofcons`, `cancelled`, `purpose`, free-text `areas` | Live. Text carries `<br />` and HTML entities |
 | `/adms/outages?mergePolygons=1&includeBarangays=1` | Merged footprint, `feederids`, affected barangays with `affected_consumers` and `overlap_area_m2` | No CORS; server-side only. `mergePolygons=0` gives per-feeder hulls but no barangays |
 | `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Names match ADMS exactly; ids differ from Beacon's current reference ids |
 
 ## Attribution
 
-ADMS decides whether a barangay is out; the mapping decides which pair.
+Advisories decide when a feeder is out; the mapping decides which pairs.
 
-- Pair (F, B) is **out** when ADMS lists B and F is in `feederids`.
+- An advisory's `feeder` is normalized to a mapping id: `Feeder 3A ` to
+  `FEEDER_03A`, `Circuit 2` to `CIRCUIT_02`, `Dalicno` to `FEEDER_DALICNO`.
+  Of the 17 spellings seen across all periods, 15 match. `HEDCOR - Bakun` and
+  `Kayapa Line` (4 rows) have no mapping and stay listed with their text.
+- Every pair on that feeder is **out** while the advisory is open. This
+  over-includes: "Parts of Gallano, Aringay" marks every barangay on the
+  feeder. The resolver may refine the free-text area later; until then the
+  advisory text is shown beside the pairs.
+
+When ADMS is fresh, it narrows this further.
+
+- Pair (F, B) is **out** when ADMS lists B and F is in `feederids` (needs a
+  fresh payload).
 - A listed barangay with no mapped feeder out is **affected, feeder unknown**.
 - A mapped barangay ADMS does not list stays **up**.
 
@@ -62,7 +81,11 @@ poller across instances.
 
 - States: powered, outage, no data. No partial state per pair.
 - Uptime % excludes no-data time.
-- Resolution is the poll interval; shorter outages are not seen.
+- History comes from advisory intervals (`timeoff` to `timerestored`), not
+  from polling alone; a poll only finds new and still-open advisories and keeps
+  history past the three periods the feeds serve.
+- Resolution is the advisory's own timestamps, to the second. A poll gap only
+  delays when we learn about an outage.
 
 ## Payload traps
 

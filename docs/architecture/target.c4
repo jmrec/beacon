@@ -11,11 +11,12 @@ model {
 
   target = system "Beacon — BENECO target" {
     #planned
-    summary "Poll ADMS, attribute outages to feeder–barangay pairs, keep uptime history in Valkey, and serve the map and an uptime page."
+    summary "Poll BENECO advisories, attribute outages to feeder–barangay pairs, keep uptime history in Valkey, and serve the map and an uptime page."
     description '''
       No LLM, no Neon, no spatial queries, and no admin boundaries in the
-      outage logic: ADMS gives the footprint, feeders, and affected barangays,
-      and BENECO publishes the barangay–feeder mapping.
+      outage logic: advisories give when and which feeder, and BENECO publishes
+      the barangay–feeder mapping. ADMS is optional and only trusted while its
+      `updated_at` is fresh.
     '''
 
     server = container "Server" {
@@ -24,32 +25,43 @@ model {
       poller = component "Poller" {
         technology "interval · Valkey lock"
         description '''
-          Every N minutes, once across instances: fetch ADMS, attribute, open
-          new outages, close ones that disappeared, and record a gap when the
-          fetch fails or the payload is stale.
+          Every N minutes, once across instances: fetch advisories, attribute,
+          open new outages, close ones that report `timerestored`, and record a
+          gap when a fetch fails. Fetches ADMS too, and drops it as a gap when
+          stale.
+        '''
+      }
+
+      advisoryClient = component "Advisory client" {
+        technology "up-fetch · Zod"
+        description '''
+          `wballoutages.php` and `wbscheduledoutages.php` for the three
+          periods. Strips `<br />` and HTML entities from the area text and
+          normalizes `feeder` to a mapping id (`Feeder 3A ` to `FEEDER_03A`).
         '''
       }
 
       admsClient = component "ADMS client" {
-        technology "fetch · Zod"
+        technology "up-fetch · Zod"
         description '''
-          Server-side only: the GIS API sends no CORS headers. Uses
-          `/adms/outages?mergePolygons=1&includeBarangays=1`; rejects payloads
-          whose `outage_details[].updated_at` is stale.
+          Optional. Server-side only: the GIS API sends no CORS headers. Uses
+          `/adms/outages?mergePolygons=1&includeBarangays=1` and reports
+          `updatedAt`; the poller decides whether it is fresh enough.
         '''
       }
 
       mappingClient = component "Mapping client" {
-        technology "fetch · Zod"
+        technology "up-fetch · Zod"
         description "Refreshes the barangay–feeder pairs daily and splits the `feeder` list."
       }
 
       attribution = component "Pair attribution" {
         description '''
-          ADMS decides whether a barangay is out; the mapping decides which
-          pair. A pair (F, B) is out when B is listed and F is in `feederids`.
-          A listed barangay with no mapped feeder out is "affected, feeder
-          unknown". A mapped barangay ADMS does not list stays up.
+          An open advisory marks every pair on its feeder out. When ADMS is
+          fresh it narrows this: a pair (F, B) is out when B is listed and F is
+          in `feederids`; a listed barangay with no mapped feeder out is
+          "affected, feeder unknown". Feeders with no mapping stay listed with
+          their advisory text.
         '''
       }
 
@@ -82,7 +94,11 @@ model {
     }
   }
 
-  target.server.poller -> target.server.admsClient "fetch state"
+  target.server.poller -> target.server.advisoryClient "fetch advisories"
+  target.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
+    technology "HTTPS/JSON"
+  }
+  target.server.poller -> target.server.admsClient "fetch footprint (optional)"
   target.server.admsClient -> benecoGisApi "GET /adms/outages" {
     technology "HTTPS/JSON"
   }
@@ -90,7 +106,7 @@ model {
   target.server.mappingClient -> benecoBarangayApi "GET barangay.php" {
     technology "HTTPS/JSON"
   }
-  target.server.poller -> target.server.attribution "barangays + feederids + pairs"
+  target.server.poller -> target.server.attribution "advisories + pairs (+ ADMS when fresh)"
   target.server.poller -> target.valkey "write snapshot, open/close, gaps"
 
   target.server.mapFn -> target.valkey "read snapshot"
@@ -106,7 +122,7 @@ views "Target" {
   view target-containers {
     title "Target: BENECO polling and uptime"
     include user, target.server.*, target.web.*, target.valkey
-    include beacon.web.map, benecoGisApi, benecoBarangayApi
+    include beacon.web.map, benecoPublicApi, benecoGisApi, benecoBarangayApi
     autoLayout LeftRight
   }
 
@@ -115,11 +131,15 @@ views "Target" {
     variant sequence
 
     target.server.poller -> target.valkey "acquire lock"
-    target.server.poller -> target.server.admsClient "fetch state"
+    target.server.poller -> target.server.advisoryClient "fetch advisories"
+    target.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php"
+    target.server.advisoryClient <- benecoPublicApi "advisories with feeder, timeoff, timerestored"
+    target.server.poller <- target.server.advisoryClient "normalized advisories"
+    target.server.poller -> target.server.admsClient "fetch footprint (optional)"
     target.server.admsClient -> benecoGisApi "GET /adms/outages?mergePolygons=1&includeBarangays=1"
     target.server.admsClient <- benecoGisApi "footprint, feederids, barangays"
-    target.server.poller <- target.server.admsClient "fresh payload, or stale → gap"
-    target.server.poller -> target.server.attribution "barangays + feederids + pairs"
+    target.server.poller <- target.server.admsClient "fresh payload, or stale → ignored"
+    target.server.poller -> target.server.attribution "advisories + pairs (+ ADMS when fresh)"
     target.server.poller <- target.server.attribution "pairs out, barangays with feeder unknown"
     target.server.poller -> target.valkey "write snapshot, open new, close missing"
   }

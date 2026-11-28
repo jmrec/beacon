@@ -150,9 +150,11 @@ model {
       /adms/outages (merged affected polygons + affected barangays),
       /adms/primary-lines, /gis/substations, and /gis/crew.
 
-      Not consumed by Beacon yet. It is the candidate source of exact outage
-      geometry so BENECO no longer needs the LLM resolver; the resolver stays
-      for cooperatives without a geometry API.
+      Not consumed by Beacon yet. As of 2026-11-28 the ADMS payload is frozen
+      (`updated_at` 2026-09-02, byte-identical across fetches), so it is only
+      an optional footprint source while fresh. The advisory feeds are the
+      source of outage events; the resolver stays for free-text refinement and
+      for cooperatives without a feeder mapping.
     '''
   }
 
