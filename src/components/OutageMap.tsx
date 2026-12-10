@@ -25,6 +25,7 @@ import {
   isAreaNode,
   type SheetNode,
 } from "./sheet.ts";
+import UnresolvedAreas from "./UnresolvedAreas";
 import { Button } from "./ui/button";
 import {
   Card,
@@ -871,6 +872,11 @@ export default function OutageMap({
           onSelect={handleSelect}
         />
       </MapView>
+
+      <UnresolvedAreas
+        overlay={overlayAreas}
+        outages={outages ?? { unscheduled: [], scheduled: [] }}
+      />
 
       <TooltipProvider delayDuration={200}>
         <div className="absolute right-2 top-3 z-10 flex flex-col gap-1.5">
