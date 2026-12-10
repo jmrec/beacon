@@ -1,0 +1,570 @@
+[
+  {
+    "feeder": "FEEDER_03",
+    "text": "Baguio City: Parts of Irisan (via Balenben Rd., Purok 10 Apugan, Parts of Purok 8)"
+  },
+  {
+    "feeder": "FEEDER_14",
+    "text": "Baguio City: Parts of Camp 7 (Mangitit including Miami St. and Youngland)"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Kapangan: Parts of Poblacion Central"
+  },
+  {
+    "feeder": "FEEDER_01",
+    "text": "Baguio City: Asin Barangay (Parts of Molave Drive, Cabluyen, Km. 4, Km. 5, and Km. 6 Asin Road);, Tuba: Tadiangan, Nangalisan, San Pascual;, La Union: Parts of Gallano, Aringay."
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "Sunflower Homes Alno - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "#1168 Topinao Poblacion TB - Tuba"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Baguio City: Asin Barangay (Parts of Molave Drive, Cabluyen, Km. 4, Km. 5, and Km. 6 Asin Road);, Tuba: Tadiangan, Nangalisan, San Pascual;, La Union: Parts of Gallano, Aringay."
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Tuba: parts of Poblacion TB (Badiwan, Luding, Begis), Tabaan Norte, Taloy Sur, Taloy Norte"
+  },
+  {
+    "feeder": "FEEDER_03A",
+    "text": "Calot Banangan - Sablan"
+  },
+  {
+    "feeder": "FEEDER_05",
+    "text": "#30 Callalily Street, Navy Base St. Joseph Village - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Purok 1 Loacan - Itogon"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "Baguio City: Palma-Urbano St., and Queen of Peace Road"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Greenwood Subdivision, Km. 6 Asin Road"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "La Trinidad: Wangal (Parts of Upper Wangal and Whole of Lower Wangal), Sablan: Whole of Bagong, Parts of Banengbeng (Amsalsal, Japos)"
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "Kibungan: Whole of Madaymen (except Napsong) Bakun: Parts of Ampusongan (Namagtey, Cabutotan)"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Sitio Palawa Tinongdan - Itogon"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "L14 b14 puyat ave, pinewoods, Asin - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Jupiter Street, Tuding - Itogon"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Bokod: Parts of Daclan,(Embassay, Shamedeg, including Dennis Molintas District Hospital)"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Bangao Ambuclao - Bokod"
+  },
+  {
+    "feeder": "FEEDER_03A",
+    "text": "La Trinidad: Parts of Puguis (Longlong, Lamtang, Timoy, Talingguroy, Kibungan Village, Pul-og, Parts of Guadayan, Lower Bato and Parts of Upper Bato including HPG and CDA buildings)"
+  },
+  {
+    "feeder": "FEEDER_04",
+    "text": "Baguio City: Parts of Pinsao Proper (parts of Purok 1, Tam-awan Village, along Longlong Rd.)"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Itogon: Poblacion IT (except Maligaya), Tinongdan, Dalupirip"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Bolinsak Paykek - Kapangan"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Itogon: Poblacion IT, Tinongdan, Dalupirip, Dalicno, Ampucao (including Tapsan Areas -Talnag, Saes, Lab-ang, Piake, Nay-en, Palonopon, Taluan, Mata-e, Singko, Mawini, Tayapa), Virac;, Tuba: parts of Camp 4, Camp 3, Twin Peaks, Tabaan Sur, Camp 1, Ansagan;, Pangasinan: Dungon"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Upper Lolita Ampucao - Itogon"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "KC 64 Upper Cruz - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "Safid, Cavanao Shilan - La Trinidad"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Parts of Ambangeg and Lower Daclan (Kiweng)"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Palina Taloy Sur - Tuba"
+  },
+  {
+    "feeder": "FEEDER_12",
+    "text": "Baguio City: Parts of Military Cut-Off (including parts of BGH Cmpd . near BMC), Camp 8, Poliwes, San Vicente, Parts of Camp 7 (from Monticello Rd., Richgate Square Phase 1 2 3, Lexber Heights, Parts of Sarok, Amparo Heights, Petersville, Parts of Pias, Parisas, parts of Woodsgate tapped at Pelota Court, Carantes Cmpd.) Parts of Bakakeng Norte/Sur (Tetep-an Village, Crestwood Court, Monticello Subd, Bareng Drive, SLU Bakakeng Campus, Eagle Crest, Ciudad Grande Phase 1 and 2, Goshen Land, Forest Gold up to Bakakeng New Site)"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Abeo-Duclos, Baguio Gold Tuding - Itogon"
+  },
+  {
+    "feeder": null,
+    "text": "Bakun: Kayapa to Tacadang Line"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Itogon: Parts of Virac (Abucayan)"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Itogon: Parts of Virac (Bangen)"
+  },
+  {
+    "feeder": "FEEDER_03A",
+    "text": "Salat Poblacion SB - Sablan"
+  },
+  {
+    "feeder": "CIRCUIT_06",
+    "text": "Abatan - Buguias"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Tacay, Balangabang Tabaan Norte - Tuba"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Liblibeng Gadang - Kapangan"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Penged Nangalisan - Tuba"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Purok 12 Pisay Road Irisan - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Tuba: Payacpac San Pascual"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Tuba: Poblacion TB (Topinao), Tadiangan, Nangalisan, San Pascual;, Sablan: Parts of Bayabas (Sacnib, Coplo, Mangi, Batawil, Kinakawan, Tama-ang);, La Union: Parts of Aringay (Gallano)"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "Lower Kesbeng Poblacion LT - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_12",
+    "text": "Purok 4 Marcoville Marcoville - Baguio City"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Kibungan: Whole of Madaymen (EXCEPT Napsong and Tonguey), Lubo (Gasal and Tolibeng);, Bakun: Parts of Ampusongan (Namagtey, Cabutotan)"
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "Cabutotan Ampusongan - Bakun"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Baguio City: Asin, Irisan, Pinewoods Subd., Suello Village, Sto Tomas Proper (along Marcos Highway)., Tuba: Nangalisan, San Pascual, Tadiangan, Poblacion TB, Taloy Norte, Taloy Sur, Tabaan Norte, Sablan: Parts of Bayabas, Sablan (Mangi, Batawil and Sacnib), La Union: Parts of Aringay (Gallano)"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "10 Km 5 Asin - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Taloy Sur - Tuba"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Batwag Ambongdolan - Tublay"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "0331 Bontiway Poblacion TB - Tuba"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Tamokmok, Labilab Loacan - Itogon"
+  },
+  {
+    "feeder": "CIRCUIT_04",
+    "text": "Upper Daligdig Bangao - Buguias"
+  },
+  {
+    "feeder": "CIRCUIT_05",
+    "text": "Tubo Sapid - Mankayan"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Labilab Loacan - Itogon"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Parts of Kamora, Dibo-ong, Adereg Gusaran, Kabayan"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Baguio City: Parts of Asin Road (Mu&ntilde;oz Drive) and Parts of San Luis Village Extension (Purok 7)."
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "Proper Cabutotan Ampusongan - Bakun"
+  },
+  {
+    "feeder": "CIRCUIT_05",
+    "text": "Whole of Mankayan except Taneg and Guinaoang;, Ilocos Sur: Parts of Cervantes."
+  },
+  {
+    "feeder": "FEEDER_07",
+    "text": "29 purok 1, Dahlia Alley Lower Quirino Hill - Baguio City"
+  },
+  {
+    "feeder": null,
+    "text": "Bakun: Legab, Tamangan, Logoong, Lanipew, Mangga, and Lubban Kayapa"
+  },
+  {
+    "feeder": "FEEDER_02",
+    "text": "La Trinidad: Parts of Shilan (Pagal, Parts of Besil, Sagpawe, Jappa, Balucas), Tublay: Parts of Caponga"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Baguio City: KM 6, Greenwoods Subdivision, Asin Road"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "La Trinidad: Parts of Puguis (Longlong, Lamtang, Timoy, Talingguroy, Kibungan Village, Pul-og, Parts of Guadayan, Lower Bato and Parts of Upper Bato including HPG and CDA buildings)"
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "Kibungan: Whole of Madaymen (except Napsong), Bakun: Parts of Ampusongan (Namagtey, Cabutotan)"
+  },
+  {
+    "feeder": "FEEDER_05A",
+    "text": "Baguio City: Baguio Cathedral Grounds"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "108-d3, Windyhill, Poblacion LT - La Trinidad"
+  },
+  {
+    "feeder": "CIRCUIT_06",
+    "text": "Buguias: Lengaoan, Parts of Amgaleyguey, Buyacaoan, and Abatan., Bakun: Parts of Gambang;, Mankayan: Parts of Taneg (Taneg Trail, Sabian, Iyokan, Bekes)"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "141 Lower Poblacion TB - Tuba"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Ambongdolan - Tublay"
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "KM. 74 Alibacong, Bay-o Gambang - Bakun"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "#137 Poblacion Central - Kapangan"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "Pagal Shilan - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Parasipis Tabaan Norte - Tuba"
+  },
+  {
+    "feeder": "FEEDER_03A",
+    "text": "Colat Bayabas - Sablan"
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "Namagtey Ampusongan - Bakun"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Sitio Lumes San Pascual - Tuba"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Sitio Topinao Poblacion TB - Tuba"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Tapsan Ampucao - Itogon"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Gallano Aringay - La Union"
+  },
+  {
+    "feeder": "FEEDER_03A",
+    "text": "Upper Palali, Poblacion SB - Sablan"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Bridal Camp 1 - Tuba"
+  },
+  {
+    "feeder": null,
+    "text": "Kayapa - Bakun"
+  },
+  {
+    "feeder": "FEEDER_05",
+    "text": "Parts of Kagitingan(Near Dangwa terminal) , Baguio City"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "871 Adiwang rd, Dontogan - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "Baguio City: Parts of Dontogan, Green Valley/GVCC, Sto. Tomas School Area;, Tuba: parts of Poblacion TB (Mt. Cabuyao, Sto. Tomas Relay Station, Digdigwayan, Bangcua, Pula, Badiwan)"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Baguio City: Gibraltar (Parts of Purok 1)"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "Sadjatan Lower Wangal - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "La Trinidad: Parts of Km. 6 Betag (from Ricmar to Gladiola Center),Laoyan Street (I, II, III)"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Binanga Sur Tuding - Itogon"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Patnay Tabaan Norte - Tuba"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Lot 6/7 Block 11 Sprucebend Pinewoods Subdivision Sta. Lucia Asin - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Baloy Tinongdan - Itogon"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "Yabyabuan Bagong - Sablan"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "131 Aspulan Alley Km 5 Asin Road Asin - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Lot 4 Blk 28 Sierra Bend Pinewoods Subdivision Asin - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "20 Interior B, Balacbac Road Sto. Tomas Proper - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_12",
+    "text": "102 Wagner Rd. Military Cut-Off - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Tuba: Parts of Tabaan Norte (Balangabang, Patnay)"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "146 Kisad Rd. Legarda-Burnham-Kisad - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_05",
+    "text": "13 Bagong Bayan St. Salud Mitra - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Torre Camp 3 - Tuba"
+  },
+  {
+    "feeder": "FEEDER_12",
+    "text": "Baguio City: DPS Compound (near Forbes Park), Marcoville, Cabinet Hill, Greenwater Village, Military Cut-Off, Sta. Scholastica Village, Upper Dagsian, Lower Dagsian, Hillside, Gabriela Silang, Camp 8, Poliwes, San Vicente, Camp 7 (until Talipapa), part of Bakakeng Norte/Sur (Ciudad Grande, Eagle Crest, Montebello Village, Tetep-an Village, SLU-SVP New Site),"
+  },
+  {
+    "feeder": "FEEDER_07",
+    "text": "Pine Pure Water Delivery, Andres Bonifacio, Ferguson Rd. Guisad Central - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Purok 27 Sariling Sikap San Carlos Hts Irisan - Baguio City"
+  },
+  {
+    "feeder": "CIRCUIT_04",
+    "text": "Parts of Amlimay (Toplac and Apunan)"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Tuba: Parts of Upper Poblacion ( near Tuba Elementary School and Tuba National High School)"
+  },
+  {
+    "feeder": "FEEDER_12",
+    "text": "Baguio City: Parts of San Vicente"
+  },
+  {
+    "feeder": "FEEDER_07",
+    "text": "Baguio City: Upper Quezon Hill (Suntrust Sofia De Vera St.)"
+  },
+  {
+    "feeder": "CIRCUIT_04",
+    "text": "Sitio Besocol Amlimay - Buguias"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Sitio Obellan and Catampan Balakbak - Kapangan"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Geweng, Mangagew Poblacion BD - Bokod"
+  },
+  {
+    "feeder": "CIRCUIT_03",
+    "text": "Docot Ambassador - Tublay"
+  },
+  {
+    "feeder": "CIRCUIT_06",
+    "text": "Lengaoan - Buguias"
+  },
+  {
+    "feeder": "CIRCUIT_07",
+    "text": "Bagtangan Ampusongan - Bakun"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Parts of Km. 4 Asin Road, Baguio City"
+  },
+  {
+    "feeder": "FEEDER_05A",
+    "text": "Lower Malvar Trancoville - Baguio City"
+  },
+  {
+    "feeder": "CIRCUIT_04",
+    "text": "Buguias: parts of Abatan (near Abatan Bgy. Hall), Buyacaoan (Tagpaya, Magmagaling), Loo, Baculongan Norte, Baculongan Sur, Sebang, parts of Lengaoan (Alapang, Moyong, Akipan, Daldal), Catlubong, Poblacion BS, Amlimay, parts of Amgaleyguey;, Kabayan: Lusod, Ballay, Pacso, Tawangan, parts of Gusaran and Poblacion."
+  },
+  {
+    "feeder": "FEEDER_04",
+    "text": "Purok 4 Malicgong Village Pinsao Pilot Project - Baguio City"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Upper Dalumpiit Madaymen - Kibungan"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Bokod: Part of Ambuklao (Sanosol) and parts of Bobok-Bisal (Cungao, Takko, Bisal Proper, including Bisal Elem. School)"
+  },
+  {
+    "feeder": "CIRCUIT_05",
+    "text": "Malinang Cabiten - Mankayan"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Millsite, Camp 6, Tuba (Near Tunnel) Camp 4 - Tuba"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Beda Loacan - Itogon"
+  },
+  {
+    "feeder": "FEEDER_04",
+    "text": "15 St. Therese St., Mirador Hills Subd Dominican Hill - Mirador - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "0C-079 central Tawang - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_DALICNO",
+    "text": "Upper Camp 1 - Tuba"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Peday Ekip - Bokod"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "Bengao Bakakeng Central - Baguio City"
+  },
+  {
+    "feeder": "CIRCUIT_04",
+    "text": "Sabyatan Baculongan Sur - Buguias"
+  },
+  {
+    "feeder": "CIRCUIT_02",
+    "text": "Abeyo Daclan BD - Bokod"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "Parts of Dapiting Alapang, La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "Parts of Suello Village, Bakakeng Central, Baguio City"
+  },
+  {
+    "feeder": "FEEDER_11",
+    "text": "Itogon: parts of Tuding (Abeo Duclos and Baguio Gold)"
+  },
+  {
+    "feeder": "FEEDER_03",
+    "text": "Toybongan Tabaan Norte - Tuba"
+  },
+  {
+    "feeder": "FEEDER_04",
+    "text": "#3 Saint Anthony Street Dominican Hill - Mirador - Baguio City"
+  },
+  {
+    "feeder": "FEEDER_09",
+    "text": "FE 112 STONEHILL Balili LT - La Trinidad"
+  },
+  {
+    "feeder": "FEEDER_03A",
+    "text": "Busiw Pappa - Sablan"
+  },
+  {
+    "feeder": "FEEDER_08",
+    "text": "Baguio City: Parts of Suello Village Bakakeng Central (Whole of Gulf View Horizon Subd.)"
+  },
+  {
+    "feeder": "FEEDER_10",
+    "text": "La Trinidad: Parts of Pico ( parts of KM5, areas near Caltex Km5, Lubos Compound including BIR Bldg.)"
+  },
+  {
+    "feeder": "FEEDER_04",
+    "text": "Baguio City: Pinsao Pilot Project (Parts of Purok 2, Purok 3, and areas Barangay Hall and Elementary School)."
+  }
+]
