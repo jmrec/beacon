@@ -14,11 +14,6 @@
     "format": "biome format",
     "lint": "biome lint",
     "check": "biome check",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
-    "db:pull": "drizzle-kit pull",
-    "db:studio": "drizzle-kit studio",
     "c4:dev": "likec4 start docs/architecture",
     "c4:build": "likec4 build docs/architecture",
     "c4:validate": "likec4 validate --no-layout docs/architecture",
@@ -30,7 +25,6 @@
   "dependencies": {
     "@faker-js/faker": "^10.3.0",
     "@js-temporal/polyfill": "^0.5.1",
-    "@neondatabase/serverless": "^1.0.2",
     "@t3-oss/env-core": "^0.13.10",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/ai": "1.4.0",
@@ -51,8 +45,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.2.4",
-    "drizzle-kit": "^1.0.0-rc.4",
-    "drizzle-orm": "^1.0.0-rc.4",
     "highlight.js": "^11.11.1",
     "iovalkey": "^0.4.0",
     "lucide-react": "^0.577.0",
@@ -68,7 +60,6 @@
     "tailwindcss": "^4.1.18",
     "tw-animate-css": "^1.3.6",
     "up-fetch": "^2.6.3",
-    "vite-plugin-neon-new": "^0.8.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

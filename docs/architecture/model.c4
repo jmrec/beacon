@@ -16,7 +16,7 @@ model {
       each advisory's feeder to the barangays it serves, keeps the history in
       Valkey, and renders it on a MapLibre map and an AG Grid list.
 
-      BENECO no longer goes through the LLM resolver or Neon: the feeder
+      BENECO no longer goes through the LLM resolver: the feeder
       mapping replaces it. The resolver stays in the codebase, tagged
       `dormant`, for cooperatives without a feeder mapping.
     '''
@@ -178,13 +178,6 @@ model {
         `coverage:start`, and a `lock`. Without `VALKEY_URL` the server falls
         back to an in-memory store and loses history on restart.
       '''
-    }
-
-    db = container "Neon Postgres" {
-      #dormant
-      technology "Neon serverless Postgres · Drizzle ORM"
-      description "Nothing reads it now; it is to be removed."
-
     }
   }
 

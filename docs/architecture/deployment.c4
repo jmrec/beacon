@@ -13,12 +13,6 @@ deployment {
       }
     }
 
-    zone managed {
-      neon = instanceOf beacon.db {
-        description "Managed Neon Postgres. Nothing reads it; to be removed."
-      }
-    }
-
     zone external {
       outageApi = instanceOf benecoPublicApi
       mappingApi = instanceOf benecoBarangayApi

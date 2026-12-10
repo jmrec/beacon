@@ -6,9 +6,9 @@ barangays it serves, the history is kept in Valkey, and the map and list read
 from there.
 
 `model.c4` is current-state. The one remaining planned piece, the uptime page
-over `getUptime`, is in `target.c4` and tagged `#planned`. The LLM resolver, its
-tools, and the Neon reference data are still in the codebase but nothing calls
-them; they are tagged `#dormant`. [design-notes.md](./design-notes.md) records
+over `getUptime`, is in `target.c4` and tagged `#planned`. The LLM resolver and
+its LLM client are still in the codebase but nothing calls them; they are
+tagged `#dormant`. [design-notes.md](./design-notes.md) records
 the reasoning. The multi-cooperative design lives on the
 `docs/multi-coop-target-architecture` branch.
 
@@ -91,7 +91,6 @@ Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
 | BENECO barangay mapping | Feeder to barangay pairs | 267 barangays, 431 pairs; CORS open |
 | BENECO GIS / ADMS API | Optional footprint | Frozen since 2026-09-02, so ignored while stale |
 | LLM provider | Area resolution | Dormant; Gemini / DeepSeek / Together / OpenRouter |
-| Neon Postgres | Reference areas for the dormant resolver | `beneco.*` |
 | Boundary tiles (PMTiles) | Admin boundaries by pcode | Static file on assets.jmrecondo.com; needs CORS and range requests |
 | OpenFreeMap | Basemap style and labels | Positron / Dark |
 
@@ -100,7 +99,7 @@ Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
 - `#overview` tags the system/container-level summary edges. Detailed views
   exclude them so the component diagrams only show the real data path.
 - `#planned` marks what is not built yet (the uptime page).
-- `#dormant` marks code that still exists but is not called: the resolver, its
-  tools, the LLM client, and the Neon reference data.
+- `#dormant` marks code that still exists but is not called: the resolver and
+  the LLM client.
 - The `beneco` adapter is the provider seam; other cooperatives can add an
   adapter without changing the map or list.

@@ -16,12 +16,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
 const C4_DIR = "docs/architecture";
-const CODE_PREFIXES = ["src/", "drizzle/"];
+const CODE_PREFIXES = ["src/"];
 const CODE_FILES = new Set([
   "package.json",
   "vite.config.ts",
-  "neon-vite-plugin.ts",
-  "drizzle.config.ts",
   "tsr.config.json",
   "Dockerfile",
   "compose.yml",

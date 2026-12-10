@@ -37,14 +37,10 @@
   "mounts": [
     "source=pnpm-store-cache,target=/home/node/.local/share/pnpm/store,type=volume"
   ],
-  "forwardPorts": [3000, 4983, 5173, 4173],
+  "forwardPorts": [3000, 5173, 4173],
   "portsAttributes": {
     "3000": {
       "label": "Vite Dev Server",
-      "onAutoForward": "notify"
-    },
-    "4983": {
-      "label": "Drizzle Studio",
       "onAutoForward": "notify"
     },
     "5173": {
