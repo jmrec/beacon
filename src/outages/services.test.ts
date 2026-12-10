@@ -29,6 +29,21 @@ function advisory(overrides: Partial<Advisory>): Advisory {
   };
 }
 
+const NO_BOUNDARY = {
+  feeder: "FEEDER_05",
+  barangayId: 9999,
+  barangay: "Imaginary",
+  municipality: "BAGUIO CITY",
+};
+
+async function addNoBoundaryBarangay(store: InMemoryOutageStore) {
+  const set = await store.loadPairs();
+  await store.savePairs({
+    pairs: [...(set?.pairs ?? []), NO_BOUNDARY],
+    refreshedAt: NOW,
+  });
+}
+
 async function seededStore() {
   const store = new InMemoryOutageStore({ clock });
   const mapping = new BenecoMappingClient({
@@ -52,8 +67,10 @@ describe("OverlayService", () => {
     overlay = new OverlayService({ store, clock });
   });
 
-  it("shades the barangays of an ongoing advisory's feeder as partial", async () => {
-    await store.upsertAdvisories([advisory({ id: 10 })]);
+  it("falls back to every barangay on the feeder when the area text is not understood", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 10, area: "Various areas near the substation" }),
+    ]);
     const [outage] = await overlay.getOverlay("today");
     expect(outage).toMatchObject({
       key: "unscheduled:10",
@@ -71,6 +88,62 @@ describe("OverlayService", () => {
     expect(outage.municipalities.every((m) => m.pcode?.length === 9)).toBe(
       true,
     );
+  });
+
+  it("shades only the barangays named in the area text", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 12,
+        feeder: "CIRCUIT_04",
+        feederRaw: "Circuit 4",
+        area: "Parts of Bangao, Buguias",
+      }),
+    ]);
+    const [outage] = await overlay.getOverlay("today");
+    expect(outage.unresolved).toEqual([]);
+    expect(outage.municipalities).toHaveLength(1);
+    expect(outage.municipalities[0]).toMatchObject({
+      name: "Buguias",
+      pcode: "PH1401105",
+      scope: {
+        kind: "included",
+        barangays: [
+          { name: "Bangao", pcode: "PH1401105006", scope: { kind: "partial" } },
+        ],
+      },
+    });
+  });
+
+  it("places a barangay pinned by an override", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 13,
+        feeder: "FEEDER_05",
+        area: "Baguio City: Sto. Nino-Slaughter Compound",
+      }),
+    ]);
+    const [outage] = await overlay.getOverlay("today");
+    expect(outage.unresolved).toEqual([]);
+    expect(outage.municipalities).toMatchObject([
+      {
+        name: "Baguio City",
+        pcode: "PH1401102",
+        scope: {
+          kind: "included",
+          barangays: [{ pcode: "PH1401102107", scope: { kind: "whole" } }],
+        },
+      },
+    ]);
+  });
+
+  it("lists a named barangay with no boundary as unresolved", async () => {
+    await addNoBoundaryBarangay(store);
+    await store.upsertAdvisories([
+      advisory({ id: 14, feeder: "FEEDER_05", area: "Baguio City: Imaginary" }),
+    ]);
+    const [outage] = await overlay.getOverlay("today");
+    expect(outage.municipalities).toEqual([]);
+    expect(outage.unresolved).toEqual(["Imaginary (Baguio City)"]);
   });
 
   it("marks a recently restored unscheduled advisory", async () => {
@@ -154,12 +227,13 @@ describe("OverlayService", () => {
     expect(unmapped.municipalities).toEqual([]);
     expect(unmapped.unresolved).toEqual(["Kayapa"]);
 
-    const suyoc = mappingFixture.find((r) => r.barangayid === 236);
-    const feeder = suyoc?.feeder.split(",")[0].trim() ?? "";
-    await store.upsertAdvisories([advisory({ id: 41, feeder })]);
+    await addNoBoundaryBarangay(store);
+    await store.upsertAdvisories([
+      advisory({ id: 41, feeder: "FEEDER_05", area: "Various areas" }),
+    ]);
     const outages = await overlay.getOverlay("today");
     const outage = outages.find((o) => o.outageId === 41);
-    expect(outage?.unresolved).toContain("Suyoc (MANKAYAN)");
+    expect(outage?.unresolved).toContain("Imaginary (BAGUIO CITY)");
   });
 });
 

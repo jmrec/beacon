@@ -1,5 +1,6 @@
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import type {
+  AreaResolution,
   BarangayAffect,
   MunicipalityAffect,
 } from "../resolver/area-types.ts";
@@ -8,6 +9,7 @@ import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { AreaMatcher } from "./areas/matcher.ts";
 import {
   buildCrosswalk,
   type Crosswalk,
@@ -27,7 +29,11 @@ const numericId = (pcode: string) => Number(pcode.replace(/\D/g, ""));
 export class OverlayService {
   private readonly store: OutageStore;
   private readonly clock: Clock;
-  private crosswalk: { refreshedAt: number; value: Crosswalk } | null = null;
+  private reference: {
+    refreshedAt: number;
+    crosswalk: Crosswalk;
+    matcher: AreaMatcher;
+  } | null = null;
 
   constructor(options: OverlayServiceOptions) {
     this.store = options.store;
@@ -41,7 +47,7 @@ export class OverlayService {
       this.store.loadPairs(),
     ]);
     const pairs = pairSet?.pairs ?? [];
-    const crosswalk = this.crosswalkFor(
+    const { crosswalk, matcher } = this.referenceFor(
       pairs,
       pairSet?.refreshedAt.getTime() ?? 0,
     );
@@ -54,23 +60,24 @@ export class OverlayService {
         advisory.kind === "unscheduled" &&
         wasDowntime(advisory, now);
       if (!ongoing && !resolvedRecently) return [];
-      return [
-        toOutcome(
-          advisory,
-          pairsByFeeder.get(advisory.feeder ?? "") ?? [],
-          crosswalk,
-          { ongoing, resolvedRecently },
-        ),
-      ];
+      const flags = { ongoing, resolvedRecently };
+      const feederPairs = pairsByFeeder.get(advisory.feeder ?? "") ?? [];
+      const match =
+        feederPairs.length > 0 && advisory.area
+          ? matcher.match({ feeder: advisory.feeder, text: advisory.area })
+          : null;
+      if (match?.complete) {
+        return [fromResolution(advisory, match.resolution, flags)];
+      }
+      return [toOutcome(advisory, feederPairs, crosswalk, flags)];
     });
   }
 
-  private crosswalkFor(
+  private referenceFor(
     pairs: readonly FeederBarangayPair[],
     refreshedAt: number,
-  ): Crosswalk {
-    if (this.crosswalk?.refreshedAt === refreshedAt)
-      return this.crosswalk.value;
+  ): { crosswalk: Crosswalk; matcher: AreaMatcher } {
+    if (this.reference?.refreshedAt === refreshedAt) return this.reference;
     const unique = new Map(
       pairs.map((p) => [
         p.barangayId,
@@ -81,9 +88,10 @@ export class OverlayService {
         },
       ]),
     );
-    const value = buildCrosswalk([...unique.values()]);
-    this.crosswalk = { refreshedAt, value };
-    return value;
+    const crosswalk = buildCrosswalk([...unique.values()]);
+    const matcher = new AreaMatcher({ pairs, crosswalk });
+    this.reference = { refreshedAt, crosswalk, matcher };
+    return this.reference;
   }
 }
 
@@ -104,6 +112,43 @@ function groupByFeeder(
     map.set(pair.feeder, [...(map.get(pair.feeder) ?? []), pair]);
   }
   return map;
+}
+
+function fromResolution(
+  advisory: Advisory,
+  resolution: AreaResolution,
+  flags: { ongoing: boolean; resolvedRecently: boolean },
+): AreaOverlayOutage {
+  const unresolved = [...resolution.unresolved];
+  const municipalities: MunicipalityAffect[] = [];
+  for (const municipality of resolution.municipalities) {
+    if (municipality.scope.kind !== "included") {
+      municipalities.push(municipality);
+      continue;
+    }
+    const placed: BarangayAffect[] = [];
+    for (const barangay of municipality.scope.barangays) {
+      if (barangay.pcode) placed.push(barangay);
+      else unresolved.push(`${barangay.name} (${municipality.name})`);
+    }
+    if (placed.length > 0) {
+      municipalities.push({
+        ...municipality,
+        scope: {
+          kind: "included",
+          barangays: placed as [BarangayAffect, ...BarangayAffect[]],
+        },
+      });
+    }
+  }
+  return {
+    key: `${advisory.kind}:${advisory.id}`,
+    kind: advisory.kind,
+    outageId: advisory.id,
+    municipalities,
+    unresolved,
+    ...flags,
+  };
 }
 
 function toOutcome(

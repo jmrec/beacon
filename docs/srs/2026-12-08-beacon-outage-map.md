@@ -127,7 +127,7 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 | -------------- | ------------------------------------------------------------------------------------------------ |
 | Current        | FR-001 – FR-009, FR-011 – FR-019, FR-023 – FR-027, FR-029 – FR-033, FR-037, all usability and performance requirements except UR-004, UR-006 and PR-005 |
 | Next (planned) | SQLite store: FR-010, DBR-001 – DBR-010, INT-08 (the current code uses Valkey and deletes history after 90 days); FR-020 – FR-022, FR-034 – FR-036, FR-038 – FR-041 (uptime report and page; FR-020, FR-021, FR-034 – FR-036, FR-041 are implemented server-side), UR-004 |
-| Next (planned) | Area resolution: FR-042 – FR-058, UR-006, PR-005, DBR-011, DBR-012, INT-09 |
+| Next (planned) | Area resolution: FR-042 – FR-058, UR-006, PR-005, DBR-011, DBR-012, INT-09. Partly built: the overlay already runs the code matcher on each read and shades only the named barangays when it understands the whole text (FR-044, FR-054), else the feeder (FR-055, not yet marked approximate). No storage, no AI yet. |
 | Future         | Multi-cooperative support (out of this document's scope)                                         |
 
 ---
@@ -836,7 +836,7 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 1. Uptime page layout, and whether it shows upcoming planned outages (the uptime report already returns them).
 2. Scheduled outages have no geometry in ADMS: list-only, or resolve their text.
 3. `HEDCOR - Bakun` and `Kayapa Line` advisories have no feeder mapping; they stay as unresolved text.
-4. Three BENECO barangays (Suyoc; Sto. Nino-Slaughter Compound; Bakakeng Norte/Sur) do not match a boundary tile.
+4. Resolved: every BENECO barangay matches a boundary tile. Suyoc is pinned to Palasaan, Bakakeng Norte/Sur to Bakakeng North, and Sto. Nino-Slaughter Compound to Slaughter House Area (Santo Niño Slaughter).
 5. `README.md` and `src/data/about.md` describe the LLM resolving every area. Once area resolution is built they should say: code matcher first, LLM only for unmatched names.
 6. The store must move from Valkey to SQLite (FR-010, DBR-001 – DBR-010). The SQLite driver and the backup tool are not chosen.
 7. Neon (`src/db.ts`, `drizzle/`, `drizzle.config.ts`, `neon-vite-plugin.ts`, `DATABASE_URL`) is still in the code and must be removed. The resolver's reference tools are already removed.

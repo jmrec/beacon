@@ -84,6 +84,8 @@ model {
         (area text + feeder); twins and repeated texts share one result.
         Only mentions it cannot match go to the resolver. Until a resolution
         exists the overlay falls back to the feeder, marked approximate.
+        Today the code matcher already runs inside the overlay on each read,
+        with no storage and no AI.
       '''
     }
 

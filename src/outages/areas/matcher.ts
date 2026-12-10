@@ -142,6 +142,7 @@ export class AreaMatcher {
     for (const tile of options.tiles ?? tilesJson) {
       const municipalityKey = normalizePlace(stripParens(tile.city));
       this.cityPcodes.set(municipalityKey, tile.cityPcode);
+      this.municipalityNames.set(municipalityKey, stripParens(tile.city));
       if (used.has(tile.pcode)) continue;
       const ref: BarangayRef = {
         barangayId: numericId(tile.pcode),
@@ -157,7 +158,6 @@ export class AreaMatcher {
         ...(this.byMunicipality.get(municipalityKey) ?? []),
         ref,
       ]);
-      this.municipalityNames.set(municipalityKey, stripParens(tile.city));
     }
   }
 
