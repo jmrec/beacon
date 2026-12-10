@@ -153,18 +153,13 @@ model {
         #dormant
         technology "@tanstack/ai · structured output"
         description '''
-          Provider-agnostic resolver: one chat per outage, a bounded tool-call
-          budget, validation retries, and bounded concurrency. Outputs
-          municipalities → barangays → sub-areas with confidence and scope.
-          Nothing calls it now; BENECO uses the feeder mapping instead.
-        '''
-      }
-
-      areaTools = component "Area reference tools" {
-        #dormant
-        description '''
-          list_municipalities and list_barangays_in_municipality. These are the
-          only tools the resolver may call; they read the BENECO reference schema.
+          Provider-agnostic resolver: one chat per outage with no tools. The
+          system prompt carries the rules plus the gazetteer (barangays with
+          id, pcode and feeders, built by the area matcher) as a fixed prefix
+          the provider can cache. Structured output with validation retries and
+          bounded concurrency. Outputs municipalities → barangays → sub-areas
+          with confidence and scope. Nothing calls it yet; BENECO uses the
+          feeder mapping until area resolution is wired in.
         '''
       }
 
@@ -188,11 +183,8 @@ model {
     db = container "Neon Postgres" {
       #dormant
       technology "Neon serverless Postgres · Drizzle ORM"
-      description "Only the dormant resolver reads it. BENECO no longer stores resolutions."
+      description "Nothing reads it now; it is to be removed."
 
-      reference = database "beneco reference schema" {
-        description "municipalities and barangays, each with id, name, and pcode."
-      }
     }
   }
 
@@ -231,7 +223,7 @@ model {
   llmProvider = externalSystem "LLM provider" {
     #external #llm #dormant
     technology "Gemini / DeepSeek / Together / OpenRouter"
-    description "Produces the structured area resolution and drives the resolver's tool calls. Not called now."
+    description "Produces the structured area resolution. Not called now."
   }
 
   boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
@@ -311,8 +303,6 @@ model {
 
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
-  beacon.server.resolver -> beacon.server.areaTools "exposes tools"
-  beacon.server.areaTools -[sql]-> beacon.db.reference "queries municipalities/barangays"
 
   //
   // Summary edges for the context and container views

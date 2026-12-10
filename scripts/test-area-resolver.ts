@@ -6,6 +6,10 @@ import {
   tasksFromOutageFeed,
 } from "../src/resolver/resolver.ts";
 import { benecoProvider } from "../src/providers/beneco/provider.ts";
+import { env } from "../src/env.ts";
+import { BenecoMappingClient } from "../src/outages/adms/mapping-client.ts";
+import { AreaMatcher } from "../src/outages/areas/matcher.ts";
+import { buildCrosswalk } from "../src/outages/crosswalk/crosswalk.ts";
 
 interface FeedSource {
   unscheduled?: string;
@@ -72,7 +76,21 @@ console.log(
   `Resolving ${tasks.length} area task(s) from ${active.length ? active.join(", ") : "sample files"}...`,
 );
 
-const out = await resolveOutageAreas(tasks, { concurrency: 2 });
+const pairs = await new BenecoMappingClient({
+  url: env.BENECO_BARANGAY_MAPPING_URL,
+}).fetchPairs();
+const barangays = new Map(
+  pairs.map(({ barangayId, barangay, municipality }) => [
+    barangayId,
+    { barangayId, barangay, municipality },
+  ]),
+);
+const gazetteer = new AreaMatcher({
+  pairs,
+  crosswalk: buildCrosswalk([...barangays.values()]),
+}).gazetteer();
+
+const out = await resolveOutageAreas(tasks, { gazetteer, concurrency: 2 });
 
 writeFileSync(OUTPUT_PATH, JSON.stringify(out, null, 2), "utf8");
 

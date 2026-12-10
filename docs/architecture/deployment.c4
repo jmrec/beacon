@@ -15,7 +15,7 @@ deployment {
 
     zone managed {
       neon = instanceOf beacon.db {
-        description "Managed Neon Postgres. Only the dormant resolver reads it."
+        description "Managed Neon Postgres. Nothing reads it; to be removed."
       }
     }
 

@@ -22,7 +22,7 @@ views {
     include beacon.valkey
     include benecoPublicApi, benecoBarangayApi, benecoGisApi, boundaryTiles, basemap
 
-    exclude beacon.server.resolver, beacon.server.areaTools, beacon.server.llmClient
+    exclude beacon.server.resolver, beacon.server.llmClient
     exclude beacon.server.providers
 
     // The container/system summary edges would duplicate the component edges.
@@ -33,9 +33,9 @@ views {
 
   view resolver {
     title "Dormant: LLM area resolution"
-    description "The resolver, its tools, and the reference data. BENECO no longer calls it; another cooperative could."
-    include beacon.server.resolver, beacon.server.areaTools, beacon.server.llmClient
-    include beacon.db.reference, llmProvider
+    description "The resolver and its LLM client. It gets the gazetteer in its prompt and has no tools. Not called yet."
+    include beacon.server.resolver, beacon.server.llmClient
+    include llmProvider
     exclude * -> * where tag is #overview
     autoLayout LeftRight
   }
