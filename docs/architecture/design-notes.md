@@ -101,16 +101,18 @@ after, cancelled if cancelled.
 The map shades by `adm4_pcode` from the PMTiles file, but the mapping API only
 gives BENECO's own `barangayid`. `src/outages/crosswalk/` bridges them:
 `tile-barangays.json` holds the 269 barangays in the tiles (pcode, name, city),
-and `overrides.json` pins 31 names that do not match.
+and `overrides.json` pins 34 names that do not match.
 
 - Match by city and barangay name, ignoring case, punctuation, word order, and
   `Sto.`/`Sta.`. `Poblacion XX` matches the city's single poblacion tile.
-- 264 of 267 BENECO barangays match. Unmatched: Suyoc (Mankayan), Sto.
-  Nino-Slaughter Compound and Bakakeng Norte/Sur (Baguio). They are shown as
-  unresolved text, not shaded. A name that matches two tiles is also left
+- All 267 BENECO barangays match. A barangay that matches no tile is shown
+  as unresolved text, not shaded. A name that matches two tiles is also left
   unmatched.
 - Judgement calls in the overrides: Sto. Rosario Valley to Santo Rosario,
   Phil-Am Compound to Phil-Am, DPS Compound to DPS Area. Revisit if wrong.
+- Confirmed by the owner: Bakakeng Norte/Sur is Bakakeng North; Suyoc is the
+  old name of Palasaan (Mankayan). Sto. Nino-Slaughter Compound is the tile's
+  Slaughter House Area (Santo Niño Slaughter).
 - Regenerate `tile-barangays.json` when the tiles change: decode the `barangay`
   layer of every tile at zoom 11, 13, and 14 with `@maplibre/mlt` and collect
   `adm4_pcode`, `adm4_name`, `adm3_pcode`, `adm3_name`.

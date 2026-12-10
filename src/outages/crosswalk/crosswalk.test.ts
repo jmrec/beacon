@@ -12,11 +12,15 @@ const barangays: BenecoBarangay[] = mappingFixture.map((row) => ({
 describe("buildCrosswalk", () => {
   const { entries, unmatched } = buildCrosswalk(barangays);
 
-  it("matches all but three BENECO barangays to a tile pcode", () => {
-    expect(entries.size).toBe(264);
-    expect(unmatched.map((b) => b.barangayId).sort((a, b) => a - b)).toEqual([
-      20, 121, 236,
-    ]);
+  it("matches every BENECO barangay to a tile pcode", () => {
+    expect(entries.size).toBe(267);
+    expect(unmatched).toEqual([]);
+  });
+
+  it("pins renamed and merged barangays to their tile", () => {
+    expect(entries.get(20)?.pcode).toBe("PH1401102005");
+    expect(entries.get(236)?.pcode).toBe("PH1401111009");
+    expect(entries.get(121)?.pcode).toBe("PH1401102107");
   });
 
   it("never assigns one tile to two BENECO barangays outside the known pairs", () => {
