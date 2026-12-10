@@ -1,6 +1,5 @@
 import Valkey from "iovalkey";
 import { env } from "../env.ts";
-import { AdmsClient } from "./adms/adms-client.ts";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { AdvisoryClient } from "./advisory/advisory-client.ts";
 import { OutageFeedService } from "./feed-service.ts";
@@ -57,7 +56,6 @@ function getRuntime(): Runtime {
       mapping: new BenecoMappingClient({
         url: env.BENECO_BARANGAY_MAPPING_URL,
       }),
-      adms: new AdmsClient({ url: env.BENECO_ADMS_URL }),
     }),
   };
   return runtime;

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AdmsSnapshot,
-  FeederBarangayPair,
-  OutageSource,
-  PairMappingSource,
-} from "./adms/types.ts";
+import type { FeederBarangayPair, PairMappingSource } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
 import { OutagePoller, type PollerLogger } from "./poller.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
@@ -62,26 +57,9 @@ class FakeMapping implements PairMappingSource {
   }
 }
 
-class FakeAdms implements OutageSource {
-  fail = false;
-  constructor(public updatedAt: Date | null) {}
-  async fetchSnapshot(): Promise<AdmsSnapshot> {
-    if (this.fail) throw new Error("down");
-    return {
-      fetchedAt: NOW,
-      updatedAt: this.updatedAt,
-      footprint: null,
-      feederIds: [],
-      affectedConsumers: 0,
-      barangays: [],
-    };
-  }
-}
-
 function setup(
   options: {
     advisories?: FakeAdvisories;
-    adms?: FakeAdms;
     store?: InMemoryOutageStore;
     mapping?: FakeMapping;
     owner?: string;
@@ -100,7 +78,6 @@ function setup(
     advisories,
     mapping,
     store,
-    adms: options.adms,
     clock,
     logger: quiet,
     owner: options.owner,
@@ -118,7 +95,6 @@ describe("OutagePoller.runOnce", () => {
       open: 1,
       gaps: 0,
       mapping: "refreshed",
-      adms: "disabled",
     });
     expect(advisories.calls).toEqual(["this_week", "last_week"]);
     expect(await store.listAdvisories(everything)).toHaveLength(2);
@@ -183,30 +159,6 @@ describe("OutagePoller.runOnce", () => {
     expect(result).toMatchObject({ mapping: "failed", gaps: 1 });
     expect((await store.loadPairs())?.pairs).toEqual([]);
     expect((await store.listGaps(everything))[0].source).toBe("mapping");
-  });
-
-  it("only keeps a fresh ADMS snapshot", async () => {
-    const stale = new FakeAdms(new Date("2026-09-02T01:08:09Z"));
-    const a = setup({ adms: stale });
-    expect((await a.poller.runOnce()).adms).toBe("stale");
-    expect(await a.store.loadSnapshot()).toBeNull();
-    expect(await a.store.listGaps(everything)).toEqual([]);
-
-    const fresh = new FakeAdms(new Date(NOW.getTime() - 10 * 60_000));
-    const b = setup({ adms: fresh });
-    expect((await b.poller.runOnce()).adms).toBe("fresh");
-    expect(await b.store.loadSnapshot()).not.toBeNull();
-
-    const unknown = new FakeAdms(null);
-    expect((await setup({ adms: unknown }).poller.runOnce()).adms).toBe(
-      "stale",
-    );
-
-    const down = new FakeAdms(null);
-    down.fail = true;
-    expect((await setup({ adms: down }).poller.runOnce()).adms).toBe(
-      "unavailable",
-    );
   });
 
   it("does nothing while another poller holds the lock", async () => {

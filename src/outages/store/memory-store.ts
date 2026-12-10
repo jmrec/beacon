@@ -1,5 +1,5 @@
 import { SystemClock } from "../adms/clock.ts";
-import type { AdmsSnapshot, Clock } from "../adms/types.ts";
+import type { Clock } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 import { advisoryKey, isExpired, isOpen, overlaps } from "./rules.ts";
 import type { Gap, OutageStore, PairSet, TimeRange } from "./types.ts";
@@ -9,7 +9,6 @@ export class InMemoryOutageStore implements OutageStore {
   private readonly advisories = new Map<string, Advisory>();
   private gaps: Gap[] = [];
   private pairSet: PairSet | null = null;
-  private snapshot: AdmsSnapshot | null = null;
   private coverageStart: Date | null = null;
   private lock: { owner: string; expiresAt: number } | null = null;
 
@@ -51,14 +50,6 @@ export class InMemoryOutageStore implements OutageStore {
 
   async loadCoverageStart(): Promise<Date | null> {
     return this.coverageStart ? new Date(this.coverageStart) : null;
-  }
-
-  async saveSnapshot(snapshot: AdmsSnapshot): Promise<void> {
-    this.snapshot = structuredClone(snapshot);
-  }
-
-  async loadSnapshot(): Promise<AdmsSnapshot | null> {
-    return this.snapshot ? structuredClone(this.snapshot) : null;
   }
 
   async recordGap(gap: Gap): Promise<void> {

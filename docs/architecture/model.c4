@@ -92,8 +92,8 @@ model {
         technology "interval · Valkey lock"
         description '''
           Every 5 minutes, once across instances: fetch the this_week and
-          last_week advisories, refresh the feeder–barangay pairs daily, keep
-          a fresh ADMS snapshot, withdraw ongoing advisories that vanished from
+          last_week advisories, refresh the feeder–barangay pairs daily,
+          withdraw ongoing advisories that vanished from
           the feeds, record gaps on failures, and trim past 90 days. Started by
           a Nitro plugin.
         '''
@@ -111,15 +111,6 @@ model {
       mappingClient = component "Mapping client" {
         technology "up-fetch · Zod"
         description "Fetches barangay.php and splits the comma-separated `feeder` list into 431 feeder–barangay pairs."
-      }
-
-      admsClient = component "ADMS client" {
-        technology "up-fetch · Zod"
-        description '''
-          Optional. Reports the ADMS footprint and its `updated_at`. The poller
-          keeps the snapshot only while it is under an hour old; the live
-          payload has been frozen since 2026-09-02, so it is ignored.
-        '''
       }
 
       crosswalk = component "Barangay crosswalk" {
@@ -174,7 +165,7 @@ model {
       technology "Valkey · AOF persistence"
       description '''
         `advisory:{kind}:{id}` with an `advisories:index` sorted set by start
-        and an `advisories:open` set, plus `pairs`, `snapshot`, `gaps`,
+        and an `advisories:open` set, plus `pairs`, `gaps`,
         `coverage:start`, and a `lock`. Without `VALKEY_URL` the server falls
         back to an in-memory store and loses history on restart.
       '''
@@ -197,19 +188,6 @@ model {
       api.beneco.com.ph/cwp/barangay.php. 267 barangays with `barangayid`,
       `barangay`, `municipality`, and a comma-separated `feeder` list (431
       feeder–barangay pairs).
-    '''
-  }
-
-  benecoGisApi = externalSystem "BENECO GIS / ADMS API" {
-    #external
-    technology "Express · PostGIS · GeoJSON"
-    description '''
-      /adms/outages (merged affected polygons + affected barangays),
-      /adms/primary-lines, /gis/substations, and /gis/crew.
-
-      Only /adms/outages is fetched, and only as an optional footprint. As of
-      2026-11-28 its payload is frozen (`updated_at` 2026-09-02,
-      byte-identical across fetches), so it is ignored.
     '''
   }
 
@@ -284,10 +262,6 @@ model {
   beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php" {
     technology "HTTPS/JSON"
   }
-  beacon.server.poller -> beacon.server.admsClient "fetch footprint (optional)"
-  beacon.server.admsClient -> benecoGisApi "GET /adms/outages" {
-    technology "HTTPS/JSON"
-  }
   beacon.server.poller -> beacon.valkey "lock, upsert advisories, pairs, gaps, coverage"
 
   beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
@@ -304,13 +278,6 @@ model {
   user -> beacon "uses" { #overview }
   beacon -> benecoPublicApi "fetches advisories" { #overview }
   beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
-  beacon -> benecoGisApi "optional footprint (ignored while stale)" {
-    #overview
-    style {
-      line dashed
-      color muted
-    }
-  }
   beacon -> boundaryTiles "loads admin boundaries" { #overview }
   beacon -> basemap "loads basemap style" { #overview }
 
@@ -318,7 +285,6 @@ model {
   beacon.web -> beacon.server "calls server functions" { #overview }
   beacon.server -> benecoPublicApi "fetches advisories" { #overview }
   beacon.server -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
-  beacon.server -> benecoGisApi "optional footprint" { #overview }
   beacon.server -> beacon.valkey "reads and writes advisories" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }

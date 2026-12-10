@@ -89,7 +89,6 @@ Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
 | --- | --- | --- |
 | BENECO public outage API | Advisories: feeder, times, status, area text | Empty days return `{"error": "No results available"}` instead of `[]` |
 | BENECO barangay mapping | Feeder to barangay pairs | 267 barangays, 431 pairs; CORS open |
-| BENECO GIS / ADMS API | Optional footprint | Frozen since 2026-09-02, so ignored while stale |
 | LLM provider | Area resolution | Dormant; Gemini / DeepSeek / Together / OpenRouter |
 | Boundary tiles (PMTiles) | Admin boundaries by pcode | Static file on assets.jmrecondo.com; needs CORS and range requests |
 | OpenFreeMap | Basemap style and labels | Positron / Dark |

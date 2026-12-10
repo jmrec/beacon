@@ -16,9 +16,6 @@ deployment {
     zone external {
       outageApi = instanceOf benecoPublicApi
       mappingApi = instanceOf benecoBarangayApi
-      gisApi = instanceOf benecoGisApi {
-        description "Optional footprint; currently frozen and ignored."
-      }
       llm = instanceOf llmProvider
       tiles = instanceOf boundaryTiles
       basemapApi = instanceOf basemap

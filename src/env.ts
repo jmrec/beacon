@@ -18,9 +18,6 @@ export const env = createEnv({
     BENECO_SCHEDULED_PERIOD: z
       .enum(["today", "this_week", "last_week"])
       .default("today"),
-    BENECO_ADMS_URL: z
-      .url()
-      .default("https://gis.beneco.com.ph/api/gis/adms/outages"),
     BENECO_BARANGAY_MAPPING_URL: z
       .url()
       .default("https://api.beneco.com.ph/cwp/barangay.php"),

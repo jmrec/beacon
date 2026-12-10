@@ -2,7 +2,7 @@ views {
   view index {
     title "System context"
     description "Beacon, its users, and the external systems it depends on."
-    include user, beacon, benecoPublicApi, benecoBarangayApi, benecoGisApi, boundaryTiles, basemap
+    include user, beacon, benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
     autoLayout TopBottom
   }
 
@@ -10,7 +10,7 @@ views {
     title "Containers"
     description "The web app, the TanStack Start server, and Valkey."
     include user, beacon.web, beacon.server, beacon.valkey
-    include benecoPublicApi, benecoBarangayApi, benecoGisApi, boundaryTiles, basemap
+    include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
     autoLayout TopBottom
   }
 
@@ -20,7 +20,7 @@ views {
     include beacon.web.*
     include beacon.server.*
     include beacon.valkey
-    include benecoPublicApi, benecoBarangayApi, benecoGisApi, boundaryTiles, basemap
+    include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
 
     exclude beacon.server.resolver, beacon.server.llmClient
     exclude beacon.server.providers
@@ -64,9 +64,6 @@ views {
     beacon.server.poller -> beacon.server.mappingClient "refresh pairs if older than a day"
     beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php"
     beacon.server.mappingClient <- benecoBarangayApi "barangays with feeder lists"
-    beacon.server.poller -> beacon.server.admsClient "fetch footprint (optional)"
-    beacon.server.admsClient -> benecoGisApi "GET /adms/outages"
-    beacon.server.poller <- beacon.server.admsClient "snapshot, kept only if fresh"
     beacon.server.poller -> beacon.valkey "save pairs, trim, release lock"
   }
 

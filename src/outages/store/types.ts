@@ -1,7 +1,7 @@
-import type { AdmsSnapshot, FeederBarangayPair } from "../adms/types.ts";
+import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 
-export type GapSource = "advisories" | "adms" | "mapping";
+export type GapSource = "advisories" | "mapping";
 
 export interface Gap {
   at: Date;
@@ -30,8 +30,6 @@ export interface ReferenceStore {
   loadPairs(): Promise<PairSet | null>;
   extendCoverage(from: Date): Promise<void>;
   loadCoverageStart(): Promise<Date | null>;
-  saveSnapshot(snapshot: AdmsSnapshot): Promise<void>;
-  loadSnapshot(): Promise<AdmsSnapshot | null>;
 }
 
 export interface GapStore {

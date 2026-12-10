@@ -17,6 +17,7 @@
 | 0.3     | 2026-12-08 | Replaced Valkey with a single SQLite file; history is kept indefinitely instead of trimmed or archived |
 | 0.4     | 2026-12-08 | Brought back area-text resolution for BENECO: code matcher first, LLM only for unmatched names, verified in code |
 | 0.5     | 2026-12-08 | Dropped Neon and the resolver's reference tools; the gazetteer in the prompt replaces them |
+| 0.6     | 2026-12-10 | Dropped the ADMS feed (INT-04, FR-008): its payload has been frozen since 2026-09-02 and nothing used it |
 
 ---
 
@@ -46,7 +47,6 @@ The goal is that a resident can tell within seconds whether their area is affect
 
 | Term      | Description                                                                                              |
 | --------- | -------------------------------------------------------------------------------------------------------- |
-| ADMS      | Advanced Distribution Management System; BENECO's GIS source of outage footprints                         |
 | BENECO    | Benguet Electric Cooperative                                                                             |
 | LLM       | Large Language Model                                                                                     |
 | PHT       | Philippine Time (UTC+8)                                                                                  |
@@ -81,7 +81,7 @@ Beacon is a self-contained web application that sits between BENECO's public API
 - **Server**: TanStack Start server functions on Nitro, running in one Node container. A Nitro plugin starts a poller at boot.
 - **SQLite database**: one file on the server's volume holding advisories, feeder–barangay pairs, poll gaps and coverage. The current code still uses Valkey (see §2.6).
 
-External systems: BENECO's advisory feeds, BENECO's barangay–feeder mapping, BENECO's ADMS API (optional), the boundary PMTiles file, and the basemap style. The LLM area resolver, currently dormant, is planned to be used again for BENECO through an LLM provider (OpenAI GPT-6 Luna). The Neon database and the resolver's reference tools are to be removed; the gazetteer in the prompt replaces them.
+External systems: BENECO's advisory feeds, BENECO's barangay–feeder mapping, the boundary PMTiles file, and the basemap style. The LLM area resolver, currently dormant, is planned to be used again for BENECO through an LLM provider (OpenAI GPT-6 Luna). The Neon database and the resolver's reference tools are to be removed; the gazetteer in the prompt replaces them.
 
 ### 2.2 Product Functions
 
@@ -107,7 +107,6 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 
 - Beacon shall not present itself as an official BENECO product; it must read as unaffiliated with BENECO and the University of the Cordilleras.
 - Beacon depends only on BENECO's public endpoints; it cannot change their format or availability.
-- The ADMS endpoint has no CORS and must be called server-side only.
 - BENECO feed timestamps are in PHT and carry no time zone.
 - The boundary data is the existing public administrative boundaries; no new boundary data is created.
 - The system has no user accounts and no write path from users.
@@ -118,7 +117,6 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 - BENECO's `wballoutages.php` and `wbscheduledoutages.php` remain publicly reachable and keep their current fields.
 - BENECO's `cwp/barangay.php` remains the source of feeder–barangay pairs (267 barangays, 431 pairs at time of writing).
 - An advisory's feeder means every barangay on that feeder may be affected; this over-includes partially affected barangays.
-- The ADMS payload has been frozen since 2026-09-02 and is ignored while stale.
 - The boundary PMTiles file at `assets.jmrecondo.com` remains available and keeps its `adm2_pcode`, `adm3_pcode` and `adm4_pcode` attributes.
 - Weeks are Monday to Sunday in PHT, matching the feeds' `this_week` and `last_week`.
 - When the LLM provider is unavailable, advisories still appear on the map through the feeder fallback (FR-055).
@@ -150,9 +148,9 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 
 **Description:** HTTPS/JSON, `GET https://api.beneco.com.ph/cwp/barangay.php`. Returns `barangayid`, `barangay`, `municipality` and a comma-separated `feeder` list. Configured by `BENECO_BARANGAY_MAPPING_URL`.
 
-#### INT-04 — BENECO ADMS outages (optional)
+#### INT-04 — Removed
 
-**Description:** HTTPS/GeoJSON, `GET https://gis.beneco.com.ph/api/gis/adms/outages?mergePolygons=1&includeBarangays=1`. Returns the merged footprint, `feederids`, and affected barangays with `affected_consumers` and `overlap_area_m2`. Server-side only. Configured by `BENECO_ADMS_URL`.
+Removed in 0.6. BENECO's ADMS outages endpoint is no longer used.
 
 #### INT-05 — Boundary tiles
 
@@ -264,13 +262,9 @@ The system shall record a `mapping` gap with the failure time when a pair refres
 - **Dependencies:** FR-007, DBR-003
 - **Verification Method:** Test
 
-#### FR-008 — Optional ADMS footprint
+#### FR-008 — Removed
 
-The system shall keep the ADMS payload only when its newest `updated_at` is within one hour of the poll time.
-
-- **Priority:** Low
-- **Dependencies:** INT-04
-- **Verification Method:** Test
+Removed in 0.6. The ADMS footprint is no longer fetched or stored.
 
 #### FR-009 — Withdrawal of vanished advisories
 
@@ -766,7 +760,7 @@ Each stored resolution shall record the gazetteer version it was matched against
 | Attribute       | Specification                                                                                                                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reliability     | A failed fetch never deletes or withdraws data; it records a gap. A crashed server restarts its poller on boot; history survives in the database file. No availability target is committed; the service is run on a best-effort basis. |
-| Security        | No user accounts or personal data. Server function inputs are validated with Zod. ADMS is called server-side only. Secrets come from environment variables and are never shipped to the client (only `VITE_` variables are public). |
+| Security        | No user accounts or personal data. Server function inputs are validated with Zod. Secrets come from environment variables and are never shipped to the client (only `VITE_` variables are public). |
 | Maintainability | Domain logic (attribution, crosswalk, downtime, uptime, store) is covered by Vitest unit and contract tests. Architecture is documented in LikeC4 and validated in CI. Biome enforces formatting and linting.  |
 | Portability     | Runs anywhere Docker Compose runs (Node 24 image, one volume). Works in current evergreen browsers on desktop and mobile.                                                                                    |
 
@@ -798,7 +792,7 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 
 - `docs/architecture/design-notes.md` — attribution rules, twin linking, crosswalk statistics, storage design (Valkey, being replaced by SQLite), uptime rules, payload traps.
 - LikeC4 views (`pnpm c4:dev`): context, container, component and deployment views.
-- `src/outages/**/fixtures` — real advisory, ADMS and mapping payloads used in tests.
+- `src/outages/**/fixtures` — real advisory and mapping payloads used in tests.
 - Other BENECO GIS endpoints, known but not used by Beacon:
   - `GET https://gis.beneco.com.ph/api/gis/adms/primary-lines?mode=outage&zoom={z}&bbox={minLon},{minLat},{maxLon},{maxLat}` — primary lines (~19 MB for the service area); `adms_energized` is the reliable energized flag.
   - `GET https://gis.beneco.com.ph/api/gis/substations?company=BENECO` — substations.

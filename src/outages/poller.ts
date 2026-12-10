@@ -1,10 +1,5 @@
 import { SystemClock } from "./adms/clock.ts";
-import type {
-  AdmsSnapshot,
-  Clock,
-  OutageSource,
-  PairMappingSource,
-} from "./adms/types.ts";
+import type { Clock, PairMappingSource } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
 import { periodRange } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
@@ -23,7 +18,6 @@ export interface OutagePollerOptions {
   advisories: AdvisorySource;
   mapping: PairMappingSource;
   store: OutageStore;
-  adms?: OutageSource;
   clock?: Clock;
   logger?: PollerLogger;
   owner?: string;
@@ -31,11 +25,9 @@ export interface OutagePollerOptions {
   intervalMs?: number;
   retentionMs?: number;
   mappingRefreshMs?: number;
-  admsMaxAgeMs?: number;
 }
 
 export type MappingStatus = "cached" | "refreshed" | "failed";
-export type AdmsStatus = "disabled" | "fresh" | "stale" | "unavailable";
 
 export interface PollResult {
   ran: boolean;
@@ -44,7 +36,6 @@ export interface PollResult {
   gaps: number;
   withdrawn: number;
   mapping: MappingStatus;
-  adms: AdmsStatus;
 }
 
 const SKIPPED: PollResult = {
@@ -54,7 +45,6 @@ const SKIPPED: PollResult = {
   gaps: 0,
   withdrawn: 0,
   mapping: "cached",
-  adms: "disabled",
 };
 
 const describe = (error: unknown) =>
@@ -64,7 +54,6 @@ export class OutagePoller {
   private readonly advisories: AdvisorySource;
   private readonly mapping: PairMappingSource;
   private readonly store: OutageStore;
-  private readonly adms: OutageSource | undefined;
   private readonly clock: Clock;
   private readonly logger: PollerLogger;
   private readonly owner: string;
@@ -72,7 +61,6 @@ export class OutagePoller {
   private readonly intervalMs: number;
   private readonly retentionMs: number;
   private readonly mappingRefreshMs: number;
-  private readonly admsMaxAgeMs: number;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private controller: AbortController | null = null;
   private started: Promise<void> | null = null;
@@ -81,7 +69,6 @@ export class OutagePoller {
     this.advisories = options.advisories;
     this.mapping = options.mapping;
     this.store = options.store;
-    this.adms = options.adms;
     this.clock = options.clock ?? new SystemClock();
     this.logger = options.logger ?? console;
     this.owner = options.owner ?? crypto.randomUUID();
@@ -89,7 +76,6 @@ export class OutagePoller {
     this.intervalMs = options.intervalMs ?? 5 * MINUTE;
     this.retentionMs = options.retentionMs ?? 90 * DAY;
     this.mappingRefreshMs = options.mappingRefreshMs ?? DAY;
-    this.admsMaxAgeMs = options.admsMaxAgeMs ?? HOUR;
   }
 
   start(): Promise<void> {
@@ -114,7 +100,7 @@ export class OutagePoller {
       const result = await this.runOnce(controller.signal);
       if (result.ran) {
         this.logger.info(
-          `poll: ${result.advisories} advisories, ${result.open} open, ${result.withdrawn} withdrawn, ${result.gaps} gaps, mapping ${result.mapping}, adms ${result.adms}`,
+          `poll: ${result.advisories} advisories, ${result.open} open, ${result.withdrawn} withdrawn, ${result.gaps} gaps, mapping ${result.mapping}`,
         );
       }
     } catch (error) {
@@ -143,7 +129,6 @@ export class OutagePoller {
         recordGap,
       );
       const mapping = await this.pollMapping(now, signal, recordGap);
-      const adms = await this.pollAdms(now, signal);
       await this.store.trim(new Date(now.getTime() - this.retentionMs));
 
       return {
@@ -153,7 +138,6 @@ export class OutagePoller {
         gaps,
         withdrawn,
         mapping,
-        adms,
       };
     } finally {
       await this.store.releaseLock(this.owner);
@@ -227,25 +211,5 @@ export class OutagePoller {
       await recordGap("mapping", describe(error));
       return "failed";
     }
-  }
-
-  private async pollAdms(
-    now: Date,
-    signal: AbortSignal | undefined,
-  ): Promise<AdmsStatus> {
-    if (!this.adms) return "disabled";
-    let snapshot: AdmsSnapshot;
-    try {
-      snapshot = await this.adms.fetchSnapshot(signal);
-    } catch (error) {
-      this.logger.error("adms unavailable", error);
-      return "unavailable";
-    }
-    const fresh =
-      snapshot.updatedAt !== null &&
-      now.getTime() - snapshot.updatedAt.getTime() <= this.admsMaxAgeMs;
-    if (!fresh) return "stale";
-    await this.store.saveSnapshot(snapshot);
-    return "fresh";
   }
 }

@@ -1,7 +1,6 @@
 import RedisMock from "ioredis-mock";
 import Valkey from "iovalkey";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { AdmsSnapshot } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
 import type { OutageStore } from "./types.ts";
@@ -26,22 +25,6 @@ function advisory(overrides: Partial<Advisory>): Advisory {
     ...overrides,
   };
 }
-
-const snapshot: AdmsSnapshot = {
-  fetchedAt: at("2026-11-28T00:00:00Z"),
-  updatedAt: at("2026-09-02T01:08:09Z"),
-  footprint: { type: "MultiPolygon", coordinates: [] },
-  feederIds: ["FEEDER_02"],
-  affectedConsumers: 10,
-  barangays: [
-    {
-      municipality: "BAGUIO CITY",
-      barangay: "Asin",
-      affectedConsumers: 10,
-      overlapAreaM2: 5,
-    },
-  ],
-};
 
 const createdClients: Valkey[] = [];
 const realUrl = process.env.VALKEY_URL;
@@ -152,9 +135,8 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(all[0].state).toBe("restored");
   });
 
-  it("stores the pair set and snapshot", async () => {
+  it("stores the pair set", async () => {
     expect(await store.loadPairs()).toBeNull();
-    expect(await store.loadSnapshot()).toBeNull();
     const set = {
       refreshedAt: at("2026-11-28T00:00:00Z"),
       pairs: [
@@ -167,9 +149,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       ],
     };
     await store.savePairs(set);
-    await store.saveSnapshot(snapshot);
     expect(await store.loadPairs()).toEqual(set);
-    expect(await store.loadSnapshot()).toEqual(snapshot);
   });
 
   it("only ever moves the coverage start earlier", async () => {
@@ -189,7 +169,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     });
     await store.recordGap({
       at: at("2026-11-23T02:00:00Z"),
-      source: "adms",
+      source: "mapping",
       reason: "stale",
     });
     await store.recordGap({

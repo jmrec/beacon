@@ -1,15 +1,12 @@
 import type Valkey from "iovalkey";
-import type { AdmsSnapshot } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 import {
   decodeAdvisory,
   decodeGap,
   decodePairSet,
-  decodeSnapshot,
   encodeAdvisory,
   encodeGap,
   encodePairSet,
-  encodeSnapshot,
 } from "./codec.ts";
 import {
   advisoryKey,
@@ -96,15 +93,6 @@ export class ValkeyOutageStore implements OutageStore {
   async loadCoverageStart(): Promise<Date | null> {
     const value = await this.client.get(this.key("coverage:start"));
     return value ? new Date(value) : null;
-  }
-
-  async saveSnapshot(snapshot: AdmsSnapshot): Promise<void> {
-    await this.client.set(this.key("snapshot"), encodeSnapshot(snapshot));
-  }
-
-  async loadSnapshot(): Promise<AdmsSnapshot | null> {
-    const json = await this.client.get(this.key("snapshot"));
-    return json ? decodeSnapshot(json) : null;
   }
 
   async recordGap(gap: Gap): Promise<void> {
