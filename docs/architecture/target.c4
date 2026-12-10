@@ -18,6 +18,122 @@ model {
   }
   beacon.web.uptimePage -> beacon.web.map "links to area"
   user -> beacon.web.uptimePage "checks a barangay's history"
+
+  extend beacon {
+    sqlite = database "SQLite" {
+      #planned
+      technology "SQLite · WAL · one file on a volume"
+      description '''
+        Replaces Valkey. Tables for advisories (indexed by start time and
+        status), feeder–barangay pairs, gaps, and coverage. History is never
+        deleted. Single server copy only; a daily copy of the file is saved
+        off the server.
+      '''
+    }
+  }
+
+  beacon.server.poller -> beacon.sqlite "upsert advisories, pairs, gaps, coverage" {
+    style {
+      line dashed
+      color muted
+    }
+  }
+  beacon.server.feed -> beacon.sqlite "read advisories" {
+    style {
+      line dashed
+      color muted
+    }
+  }
+  beacon.server.overlayFn -> beacon.sqlite "read advisories, pairs" {
+    style {
+      line dashed
+      color muted
+    }
+  }
+  beacon.server.uptimeFn -> beacon.sqlite "read advisories, pairs, gaps, coverage" {
+    style {
+      line dashed
+      color muted
+    }
+  }
+
+  extend beacon.server {
+    coopSource = component "Cooperative source" {
+      #planned
+      description '''
+        One adapter per cooperative: fetches its feed and returns `Advisory`
+        rows with a coop-prefixed id (`beneco:unscheduled:55385`) and an
+        optional feeder. The [[beacon.server.advisoryClient]] is BENECO's.
+      '''
+    }
+
+    areaParser = component "Area parser" {
+      #planned
+      description '''
+        Splits the free-text area into mentions: municipality, place name,
+        scope (`whole`, `partial`, `included`, `excluded`) and "except" items.
+        BENECO first; other cooperatives may add their own rule sets.
+      '''
+    }
+
+    areaMatcher = component "Area matcher" {
+      #planned
+      description '''
+        Normalizes each mention and looks it up in the gazetteer: exact, then
+        fuzzy above a threshold. Runs at poll time, once per new area key
+        (area text + feeder); twins and repeated texts share one result.
+        Only mentions it cannot match go to the resolver. Until a resolution
+        exists the overlay falls back to the feeder, marked approximate.
+      '''
+    }
+
+    gazetteer = component "Gazetteer" {
+      #planned
+      description '''
+        Place name and municipality to `adm4_pcode`: the tiles' barangays,
+        BENECO's mapping, and `aliases.json` for sitios and subdivisions in
+        neither. Sent as a fixed prompt prefix so the LLM provider caches it.
+      '''
+    }
+
+    reviewLog = component "Pending matches script" {
+      #planned
+      description '''
+        Lists AI matches (`Suello Village` to a barangay) not yet in
+        `aliases.json`. AI matches are shaded right away, marked AI-matched;
+        approving one means adding it to `aliases.json` and committing, so
+        the next advisory resolves without an LLM call.
+      '''
+    }
+  }
+
+  otherCoops = externalSystem "Other cooperatives" {
+    #external #planned
+    description "Feeds with their own formats; some may have no feeders at all."
+  }
+
+  beacon.server.coopSource -> otherCoops "fetches advisories"
+  beacon.server.advisoryClient -> beacon.server.coopSource "implements for BENECO" {
+    style {
+      line dashed
+      color muted
+    }
+  }
+  beacon.server.poller -> beacon.server.coopSource "fetch advisories"
+  beacon.server.poller -> beacon.server.areaParser "area text"
+  beacon.server.areaParser -> beacon.server.areaMatcher "mentions"
+  beacon.server.areaMatcher -> beacon.server.gazetteer "exact, then fuzzy"
+  beacon.server.areaMatcher -> beacon.server.resolver "unmatched mentions of one advisory"
+  beacon.server.resolver -> beacon.server.gazetteer "checks every answer: pcode, municipality, feeder, text"
+  beacon.server.reviewLog -> beacon.sqlite "reads AI matches"
+  beacon.server.reviewLog -> beacon.server.gazetteer "approved names, via aliases.json"
+  beacon.server.areaMatcher -> beacon.sqlite "stores resolution per area key"
+  beacon.server.overlayFn -> beacon.server.areaMatcher "reads resolution, else feeder fallback" {
+    style {
+      line dashed
+      color muted
+    }
+  }
 }
 
 views "Target" {
@@ -26,6 +142,27 @@ views "Target" {
     description "The remaining piece: a page over getUptime."
     include user, beacon.web.uptimePage, beacon.web.map
     include beacon.server.uptimeFn, beacon.valkey
+    exclude * -> * where tag is #overview
+    autoLayout LeftRight
+  }
+
+  view sqlite-store {
+    title "Planned: SQLite store"
+    description "One SQLite file replaces Valkey; history is kept instead of trimmed."
+    include beacon.server.poller, beacon.server.feed, beacon.server.overlayFn, beacon.server.uptimeFn
+    include beacon.sqlite
+    exclude * -> * where tag is #overview
+    autoLayout LeftRight
+  }
+
+  view area-resolution {
+    title "Planned: area resolution"
+    description "Code matcher first; the LLM only sees names the code cannot match, and every answer is checked in code."
+    include beacon.server.poller, beacon.server.coopSource, beacon.server.advisoryClient
+    include beacon.server.areaParser, beacon.server.areaMatcher, beacon.server.gazetteer
+    include beacon.server.resolver, beacon.server.llmClient, beacon.server.reviewLog
+    include beacon.server.overlayFn, beacon.sqlite
+    include benecoPublicApi, llmProvider
     exclude * -> * where tag is #overview
     autoLayout LeftRight
   }

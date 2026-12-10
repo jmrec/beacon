@@ -5,6 +5,14 @@ system; [target.c4](./target.c4) (tagged `#planned`) models the uptime page.
 The multi-cooperative design is on the `docs/multi-coop-target-architecture`
 branch.
 
+> Superseded (2026-12-08): storage moves from Valkey to a single SQLite file,
+> and history is kept instead of trimmed after 90 days. The Supabase archive is
+> dropped. Area-text resolution comes back for BENECO (code matcher first,
+> LLM only for unmatched names, every answer checked in code), replacing the
+> "No LLM resolution" decision. Neon and the resolver's database tools are
+> dropped: the gazetteer is sent in the prompt instead. The Valkey sections below describe the current code. See
+> [target.c4](./target.c4) and the SRS in `docs/srs/`.
+
 ## Decision
 
 - BENECO only. No LLM resolution, PostGIS, or admin boundaries in the outage
