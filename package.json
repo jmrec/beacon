@@ -90,6 +90,7 @@
     "file-tree-cli": "^0.0.2",
     "ioredis-mock": "^8.13.1",
     "likec4": "^1.61.0",
+    "shadcn": "^4.24.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
