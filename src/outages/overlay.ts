@@ -9,12 +9,8 @@ import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
-import { AreaMatcher } from "./areas/matcher.ts";
-import {
-  buildCrosswalk,
-  type Crosswalk,
-  type CrosswalkEntry,
-} from "./crosswalk/crosswalk.ts";
+import { matchAdvisory, ReferenceCache } from "./areas/reach.ts";
+import type { Crosswalk, CrosswalkEntry } from "./crosswalk/crosswalk.ts";
 import { periodRange } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
@@ -29,11 +25,7 @@ const numericId = (pcode: string) => Number(pcode.replace(/\D/g, ""));
 export class OverlayService {
   private readonly store: OutageStore;
   private readonly clock: Clock;
-  private reference: {
-    refreshedAt: number;
-    crosswalk: Crosswalk;
-    matcher: AreaMatcher;
-  } | null = null;
+  private readonly reference = new ReferenceCache();
 
   constructor(options: OverlayServiceOptions) {
     this.store = options.store;
@@ -46,12 +38,8 @@ export class OverlayService {
       this.store.listAdvisories(periodRange(period, now)),
       this.store.loadPairs(),
     ]);
-    const pairs = pairSet?.pairs ?? [];
-    const { crosswalk, matcher } = this.referenceFor(
-      pairs,
-      pairSet?.refreshedAt.getTime() ?? 0,
-    );
-    const pairsByFeeder = groupByFeeder(pairs);
+    const reference = this.reference.get(pairSet);
+    const pairsByFeeder = groupByFeeder(pairSet?.pairs ?? []);
 
     return linkTwins(advisories, now).flatMap((advisory) => {
       const ongoing = isDowntimeAt(advisory, now);
@@ -61,37 +49,19 @@ export class OverlayService {
         wasDowntime(advisory, now);
       if (!ongoing && !resolvedRecently) return [];
       const flags = { ongoing, resolvedRecently };
-      const feederPairs = pairsByFeeder.get(advisory.feeder ?? "") ?? [];
-      const match =
-        feederPairs.length > 0 && advisory.area
-          ? matcher.match({ feeder: advisory.feeder, text: advisory.area })
-          : null;
+      const match = matchAdvisory(reference, advisory);
       if (match?.complete) {
         return [fromResolution(advisory, match.resolution, flags)];
       }
-      return [toOutcome(advisory, feederPairs, crosswalk, flags)];
+      return [
+        toOutcome(
+          advisory,
+          pairsByFeeder.get(advisory.feeder ?? "") ?? [],
+          reference.crosswalk,
+          flags,
+        ),
+      ];
     });
-  }
-
-  private referenceFor(
-    pairs: readonly FeederBarangayPair[],
-    refreshedAt: number,
-  ): { crosswalk: Crosswalk; matcher: AreaMatcher } {
-    if (this.reference?.refreshedAt === refreshedAt) return this.reference;
-    const unique = new Map(
-      pairs.map((p) => [
-        p.barangayId,
-        {
-          barangayId: p.barangayId,
-          barangay: p.barangay,
-          municipality: p.municipality,
-        },
-      ]),
-    );
-    const crosswalk = buildCrosswalk([...unique.values()]);
-    const matcher = new AreaMatcher({ pairs, crosswalk });
-    this.reference = { refreshedAt, crosswalk, matcher };
-    return this.reference;
   }
 }
 

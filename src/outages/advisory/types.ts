@@ -20,6 +20,8 @@ export interface Advisory {
   startsAt: Date | null;
   endsAt: Date | null;
   timesConsistent: boolean;
+  // Feed marked it restored at this time, which was still ahead when read.
+  restoredAheadAt?: Date;
   twinIds?: number[];
 }
 

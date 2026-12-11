@@ -1,24 +1,4 @@
 model {
-  extend beacon.web {
-    uptimePage = component "Uptime page" {
-      #planned
-      description '''
-        Rows per feeder, viewable by feeder or by barangay, with a bar per
-        time bucket, uptime %, planned outages, and a link to the map. The
-        server side already exists as `getUptime`.
-      '''
-    }
-  }
-
-  beacon.web.uptimePage -> beacon.server.uptimeFn "getUptime({ window })" {
-    style {
-      line dashed
-      color muted
-    }
-  }
-  beacon.web.uptimePage -> beacon.web.map "links to area"
-  user -> beacon.web.uptimePage "checks a barangay's history"
-
   extend beacon {
     sqlite = database "SQLite" {
       #planned
@@ -139,15 +119,6 @@ model {
 }
 
 views "Target" {
-  view uptime-page {
-    title "Planned: uptime page"
-    description "The remaining piece: a page over getUptime."
-    include user, beacon.web.uptimePage, beacon.web.map
-    include beacon.server.uptimeFn, beacon.valkey
-    exclude * -> * where tag is #overview
-    autoLayout LeftRight
-  }
-
   view sqlite-store {
     title "Planned: SQLite store"
     description "One SQLite file replaces Valkey; history is kept instead of trimmed."

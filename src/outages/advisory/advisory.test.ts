@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AdvisoryClient, fromScheduled } from "./advisory-client.ts";
+import { unscheduledItemSchema } from "../../providers/beneco/schema.ts";
+import {
+  AdvisoryClient,
+  fromScheduled,
+  fromUnscheduled,
+} from "./advisory-client.ts";
 import scheduledFixture from "./fixtures/scheduled.json";
 import unscheduledFixture from "./fixtures/unscheduled.json";
 import { parseClockTime, parseDateTime, parseScheduleWindow } from "./time.ts";
@@ -109,6 +114,45 @@ describe("AdvisoryClient", () => {
       feeder: null,
       feederRaw: "Kayapa Line",
     });
+  });
+
+  it("treats a restore time still ahead as ongoing and flags it", async () => {
+    const row = {
+      id: 69433,
+      feeder: "Circuit 07 ",
+      area: "Proper Bagtangan Gambang - Bakun",
+      cause: "Hooked line due to road improvement. ",
+      timeoff: "2026-12-10 18:44:47",
+      timerestored: "2026-12-11 20:10:03",
+      duration: "1Day, 1Hr, 25Mins, 16Secs",
+      status: "Restored",
+      legacy_photos: [],
+      latest_update: null,
+      updates: [],
+    };
+    const beforeRestore = new AdvisoryClient({
+      unscheduledUrl: "http://test.invalid/un",
+      scheduledUrl: "http://test.invalid/sc",
+      clock: { now: () => new Date("2026-12-11T17:04:00+08:00") },
+      fetch: async (input) => {
+        const url = input instanceof Request ? input.url : String(input);
+        return Response.json(url.includes("/un") ? [row] : []);
+      },
+    });
+    const [advisory] = await beforeRestore.fetchAdvisories("this_week");
+    expect(advisory).toMatchObject({
+      state: "ongoing",
+      endsAt: null,
+      timesConsistent: true,
+      restoredAheadAt: new Date("2026-12-11T20:10:03+08:00"),
+    });
+
+    const afterRestore = fromUnscheduled(
+      unscheduledItemSchema.parse(row),
+      new Date("2026-12-11T21:00:00+08:00"),
+    );
+    expect(afterRestore.state).toBe("restored");
+    expect(afterRestore.restoredAheadAt).toBeUndefined();
   });
 });
 

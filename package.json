@@ -21,11 +21,13 @@
     "c4:validate": "likec4 validate --no-layout docs/architecture",
     "c4:preview": "likec4 preview docs/architecture",
     "c4:check": "node .agents/hooks/likec4-docs/hook.mjs --all",
+    "build:area-bounds": "tsx scripts/build-area-bounds.ts",
     "resolve:areas": "tsx --env-file=.env.local scripts/test-area-resolver.ts",
     "tree": "pnpx file-tree-cli ."
   },
   "dependencies": {
     "@faker-js/faker": "^10.3.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@js-temporal/polyfill": "^0.5.1",
     "@t3-oss/env-core": "^0.13.10",
     "@tailwindcss/vite": "^4.1.18",
@@ -41,6 +43,7 @@
     "@tanstack/react-router-devtools": "1.167.3",
     "@tanstack/react-router-ssr-query": "1.167.3",
     "@tanstack/react-start": "1.169.5",
+    "@tanstack/react-store": "^0.11.4",
     "@tanstack/react-table": "^9.2.4",
     "ag-grid-community": "^36.1.0",
     "ag-grid-react": "^36.1.0",
@@ -66,6 +69,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
+    "@maplibre/mlt": "1.2.0",
     "@rolldown/plugin-babel": "^0.2.3",
     "@tailwindcss/typography": "^0.5.16",
     "@tanstack/devtools-vite": "0.8.6",

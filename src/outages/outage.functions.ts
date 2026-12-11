@@ -4,7 +4,9 @@ import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import { getOutageServices } from "./composition.ts";
 import type { OutageFeed, OutagePeriod } from "./types.ts";
 import {
+  type BarangayUptime,
   UPTIME_WINDOWS,
+  type UptimeBarangay,
   type UptimeReport,
   type UptimeWindow,
 } from "./uptime.ts";
@@ -29,6 +31,26 @@ export const getOutageFeed = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<OutageFeed> => {
     const { feed } = await getOutageServices();
     return feed.getFeed(data.period);
+  });
+
+const barangayWindowInput = windowInput.extend({
+  pcode: z.string().regex(/^PH\d{10}$/),
+});
+
+export const listUptimeBarangays = createServerFn({ method: "GET" }).handler(
+  async (): Promise<UptimeBarangay[]> => {
+    const { uptime } = await getOutageServices();
+    return uptime.listBarangays();
+  },
+);
+
+export const getBarangayUptime = createServerFn({ method: "GET" })
+  .validator((data: { window: UptimeWindow; pcode: string }) =>
+    barangayWindowInput.parse(data),
+  )
+  .handler(async ({ data }): Promise<BarangayUptime | null> => {
+    const { uptime } = await getOutageServices();
+    return uptime.getBarangayUptime(data.window, data.pcode);
   });
 
 export const getUptime = createServerFn({ method: "GET" })

@@ -7,11 +7,21 @@ const toDate = (value: string | null): Date | null =>
 export const encodeAdvisory = (advisory: Advisory) => JSON.stringify(advisory);
 
 export function decodeAdvisory(json: string): Advisory {
-  const raw = JSON.parse(json) as Advisory & {
+  const raw = JSON.parse(json) as Omit<
+    Advisory,
+    "startsAt" | "endsAt" | "restoredAheadAt"
+  > & {
     startsAt: string | null;
     endsAt: string | null;
+    restoredAheadAt?: string;
   };
-  return { ...raw, startsAt: toDate(raw.startsAt), endsAt: toDate(raw.endsAt) };
+  const { restoredAheadAt, ...rest } = raw;
+  return {
+    ...rest,
+    startsAt: toDate(raw.startsAt),
+    endsAt: toDate(raw.endsAt),
+    ...(restoredAheadAt ? { restoredAheadAt: new Date(restoredAheadAt) } : {}),
+  };
 }
 
 export const encodePairSet = (set: PairSet) => JSON.stringify(set);

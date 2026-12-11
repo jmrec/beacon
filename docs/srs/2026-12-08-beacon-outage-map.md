@@ -1,7 +1,7 @@
 # SRS — Beacon: Public Outage Map for BENECO's Service Area
 
 **Document ID:** BEACON-SRS-001
-**Version:** 0.5
+**Version:** 0.7
 **Status:** Draft
 **Date:** 2026-12-08
 **Authors:** Juan Miguel Recondo
@@ -18,6 +18,7 @@
 | 0.4     | 2026-12-08 | Brought back area-text resolution for BENECO: code matcher first, LLM only for unmatched names, verified in code |
 | 0.5     | 2026-12-08 | Dropped Neon and the resolver's reference tools; the gazetteer in the prompt replaces them |
 | 0.6     | 2026-12-10 | Dropped the ADMS feed (INT-04, FR-008): its payload has been frozen since 2026-09-02 and nothing used it |
+| 0.7     | 2026-12-11 | Uptime page judges each notice per barangay (FR-059 – FR-061): only notices that name the barangay count; unreadable ones are possible outages, not counted |
 
 ---
 
@@ -33,7 +34,7 @@ Beacon collects BENECO's public outage advisories, attributes each advisory to t
 
 - on a map that shades affected barangays, cities/municipalities and provinces;
 - in a list of advisories grouped by status;
-- on an uptime page showing per-feeder and per-barangay power history (planned).
+- on an uptime page showing a barangay's power history, feeder by feeder.
 
 The goal is that a resident can tell within seconds whether their area is affected and what state the outage is in.
 
@@ -92,7 +93,7 @@ External systems: BENECO's advisory feeds, BENECO's barangay–feeder mapping, t
 5. Shade affected administrative areas on a map for a selected period.
 6. List advisories by status for the same period, with search and filtering.
 7. Drill down from an area to the outages affecting it, and from an outage to its affected areas.
-8. Report per-feeder and per-barangay uptime over fixed windows (planned page).
+8. Report per-feeder and per-barangay uptime over fixed windows.
 
 ### 2.3 User Characteristics
 
@@ -125,8 +126,8 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 
 | Release        | Requirements                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------ |
-| Current        | FR-001 – FR-009, FR-011 – FR-019, FR-023 – FR-027, FR-029 – FR-033, FR-037, all usability and performance requirements except UR-004, UR-006 and PR-005 |
-| Next (planned) | SQLite store: FR-010, DBR-001 – DBR-010, INT-08 (the current code uses Valkey and deletes history after 90 days); FR-020 – FR-022, FR-034 – FR-036, FR-038 – FR-041 (uptime report and page; FR-020, FR-021, FR-034 – FR-036, FR-041 are implemented server-side), UR-004 |
+| Current        | FR-001 – FR-009, FR-011 – FR-041 (except FR-028, retired), FR-059 – FR-061, all usability and performance requirements except UR-006 and PR-005 |
+| Next (planned) | SQLite store: FR-010, DBR-001 – DBR-010, INT-08 (the current code uses Valkey and deletes history after 90 days) |
 | Next (planned) | Area resolution: FR-042 – FR-058, UR-006, PR-005, DBR-011, DBR-012, INT-09. Partly built: the overlay already runs the code matcher on each read and shades only the named barangays when it understands the whole text (FR-044, FR-054), else the feeder (FR-055, not yet marked approximate). No storage, no AI yet. |
 | Future         | Multi-cooperative support (out of this document's scope)                                         |
 
@@ -455,15 +456,15 @@ The system shall not count a withdrawn advisory, or an advisory whose times cont
 - **Dependencies:** FR-009, FR-021
 - **Verification Method:** Test
 
-#### FR-022 — Uptime page (planned)
+#### FR-022 — Uptime page
 
-The system shall provide an uptime page at `/uptime` that shows a selected barangay's power history grouped by the feeders that serve it.
+The system shall provide an uptime page at `/uptime` that shows a selected barangay's power history as one row of bars for the barangay, built from the notices on the feeders that serve it.
 
 - **Priority:** Medium
-- **Dependencies:** FR-020, FR-034
+- **Dependencies:** FR-059, FR-060
 - **Verification Method:** Demonstration
 
-#### FR-038 — Barangay search (planned)
+#### FR-038 — Barangay search
 
 The uptime page shall let the user find a barangay by searching its name.
 
@@ -471,7 +472,7 @@ The uptime page shall let the user find a barangay by searching its name.
 - **Dependencies:** FR-022
 - **Verification Method:** Demonstration
 
-#### FR-039 — Area sheet to uptime link (planned)
+#### FR-039 — Area sheet to uptime link
 
 The area sheet shall link a selected barangay to its view on the uptime page.
 
@@ -479,7 +480,7 @@ The area sheet shall link a selected barangay to its view on the uptime page.
 - **Dependencies:** FR-019, FR-022
 - **Verification Method:** Demonstration
 
-#### FR-040 — Uptime to map link (planned)
+#### FR-040 — Uptime to map link
 
 The uptime page shall link a barangay back to that area on the map.
 
@@ -639,6 +640,30 @@ The system shall re-run the code matcher, without AI, on every stored resolution
 - **Dependencies:** FR-044, DBR-012
 - **Verification Method:** Test
 
+#### FR-059 — Barangay outage attribution
+
+The system shall count an outage notice as an outage for a barangay only when the code matcher understands the notice's whole area text and the text names that barangay.
+
+- **Priority:** High
+- **Dependencies:** FR-044, FR-021, FR-035, FR-036
+- **Verification Method:** Test
+
+#### FR-060 — Possible outages
+
+The system shall show an outage notice on one of a barangay's feeders as a "possible outage" for that barangay when the code matcher cannot understand the notice's whole area text. Possible-outage time shall count as neither downtime nor observed time in the barangay's uptime percentage.
+
+- **Priority:** High
+- **Dependencies:** FR-059
+- **Verification Method:** Test
+
+#### FR-061 — Notices behind the history
+
+The uptime page shall list the notices behind a barangay's history and its planned outages, each labeled in text as naming the barangay (whole or part) or as unclear. Notices that name only other places shall not be listed.
+
+- **Priority:** Medium
+- **Dependencies:** FR-059, FR-060
+- **Verification Method:** Demonstration
+
 ### 3.3 Usability Requirements
 
 #### UR-001
@@ -775,7 +800,7 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 | Demonstration | Practical run showing behavior qualitatively, no instrumentation |
 | Test          | Formal execution with instrumentation, measurable pass/fail      |
 
-- FR-001 – FR-015, FR-020, FR-021, FR-024 – FR-029, FR-034 – FR-036, FR-041: Vitest tests against fixtures (`src/outages/**/fixtures`) and the in-memory store; store contract tests also run against SQLite.
+- FR-001 – FR-015, FR-020, FR-059, FR-060, FR-021, FR-024 – FR-029, FR-034 – FR-036, FR-041: Vitest tests against fixtures (`src/outages/**/fixtures`) and the in-memory store; store contract tests also run against SQLite.
 - FR-016 – FR-019, FR-022, FR-030 – FR-033, FR-038 – FR-040: demonstration in the running app with real or fixture data.
 - FR-023, FR-037: inspection of the About page and footer.
 - FR-042 – FR-046, FR-048 – FR-053, FR-055, FR-057, FR-058: Vitest tests with a stubbed LLM returning fixed answers, including wrong ones.
@@ -810,7 +835,7 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 | US-02 As a resident, I want to know when power is expected back               | FR-003, FR-015, FR-018                              |
 | US-03 As a resident, I want to see planned outages for this week              | FR-015, FR-017, FR-018, FR-031, FR-032               |
 | US-04 As a resident, I want to see every outage affecting my area             | FR-014, FR-019, FR-029, FR-033, UR-003              |
-| US-05 As a resident, I want to see how reliable power has been in my barangay | FR-020, FR-021, FR-022, FR-034, FR-035, FR-036, FR-038, FR-039, FR-040, FR-041, UR-004 |
+| US-05 As a resident, I want to see how reliable power has been in my barangay | FR-020, FR-021, FR-022, FR-059, FR-060, FR-061, FR-034, FR-035, FR-036, FR-038, FR-039, FR-040, FR-041, UR-004 |
 | US-06 As an operator, I want history to survive restarts and failed fetches   | FR-002, FR-006, FR-024, FR-025, FR-026, FR-027, FR-009, FR-010, DBR-004, DBR-005, DBR-009, DBR-010             |
 | US-07 As a resident, I want only the barangays named in the advisory shaded, not the whole feeder | FR-042, FR-044, FR-048 – FR-051, FR-053, FR-054, FR-055, UR-006 |
 | US-08 As an operator, I want the AI used only when code cannot match a name | FR-043, FR-045, FR-046, FR-047, FR-057, FR-058, PR-005, DBR-011, DBR-012 |
@@ -833,7 +858,7 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 
 ### 4.3 Pending Items and Ambiguities
 
-1. Uptime page layout, and whether it shows upcoming planned outages (the uptime report already returns them).
+1. Resolved: the uptime page shows one row for the barangay, the notices behind it, and its upcoming planned outages (next 14 days). Before a barangay is chosen it shows only the search. The per-feeder report (FR-020) stays on the server but no page shows it.
 2. Scheduled outages have no geometry in ADMS: list-only, or resolve their text.
 3. `HEDCOR - Bakun` and `Kayapa Line` advisories have no feeder mapping; they stay as unresolved text.
 4. Resolved: every BENECO barangay matches a boundary tile. Suyoc is pinned to Palasaan, Bakakeng Norte/Sur to Bakakeng North, and Sto. Nino-Slaughter Compound to Slaughter House Area (Santo Niño Slaughter).

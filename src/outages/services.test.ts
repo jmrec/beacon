@@ -367,6 +367,21 @@ describe("OutageFeedService", () => {
       "Off Nov 28, 4:00 AM · restored 5:30 AM",
     );
   });
+
+  it("flags an ongoing advisory the feed already marks restored", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 8,
+        startsAt: iso("2026-11-28T00:05:00Z"),
+        restoredAheadAt: iso("2026-11-28T03:00:00Z"),
+      }),
+    ]);
+    const [outage] = (await feedService.getFeed("today")).unscheduled;
+    expect(outage.status.state).toBe("ongoing");
+    expect(outage.flag).toBe(
+      "Feed marks this restored at Nov 28, 11:00 AM, which is still ahead; shown as ongoing.",
+    );
+  });
 });
 
 describe("UptimeService", () => {
@@ -396,6 +411,19 @@ describe("UptimeService", () => {
     }
     expect(report.bucketMs).toBe(3_600_000);
     expect(report.to).toEqual(NOW);
+  });
+
+  it("lists each barangay once with its pcode and feeders", async () => {
+    const barangays = await uptime.listBarangays();
+    expect(barangays).toHaveLength(267);
+    expect(barangays.find((b) => b.id === 236)).toEqual({
+      id: 236,
+      name: "Palasaan",
+      benecoName: "Suyoc",
+      municipality: "Mankayan",
+      pcode: "PH1401111009",
+      feeders: ["CIRCUIT_04", "CIRCUIT_05"],
+    });
   });
 
   it("marks outage bars and computes uptime from downtime", async () => {
@@ -553,5 +581,88 @@ describe("UptimeService", () => {
     ]);
     const report = await uptime.getUptime("24h");
     expect(feeder(report, "FEEDER_03").downtimeMs).toBe(0);
+  });
+});
+
+describe("UptimeService per barangay", () => {
+  const BANGAO = "PH1401105006";
+  const HOUR = 3_600_000;
+  let store: InMemoryOutageStore;
+  let uptime: UptimeService;
+  beforeEach(async () => {
+    store = await seededStore();
+    uptime = new UptimeService({ store, clock });
+  });
+
+  const onCircuit4 = (overrides: Partial<Advisory>) =>
+    advisory({ feeder: "CIRCUIT_04", feederRaw: "Circuit 4", ...overrides });
+
+  it("counts only notices that name the barangay", async () => {
+    await store.upsertAdvisories([
+      onCircuit4({ id: 1, area: "Parts of Bangao, Buguias" }),
+      onCircuit4({
+        id: 2,
+        area: "Parts of Sebang, Buguias",
+        state: "restored",
+        startsAt: iso("2026-11-27T10:00:00Z"),
+        endsAt: iso("2026-11-27T12:00:00Z"),
+      }),
+      advisory({ id: 3, area: "Baguio City: Asin" }),
+    ]);
+    const report = await uptime.getBarangayUptime("24h", BANGAO);
+    expect(report?.barangay.name).toBe("Bangao");
+    expect(report?.notices.map((n) => [n.id, n.reach])).toEqual([
+      [1, { kind: "named", scope: { kind: "partial" } }],
+    ]);
+    expect(report?.outages).toBe(1);
+    expect(report?.possibleOutages).toBe(0);
+    expect(report?.downtimeMs).toBe(5 * HOUR);
+    expect(report?.uptimePct).toBeCloseTo((19 / 24) * 100, 5);
+    expect(report?.bars.filter((b) => b.state === "outage")).toHaveLength(5);
+  });
+
+  it("shows unclear notices as possible outages, left out of the uptime", async () => {
+    await store.upsertAdvisories([
+      onCircuit4({
+        id: 4,
+        area: "Various areas near the substation",
+        state: "restored",
+        startsAt: iso("2026-11-27T10:00:00Z"),
+        endsAt: iso("2026-11-27T12:00:00Z"),
+      }),
+    ]);
+    const report = await uptime.getBarangayUptime("24h", BANGAO);
+    expect(report?.notices.map((n) => n.reach.kind)).toEqual(["unclear"]);
+    expect(report?.outages).toBe(0);
+    expect(report?.possibleOutages).toBe(1);
+    expect(report?.downtimeMs).toBe(0);
+    expect(report?.uptimePct).toBe(100);
+    expect(report?.bars.filter((b) => b.state === "possible")).toHaveLength(2);
+  });
+
+  it("lists planned outages that name the barangay or are unclear", async () => {
+    const planned = (id: number, area: string) =>
+      onCircuit4({
+        id,
+        kind: "scheduled",
+        state: "scheduled",
+        area,
+        startsAt: iso("2026-11-30T00:00:00Z"),
+        endsAt: iso("2026-11-30T08:00:00Z"),
+      });
+    await store.upsertAdvisories([
+      planned(10, "Parts of Bangao, Buguias"),
+      planned(11, "Parts of Sebang, Buguias"),
+      planned(12, "Various areas near the substation"),
+    ]);
+    const report = await uptime.getBarangayUptime("24h", BANGAO);
+    expect(report?.planned.map((p) => [p.id, p.reach.kind])).toEqual([
+      [10, "named"],
+      [12, "unclear"],
+    ]);
+  });
+
+  it("returns null for a pcode outside BENECO's mapping", async () => {
+    expect(await uptime.getBarangayUptime("24h", "PH9999999999")).toBeNull();
   });
 });

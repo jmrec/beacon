@@ -46,9 +46,10 @@ export class AdvisoryClient implements AdvisorySource {
       this.fetchRows(this.unscheduledUrl, period, signal),
       this.fetchRows(this.scheduledUrl, period, signal),
     ]);
+    const now = this.clock.now();
     return [
       ...unscheduled.map((row) =>
-        fromUnscheduled(unscheduledItemSchema.parse(row)),
+        fromUnscheduled(unscheduledItemSchema.parse(row), now),
       ),
       ...scheduled.map((row) => fromScheduled(scheduledItemSchema.parse(row))),
     ];
@@ -71,10 +72,16 @@ export class AdvisoryClient implements AdvisorySource {
 const isConsistent = (startsAt: Date | null, endsAt: Date | null) =>
   !startsAt || !endsAt || endsAt >= startsAt;
 
-export function fromUnscheduled(item: BenecoUnscheduledItem): Advisory {
-  const ongoing = /ongoing/i.test(item.status);
+export function fromUnscheduled(
+  item: BenecoUnscheduledItem,
+  now: Date,
+): Advisory {
   const startsAt = parseDateTime(item.timeoff);
-  const endsAt = ongoing ? null : parseDateTime(item.timerestored);
+  const restoredAt = parseDateTime(item.timerestored);
+  const restoredAhead =
+    !/ongoing/i.test(item.status) && !!restoredAt && restoredAt > now;
+  const ongoing = /ongoing/i.test(item.status) || restoredAhead;
+  const endsAt = ongoing ? null : restoredAt;
   return {
     id: item.id,
     kind: "unscheduled",
@@ -87,6 +94,7 @@ export function fromUnscheduled(item: BenecoUnscheduledItem): Advisory {
     startsAt,
     endsAt,
     timesConsistent: isConsistent(startsAt, endsAt),
+    ...(restoredAhead && restoredAt ? { restoredAheadAt: restoredAt } : {}),
   };
 }
 

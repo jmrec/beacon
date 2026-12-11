@@ -1,9 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import {
   createColumnHelper,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { Activity, ArrowLeft, ChevronRight, House, Zap } from "lucide-react";
 import { useMemo, useRef } from "react";
 import {
   STATUS_LABEL,
@@ -15,12 +16,16 @@ import type { Outage, OutageFeed } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
+import { FEEDER_CAVEAT, type FeederCoverage } from "./feeders.ts";
+import { canBeHomeArea, saveHomeArea, useHomeAreaPcode } from "./home-area.ts";
+import { useSettings } from "./settings.ts";
 import {
   type AreaLevel,
   affectedAreasOf,
   affectedPcodesOf,
   areaLevelOf,
   outagesAffecting,
+  pushNode,
   type SheetNode,
 } from "./sheet.ts";
 import { Badge } from "./ui/badge";
@@ -33,10 +38,12 @@ import {
   SheetHeader,
   SheetTitle,
 } from "./ui/sheet";
+import { useIsMobile } from "./use-is-mobile";
 
 export interface MapHighlight {
   level: AreaLevel;
   pcodes: Pcode[];
+  focus?: boolean;
 }
 
 interface AreaOutageRow {
@@ -122,6 +129,114 @@ const areaColumns = areaHelper.columns([
   }),
 ]);
 
+function ServedBy({
+  feeders,
+  shown,
+  onShow,
+}: {
+  feeders: readonly FeederCoverage[];
+  shown: string | null;
+  onShow: (feeder: string | null) => void;
+}) {
+  if (feeders.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted-foreground">
+        Served by · tap to see everywhere it reaches
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {feeders.map((feeder) => {
+          const on = shown === feeder.id;
+          return (
+            <Button
+              key={feeder.id}
+              type="button"
+              size="xs"
+              variant={on ? "default" : "outline"}
+              aria-pressed={on}
+              onClick={() => onShow(on ? null : feeder.id)}
+              className="cursor-pointer"
+            >
+              <Zap aria-hidden="true" />
+              {feeder.label}
+            </Button>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-muted-foreground">{FEEDER_CAVEAT}</p>
+    </div>
+  );
+}
+
+function FeederList({
+  feeders,
+  shown,
+  onShow,
+}: {
+  feeders: readonly FeederCoverage[];
+  shown: string | null;
+  onShow: (feeder: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {feeders.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          The feeder list isn't available yet.
+        </p>
+      ) : (
+        <ul className="flex flex-col overflow-hidden rounded-lg border border-[var(--line)]">
+          {feeders.map((feeder) => {
+            const on = shown === feeder.id;
+            const count = feeder.barangays.length;
+            const placeable = feeder.pcodes.length > 0;
+            return (
+              <li
+                key={feeder.id}
+                className="border-b border-[var(--line)] last:border-0"
+              >
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!placeable}
+                  onClick={() => onShow(on ? null : feeder.id)}
+                  className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left transition hover:bg-[var(--surface)] disabled:cursor-default disabled:opacity-60 ${
+                    on ? "bg-[var(--surface)]" : ""
+                  }`}
+                >
+                  <Zap
+                    aria-hidden="true"
+                    className={`size-4 shrink-0 ${
+                      on ? "text-[var(--lagoon-deep)]" : "text-muted-foreground"
+                    }`}
+                  />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {feeder.label}
+                    </span>
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {count} {count === 1 ? "barangay" : "barangays"} ·{" "}
+                      {placeable
+                        ? feeder.municipalities.join(", ")
+                        : "not on the map"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="text-[11px] text-muted-foreground">{FEEDER_CAVEAT}</p>
+      <Link
+        to="/feeders"
+        className="self-start text-xs font-semibold text-[var(--lagoon-deep)] underline-offset-4 hover:underline"
+      >
+        Every feeder and the barangays it reaches
+      </Link>
+    </div>
+  );
+}
+
 export default function AreaSheet({
   nodes,
   onNodesChange,
@@ -129,6 +244,9 @@ export default function AreaSheet({
   resolvedAreas,
   outages,
   onHighlight,
+  feeders,
+  shownFeeder,
+  onShowFeeder,
 }: {
   nodes: SheetNode[];
   onNodesChange: (nodes: SheetNode[]) => void;
@@ -136,8 +254,14 @@ export default function AreaSheet({
   resolvedAreas: AreaOverlayOutage[];
   outages: OutageFeed;
   onHighlight: (h: MapHighlight | null) => void;
+  feeders: readonly FeederCoverage[];
+  shownFeeder: string | null;
+  onShowFeeder: (feeder: string | null) => void;
 }) {
   const open = nodes.length > 0;
+  const isMobile = useIsMobile();
+  const homePcode = useHomeAreaPcode();
+  const { fitOnOutageHover, fitOnAreaHover } = useSettings();
   const top = nodes[nodes.length - 1] ?? null;
 
   const feed: OutageFeed = outages;
@@ -148,6 +272,7 @@ export default function AreaSheet({
 
   const crumbLabel = (node: SheetNode): string => {
     if (node.kind === "area") return node.labels.primary;
+    if (node.kind === "feeders") return "Feeders";
     const row = resolvedAreas.find(
       (o) =>
         o.outageId === node.outageId &&
@@ -199,26 +324,26 @@ export default function AreaSheet({
     if (!outage) return onHighlight(null);
     const pcodes = Array.from(affectedPcodesOf(outage, activeLevelRef.current));
     onHighlight(
-      pcodes.length > 0 ? { level: activeLevelRef.current, pcodes } : null,
+      pcodes.length > 0
+        ? { level: activeLevelRef.current, pcodes, focus: fitOnOutageHover }
+        : null,
     );
   };
 
   const drillOutage = (outage: AreaOverlayOutage) => {
-    onNodesChange([
-      ...nodes,
-      {
+    onNodesChange(
+      pushNode(nodes, {
         kind: "outage",
         outageId: outage.outageId,
         scheduled: outage.kind === "scheduled",
-      },
-    ]);
+      }),
+    );
   };
 
   const drillArea = (pcode: string, name: string) => {
-    onNodesChange([
-      ...nodes,
-      { kind: "area", pcode, labels: { primary: name } },
-    ]);
+    onNodesChange(
+      pushNode(nodes, { kind: "area", pcode, labels: { primary: name } }),
+    );
   };
 
   const navigateTo = (index: number) =>
@@ -231,12 +356,16 @@ export default function AreaSheet({
   const title =
     top?.kind === "area"
       ? top.labels.primary
-      : detail?.feeder ||
-        (top?.kind === "outage" ? `Outage #${top.outageId}` : "");
+      : top?.kind === "feeders"
+        ? "Feeders"
+        : detail?.feeder ||
+          (top?.kind === "outage" ? `Outage #${top.outageId}` : "");
   const subtitle =
     top?.kind === "area"
       ? [top.labels.secondary, top.labels.tertiary].filter(Boolean).join(", ")
-      : detail?.schedule || "";
+      : top?.kind === "feeders"
+        ? "Tap one to show where it reaches"
+        : detail?.schedule || "";
 
   const outageTable = useTable({
     features,
@@ -256,7 +385,15 @@ export default function AreaSheet({
         if (!nextOpen) onNodesChange([]);
       }}
     >
-      <SheetContent side="right" className="w-80 overflow-hidden sm:max-w-md">
+      <SheetContent
+        side={isMobile ? "bottom" : "right"}
+        showOverlay={false}
+        className={
+          isMobile
+            ? "h-dvh gap-0 overflow-hidden"
+            : "w-80 overflow-hidden lg:max-w-md"
+        }
+      >
         <SheetHeader className="shrink-0 border-b px-4 pb-3">
           <div className="flex items-center gap-2">
             {nodes.length > 1 && (
@@ -287,7 +424,9 @@ export default function AreaSheet({
                   key={
                     node.kind === "area"
                       ? `a-${node.pcode}`
-                      : `o-${node.outageId}`
+                      : node.kind === "feeders"
+                        ? "feeders"
+                        : `o-${node.outageId}`
                   }
                   className="flex min-w-0 items-center gap-1"
                 >
@@ -310,8 +449,58 @@ export default function AreaSheet({
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {top?.kind === "area" ? (
+          {top?.kind === "feeders" ? (
+            <FeederList
+              feeders={feeders}
+              shown={shownFeeder}
+              onShow={(feeder) => {
+                onShowFeeder(feeder);
+                if (feeder && isMobile) onNodesChange([]);
+              }}
+            />
+          ) : top?.kind === "area" ? (
             <div className="flex flex-col gap-3">
+              {canBeHomeArea(top.pcode) && (
+                <Button
+                  type="button"
+                  variant={homePcode === top.pcode ? "secondary" : "outline"}
+                  size="sm"
+                  aria-pressed={homePcode === top.pcode}
+                  onClick={() =>
+                    saveHomeArea(
+                      homePcode === top.pcode
+                        ? null
+                        : { pcode: top.pcode, labels: top.labels },
+                    )
+                  }
+                  className="cursor-pointer self-start"
+                >
+                  <House aria-hidden="true" />
+                  {homePcode === top.pcode
+                    ? "Your area · tap to remove"
+                    : "Open the app on this area"}
+                </Button>
+              )}
+              {areaLevelOf(top.pcode) === "barangay" && (
+                <Link
+                  to="/uptime"
+                  search={{ b: top.pcode }}
+                  className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[var(--lagoon-deep)] underline-offset-4 hover:underline"
+                >
+                  <Activity aria-hidden="true" className="size-3.5" />
+                  Power history for {top.labels.primary}
+                </Link>
+              )}
+              {areaLevelOf(top.pcode) === "barangay" && (
+                <ServedBy
+                  feeders={feeders.filter((f) => f.pcodes.includes(top.pcode))}
+                  shown={shownFeeder}
+                  onShow={(feeder) => {
+                    onShowFeeder(feeder);
+                    if (feeder && isMobile) onNodesChange([]);
+                  }}
+                />
+              )}
               <p className="text-xs text-muted-foreground">
                 {areaRows.length === 0
                   ? "No active outages affecting this area."
@@ -322,7 +511,7 @@ export default function AreaSheet({
               {areaRows.length > 0 && (
                 <table
                   onMouseLeave={clearHighlight}
-                  className="w-full overflow-hidden rounded-lg border border-[var(--line)]"
+                  className="w-full table-fixed overflow-hidden rounded-lg border border-[var(--line)]"
                 >
                   <tbody>
                     {outageTable.getRowModel().rows.map((row) => {
@@ -337,7 +526,11 @@ export default function AreaSheet({
                           {row.getAllCells().map((cell) => (
                             <td
                               key={cell.id}
-                              className="px-3 py-2 align-middle"
+                              className={`px-3 py-2 align-middle ${
+                                cell.column.id === "status"
+                                  ? "w-28 text-right"
+                                  : ""
+                              }`}
                             >
                               <outageTable.FlexRender cell={cell} />
                             </td>
@@ -378,6 +571,14 @@ export default function AreaSheet({
                       </dd>
                     </>
                   )}
+                  {detail?.flag && (
+                    <>
+                      <dt className="text-muted-foreground">Flagged</dt>
+                      <dd className="text-amber-700 dark:text-amber-300">
+                        {detail.flag}
+                      </dd>
+                    </>
+                  )}
                   {outageFocus.kind === "scheduled" &&
                     detail?.consumers != null && (
                       <>
@@ -413,7 +614,7 @@ export default function AreaSheet({
               ) : (
                 <table
                   onMouseLeave={clearHighlight}
-                  className="w-full overflow-hidden rounded-lg border border-[var(--line)]"
+                  className="w-full table-fixed overflow-hidden rounded-lg border border-[var(--line)]"
                 >
                   <tbody>
                     {affectedTable.getRowModel().rows.map((row) => {
@@ -429,6 +630,7 @@ export default function AreaSheet({
                               ? onHighlight({
                                   level: activeLevel,
                                   pcodes: [area.pcode],
+                                  focus: fitOnAreaHover,
                                 })
                               : onHighlight(null)
                           }

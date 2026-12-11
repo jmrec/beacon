@@ -1,0 +1,83 @@
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, MapPin } from "lucide-react";
+import { useState } from "react";
+import HomeAreaDialog from "./HomeAreaDialog.tsx";
+import { saveHomeArea, showHomeArea, useHomeArea } from "./home-area.ts";
+import { Button } from "./ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+
+const CHIP = "min-w-0 max-w-40 cursor-pointer gap-1 text-xs lg:max-w-52";
+
+export default function HomeAreaChip() {
+  const home = useHomeArea();
+  const navigate = useNavigate();
+  const [choosing, setChoosing] = useState(false);
+
+  const onMap = useLocation({ select: (l) => l.pathname === "/" });
+
+  const showOnMap = () => {
+    if (onMap) showHomeArea();
+    else
+      void navigate({ to: "/", search: (prev) => ({ ...prev, v: undefined }) });
+  };
+
+  return (
+    <>
+      {home ? (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className={CHIP}
+              aria-label={`Your area: ${home.labels.primary}`}
+            >
+              <MapPin aria-hidden="true" />
+              <span className="truncate">{home.labels.primary}</span>
+              <ChevronDown aria-hidden="true" className="size-3 opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onSelect={showOnMap}>
+              Show on map
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setChoosing(true)}>
+              Change area…
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => saveHomeArea(null)}>
+              Remove
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={CHIP}
+          onClick={() => setChoosing(true)}
+        >
+          <MapPin aria-hidden="true" />
+          <span className="truncate">Choose your area</span>
+        </Button>
+      )}
+      <HomeAreaDialog
+        open={choosing}
+        changing
+        onChoose={(area) => {
+          saveHomeArea(area);
+          setChoosing(false);
+          showOnMap();
+        }}
+        onSkip={() => setChoosing(false)}
+      />
+    </>
+  );
+}

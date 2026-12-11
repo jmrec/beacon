@@ -15,9 +15,9 @@ const parsed = parseMarkdown(aboutMarkdown, {
 
 function About() {
   return (
-    <main className="page-wrap px-4 py-12">
-      <section className="flex flex-col gap-10 p-6 sm:p-8">
-        <div className="flex flex-col gap-2">
+    <main className="page-wrap px-4 py-10 sm:py-14">
+      <section className="flex flex-col gap-8">
+        <div className="flex max-w-3xl flex-col gap-3">
           <p className="island-kicker">About</p>
           <h1 className="display-title text-4xl font-bold text-(--sea-ink) sm:text-5xl">
             Purpose of Beacon

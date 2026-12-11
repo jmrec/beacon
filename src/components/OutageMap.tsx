@@ -1,4 +1,12 @@
-import { Layers, Map as MapIcon, Settings2, ZapOff } from "lucide-react";
+import { cn } from "cn";
+import {
+  Cable,
+  Layers,
+  Map as MapIcon,
+  Settings2,
+  X,
+  ZapOff,
+} from "lucide-react";
 import type {
   DataDrivenPropertyValueSpecification,
   MapLayerMouseEvent,
@@ -10,6 +18,7 @@ import type { Pcode } from "#/resolver/area-types.ts";
 import { env } from "../env";
 import { getPeriodLabel } from "../outages/outage-period";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
+import areaBounds from "./area-bounds.json";
 import {
   type AreaOverlayCounts,
   type AreaOverlayOutage,
@@ -18,15 +27,24 @@ import {
   type CountMap,
   tallyColor,
 } from "./area-overlay";
-import { pmtilesUrl, registerPmtilesProtocol } from "./pmtiles-protocol";
 import {
+  type FeederCoverage,
+  feederCoverage,
+  useMappedBarangays,
+} from "./feeders.ts";
+import { setMapSetting, useMapSettings } from "./map-settings.ts";
+import { pmtilesUrl, registerPmtilesProtocol } from "./pmtiles-protocol";
+import { setSetting, useSettings } from "./settings.ts";
+import {
+  affectedPcodesOf,
   areaLevelOf,
   currentAreaNode,
   isAreaNode,
+  pcodeAtLevel,
+  pushNode,
   type SheetNode,
 } from "./sheet.ts";
 import UnresolvedAreas from "./UnresolvedAreas";
-import { Button } from "./ui/button";
 import {
   Card,
   CardContent,
@@ -36,6 +54,7 @@ import {
 } from "./ui/card";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
@@ -46,6 +65,7 @@ import {
 } from "./ui/dropdown-menu";
 import { MapControls, Map as MapView, useMap } from "./ui/map";
 import { Separator } from "./ui/separator";
+import { Skeleton } from "./ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -89,6 +109,8 @@ const MAP_ID = {
   boundaryOutline: (level: AdminLevel) => `${level}-boundary-outline`,
   outageFill: (level: AdminLevel) => `${level}-area-fill`,
   selectOutline: (level: AdminLevel) => `${level}-select-outline`,
+  selectHalo: (level: AdminLevel) => `${level}-select-halo`,
+  selectShadow: (level: AdminLevel) => `${level}-select-shadow`,
 } as const;
 
 const CUSTOM_LAYER_IDS = new Set(
@@ -97,6 +119,8 @@ const CUSTOM_LAYER_IDS = new Set(
     MAP_ID.boundaryOutline(level.id),
     MAP_ID.outageFill(level.id),
     MAP_ID.selectOutline(level.id),
+    MAP_ID.selectHalo(level.id),
+    MAP_ID.selectShadow(level.id),
     highlightFillId(level.id),
   ]),
 );
@@ -116,6 +140,144 @@ const BENGUET_BOUNDS: [[number, number], [number, number]] = [
   [119.711151, 16.060331],
   [121.654358, 16.988502],
 ];
+
+const FOCUS_DELAY_MS = 250;
+const FOCUS_PADDING = 48;
+const FOCUS_MAX_ZOOM = 14;
+
+type Bounds = [[number, number], [number, number]];
+
+const AREA_BOUNDS = areaBounds as Record<string, number[]>;
+
+function highlightBounds(highlight: MapHighlight): Bounds | null {
+  let out: Bounds | null = null;
+  for (const pcode of highlight.pcodes) {
+    const b = AREA_BOUNDS[pcode];
+    if (!b) continue;
+    out = out
+      ? [
+          [Math.min(out[0][0], b[0]), Math.min(out[0][1], b[1])],
+          [Math.max(out[1][0], b[2]), Math.max(out[1][1], b[3])],
+        ]
+      : [
+          [b[0], b[1]],
+          [b[2], b[3]],
+        ];
+  }
+  return out;
+}
+
+function sheetPadding(map: MapLibreMap) {
+  const pad = {
+    top: FOCUS_PADDING,
+    bottom: FOCUS_PADDING,
+    left: FOCUS_PADDING,
+    right: FOCUS_PADDING,
+  };
+  const sheet = document.querySelector('[data-slot="sheet-content"]');
+  if (!sheet) return pad;
+  const box = map.getContainer().getBoundingClientRect();
+  const cover = sheet.getBoundingClientRect();
+  if (cover.top > box.top + 1) {
+    pad.bottom += Math.min(box.bottom - cover.top, box.height / 2);
+  } else {
+    pad.right += Math.min(box.right - cover.left, box.width / 2);
+  }
+  return pad;
+}
+
+function fitHighlight(map: MapLibreMap, bounds: Bounds) {
+  map.fitBounds(bounds, {
+    padding: sheetPadding(map),
+    maxZoom: FOCUS_MAX_ZOOM,
+    duration: 600,
+  });
+}
+
+const MAP_BUTTON =
+  "flex size-8 cursor-pointer items-center justify-center bg-background transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset dark:hover:bg-accent/40 [&_svg]:size-4";
+
+function MapButton({
+  pressed,
+  className,
+  ...props
+}: React.ComponentProps<"button"> & { pressed?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      className={cn(
+        MAP_BUTTON,
+        pressed &&
+          "bg-(--lagoon-deep) text-white hover:bg-(--lagoon-deep)/85 dark:bg-(--lagoon) dark:text-slate-950 dark:hover:bg-(--lagoon)/85",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+const MAP_BUTTON_FRAME = "rounded-md border shadow-sm";
+
+function MapSkeleton() {
+  return (
+    <output aria-live="polite" className="absolute inset-0 z-10 bg-background">
+      <Skeleton className="absolute inset-0 rounded-none opacity-60" />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-2 text-muted-foreground">
+          <MapIcon aria-hidden="true" className="size-8 animate-pulse" />
+          <span className="text-sm font-medium">Loading the outage map…</span>
+        </div>
+      </div>
+    </output>
+  );
+}
+
+// A new key refits even for the same area.
+export interface FitArea {
+  pcode: string;
+  key: number;
+}
+
+function FitToArea({ area }: { area: FitArea | null }) {
+  const { map, isLoaded } = useMap();
+  useEffect(() => {
+    if (!map || !isLoaded || !area) return;
+    const bounds = highlightBounds({
+      level: areaLevelOf(area.pcode) ?? "barangay",
+      pcodes: [area.pcode],
+    });
+    if (!bounds) return;
+    // An opening sheet is measured once it has slid in, so the fit leaves room for it.
+    let cancelled = false;
+    const sheet = document.querySelector('[data-slot="sheet-content"]');
+    const sliding = sheet?.getAnimations() ?? [];
+    void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
+      if (!cancelled) fitHighlight(map, bounds);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [map, isLoaded, area]);
+  return null;
+}
+
+function FitToFeeder({ feeder }: { feeder: FeederCoverage | null }) {
+  const { map, isLoaded } = useMap();
+  const id = feeder?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refit only when the feeder changes
+  useEffect(() => {
+    if (!map || !isLoaded || !feeder) return;
+    const bounds = highlightBounds({
+      level: "barangay",
+      pcodes: feeder.pcodes,
+    });
+    if (!bounds) return;
+    const timer = setTimeout(() => fitHighlight(map, bounds), 100);
+    return () => clearTimeout(timer);
+  }, [map, isLoaded, id]);
+  return null;
+}
 
 type HoverInfo = {
   x: number;
@@ -267,14 +429,16 @@ function buildOpacityExpression(
   pcodeKey: PcodeKey,
   level: AdminLevel,
   hoveredPcode?: string | null,
-  selectedPcode?: string | null,
+  selectedPcodes?: readonly string[] | null,
 ): DataDrivenPropertyValueSpecification<number> {
-  const solid = OVERLAY_OPACITY[level];
+  const selected = new Set(selectedPcodes ?? []);
+  const dim = selected.size > 0 ? SPOTLIGHT_DIM : 1;
+  const solid = OVERLAY_OPACITY[level] * dim;
   const striped = solid * 0.5;
   const pairs: (string | string[] | number)[] = [];
   for (const pcode of counts.keys()) {
-    if (selectedPcode && pcode === selectedPcode) {
-      pairs.push(pcode, 0);
+    if (selected.has(pcode)) {
+      pairs.push(pcode, SELECTED_OPACITY);
     } else if (hoveredPcode && pcode === hoveredPcode) {
       pairs.push(pcode, 0.9);
     } else if (partial.has(pcode)) {
@@ -357,7 +521,7 @@ function setAreaOpacity(
   map: MapLibreMap,
   level: AdminLevel,
   hoveredPcode: string | null,
-  selectedPcode: string | null,
+  selectedPcodes: readonly string[] | null,
   counts: AreaOverlayCounts,
   partial: AreaOverlayPartial,
 ) {
@@ -373,56 +537,117 @@ function setAreaOpacity(
       cfg.pcodeKey,
       level,
       hoveredPcode,
-      selectedPcode,
+      selectedPcodes,
     ),
   );
 }
 
-const SELECT_COLOR = "#0f172a";
-const SELECT_DASH: number[] = [2, 2] as const;
+const SELECTED_OPACITY = 0.85;
+const SPOTLIGHT_DIM = 0.45;
+const BOUNDARY_FILL_OPACITY = 0.1;
+const SELECTED_TINT_OPACITY = 0.3;
 
-function ensureSelectOutline(map: MapLibreMap, level: AdminLevel) {
+const isDark = () => document.documentElement.classList.contains("dark");
+
+function onlySelected(
+  pcodeKey: PcodeKey,
+  pcodes: readonly Pcode[],
+  value: string,
+): FillColorSpec {
+  return [
+    "match",
+    ["get", pcodeKey],
+    [...pcodes],
+    value,
+    "rgba(0,0,0,0)",
+  ] as unknown as FillColorSpec;
+}
+
+function ensureSelectLayers(map: MapLibreMap, level: AdminLevel) {
   const cfg = LEVELS.find((l) => l.id === level);
   if (!cfg) return;
-  const id = MAP_ID.selectOutline(cfg.id);
-  if (map.getLayer(id)) return id;
-  map.addLayer(
-    {
-      id,
-      type: "line",
-      source: MAP_ID.source,
-      "source-layer": cfg.id,
-      layout: { visibility: "none" },
-      paint: {
-        "line-color": "rgba(0,0,0,0)",
-        "line-width": 2.5,
-        "line-dasharray": SELECT_DASH,
+  const base = {
+    source: MAP_ID.source,
+    "source-layer": cfg.id,
+    layout: { visibility: "none" as const },
+  };
+  if (!map.getLayer(MAP_ID.selectShadow(level))) {
+    map.addLayer(
+      {
+        ...base,
+        id: MAP_ID.selectShadow(level),
+        type: "line",
+        paint: {
+          "line-color": "rgba(0,0,0,0)",
+          "line-width": 12,
+          "line-blur": 10,
+          "line-translate": [4, 6],
+        },
       },
-    },
-    MAP_ID.boundaryOutline(cfg.id),
-  );
-  return id;
+      map.getLayer(MAP_ID.outageFill(level))
+        ? MAP_ID.outageFill(level)
+        : MAP_ID.boundaryOutline(level),
+    );
+  }
+  if (!map.getLayer(MAP_ID.selectHalo(level))) {
+    map.addLayer({
+      ...base,
+      id: MAP_ID.selectHalo(level),
+      type: "line",
+      paint: { "line-color": "rgba(0,0,0,0)", "line-width": 6 },
+    });
+  }
+  if (!map.getLayer(MAP_ID.selectOutline(level))) {
+    map.addLayer({
+      ...base,
+      id: MAP_ID.selectOutline(level),
+      type: "line",
+      paint: { "line-color": "rgba(0,0,0,0)", "line-width": 2.5 },
+    });
+  }
 }
 
 function setSelectOutline(
   map: MapLibreMap,
   level: AdminLevel,
-  selectedPcode: Pcode | null,
+  selectedPcodes: readonly Pcode[] | null,
 ) {
   const cfg = LEVELS.find((l) => l.id === level);
   if (!cfg) return;
-  const id = ensureSelectOutline(map, level);
-  if (!id || !selectedPcode) {
-    if (id && map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  ensureSelectLayers(map, level);
+  const ids = [
+    MAP_ID.selectShadow(level),
+    MAP_ID.selectHalo(level),
+    MAP_ID.selectOutline(level),
+  ];
+  const fill = MAP_ID.boundaryFill(level);
+  if (!selectedPcodes?.length) {
+    for (const id of ids) map.setLayoutProperty(id, "visibility", "none");
+    map.setPaintProperty(fill, "fill-opacity", BOUNDARY_FILL_OPACITY);
     return;
   }
-  map.setLayoutProperty(id, "visibility", "visible");
-  map.setPaintProperty(id, "line-color", [
+  const dark = isDark();
+  const colors: Record<string, string> = {
+    [MAP_ID.selectShadow(level)]: dark
+      ? "rgba(0,0,0,0.7)"
+      : "rgba(15,23,42,0.4)",
+    [MAP_ID.selectHalo(level)]: dark ? "#0f172a" : "#ffffff",
+    [MAP_ID.selectOutline(level)]: dark ? "#f8fafc" : "#0f172a",
+  };
+  for (const id of ids) {
+    map.setLayoutProperty(id, "visibility", "visible");
+    map.setPaintProperty(
+      id,
+      "line-color",
+      onlySelected(cfg.pcodeKey, selectedPcodes, colors[id]),
+    );
+  }
+  map.setPaintProperty(fill, "fill-opacity", [
     "match",
     ["get", cfg.pcodeKey],
-    selectedPcode,
-    SELECT_COLOR,
-    "rgba(0,0,0,0)",
+    [...selectedPcodes],
+    SELECTED_TINT_OPACITY,
+    BOUNDARY_FILL_OPACITY * SPOTLIGHT_DIM,
   ]);
 }
 
@@ -526,6 +751,8 @@ function removeBoundaryLayers(map: MapLibreMap) {
       MAP_ID.boundaryOutline(level.id),
       MAP_ID.outageFill(level.id),
       MAP_ID.selectOutline(level.id),
+      MAP_ID.selectHalo(level.id),
+      MAP_ID.selectShadow(level.id),
       highlightFillId(level.id),
     ]) {
       if (map.getLayer(id)) map.removeLayer(id);
@@ -541,7 +768,7 @@ type RefreshArgs = {
   counts: AreaOverlayCounts;
   partial: AreaOverlayPartial;
   hoveredPcode: Pcode | null;
-  selectedPcode: Pcode | null;
+  selectedPcodes: readonly Pcode[] | null;
 };
 
 function refreshBoundaries(map: MapLibreMap, args: RefreshArgs) {
@@ -558,15 +785,19 @@ function refreshBoundaries(map: MapLibreMap, args: RefreshArgs) {
     map,
     args.activeLevel,
     args.hoveredPcode,
-    args.selectedPcode,
+    args.selectedPcodes,
     args.counts,
     args.partial,
   );
-  setSelectOutline(
-    map,
-    args.activeLevel,
-    args.showBoundaries ? args.selectedPcode : null,
-  );
+  for (const level of LEVELS) {
+    setSelectOutline(
+      map,
+      level.id,
+      args.showBoundaries && level.id === args.activeLevel
+        ? args.selectedPcodes
+        : null,
+    );
+  }
 }
 
 type SelectedArea = {
@@ -575,13 +806,19 @@ type SelectedArea = {
   props: Record<string, unknown>;
 };
 
+// Every area the open sheet is about: one clicked area, or all an outage reaches.
+type MapSelection = {
+  level: AdminLevel;
+  pcodes: Pcode[];
+};
+
 type BoundaryLayersProps = {
   activeLevel: AdminLevel;
   showBaseMap: boolean;
   showBoundaries: boolean;
   counts: AreaOverlayCounts;
   partial: AreaOverlayPartial;
-  selected: SelectedArea | null;
+  selected: MapSelection | null;
   highlight: MapHighlight | null;
   onHover: (info: HoverInfo) => void;
   onSelect: (sel: SelectedArea) => void;
@@ -633,9 +870,9 @@ function BoundaryLayers({
       counts: countsRef.current,
       partial: partialRef.current,
       hoveredPcode: hoveredRef.current,
-      selectedPcode:
+      selectedPcodes:
         selectedRef.current?.level === activeLevelRef.current
-          ? selectedRef.current.pcode
+          ? selectedRef.current.pcodes
           : null,
     });
     ensureHighlightLayers(m);
@@ -660,7 +897,7 @@ function BoundaryLayers({
             hoveredRef.current = String(raw);
             const sel =
               selectedRef.current?.level === level.id
-                ? selectedRef.current.pcode
+                ? selectedRef.current.pcodes
                 : null;
             setAreaOpacity(
               m,
@@ -679,7 +916,7 @@ function BoundaryLayers({
         hoveredRef.current = null;
         const sel =
           selectedRef.current?.level === level.id
-            ? selectedRef.current.pcode
+            ? selectedRef.current.pcodes
             : null;
         setAreaOpacity(
           m,
@@ -722,7 +959,7 @@ function BoundaryLayers({
   useEffect(() => {
     if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
     const sel =
-      selected && selected.level === activeLevel ? selected.pcode : null;
+      selected && selected.level === activeLevel ? selected.pcodes : null;
     refreshBoundaries(map, {
       activeLevel,
       showBaseMap,
@@ -730,7 +967,7 @@ function BoundaryLayers({
       counts,
       partial,
       hoveredPcode: hoveredRef.current,
-      selectedPcode: sel,
+      selectedPcodes: sel,
     });
   }, [
     map,
@@ -752,6 +989,15 @@ function BoundaryLayers({
 
   useEffect(() => {
     const m = map;
+    if (!m || !isLoaded || !highlight?.focus) return;
+    const bounds = highlightBounds(highlight);
+    if (!bounds) return;
+    const timer = setTimeout(() => fitHighlight(m, bounds), FOCUS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [map, isLoaded, highlight]);
+
+  useEffect(() => {
+    const m = map;
     if (!m || !isLoaded) return;
     const container = m.getContainer();
     const observer = new ResizeObserver(() => m.resize());
@@ -769,21 +1015,63 @@ export default function OutageMap({
   outages,
   nodes,
   onNodesChange,
+  fitArea = null,
+  loading = false,
+  feeder = null,
+  onFeederChange,
 }: {
   resolvedAreas?: AreaOverlayOutage[];
   period: OutagePeriod;
   outages?: OutageFeed;
   nodes: SheetNode[];
   onNodesChange: (nodes: SheetNode[]) => void;
+  fitArea?: FitArea | null;
+  loading?: boolean;
+  feeder?: string | null;
+  onFeederChange: (feeder: string | null) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [showBaseMap, setShowBaseMap] = useState(false);
-  const [showBoundaries, setShowBoundaries] = useState(true);
-  const [showResolvedOutages, setShowResolvedOutages] = useState(true);
+  const {
+    showBaseMap,
+    showBoundaries,
+    showResolvedOutages,
+    activeLevel,
+    legendOpen,
+  } = useMapSettings();
+  const { fitOnOutageHover, fitOnAreaHover, fitOnAreaClick } = useSettings();
+  const setShowBaseMap = (v: boolean | ((p: boolean) => boolean)) =>
+    setMapSetting("showBaseMap", v);
+  const setShowBoundaries = (v: boolean | ((p: boolean) => boolean)) =>
+    setMapSetting("showBoundaries", v);
+  const setShowResolvedOutages = (v: boolean | ((p: boolean) => boolean)) =>
+    setMapSetting("showResolvedOutages", v);
+  const setLegendOpen = (v: boolean | ((p: boolean) => boolean)) =>
+    setMapSetting("legendOpen", v);
+  const setActiveLevel = (v: AdminLevel) => setMapSetting("activeLevel", v);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeLevel, setActiveLevel] = useState<AdminLevel>("barangay");
+
+  useEffect(() => {
+    const level = fitArea && areaLevelOf(fitArea.pcode);
+    if (level) setMapSetting("activeLevel", level);
+  }, [fitArea]);
   const [hoveredInfo, setHoveredInfo] = useState<HoverInfo>(null);
   const [highlight, setHighlight] = useState<MapHighlight | null>(null);
+
+  const mappedBarangays = useMappedBarangays();
+  const feeders = useMemo(
+    () => feederCoverage(mappedBarangays.data ?? []),
+    [mappedBarangays.data],
+  );
+  const shownFeeder = feeders.find((f) => f.id === feeder) ?? null;
+  const feederHighlight = useMemo<MapHighlight | null>(() => {
+    if (!shownFeeder) return null;
+    const pcodes = [
+      ...new Set(
+        shownFeeder.pcodes.flatMap((p) => pcodeAtLevel(p, activeLevel) ?? []),
+      ),
+    ];
+    return pcodes.length > 0 ? { level: activeLevel, pcodes } : null;
+  }, [shownFeeder, activeLevel]);
 
   const overlayAreas = useMemo(
     () =>
@@ -817,18 +1105,54 @@ export default function OutageMap({
 
   const labels = hoveredInfo ? tooltipLabels(hoveredInfo.props) : null;
 
-  // The area the map outlines (and the sheet anchors) = the deepest area crumb.
-  const mapSelected: SelectedArea | null = useMemo(() => {
-    const area = currentAreaNode(nodes);
-    if (!area || area.kind !== "area") return null;
-    const level = areaLevelOf(area.pcode) as AdminLevel | null;
-    if (!level) return null;
-    return { level, pcode: area.pcode, props: {} };
-  }, [nodes]);
+  // The map outlines what the sheet is about: the deepest area or outage crumb.
+  const mapSelected: MapSelection | null = useMemo(() => {
+    const node = [...nodes]
+      .reverse()
+      .find((n) => n.kind === "area" || n.kind === "outage");
+    if (node?.kind === "area") {
+      const level = areaLevelOf(node.pcode) as AdminLevel | null;
+      return level ? { level, pcodes: [node.pcode] } : null;
+    }
+    if (node?.kind === "outage") {
+      const outage = resolvedAreas?.find(
+        (o) =>
+          o.outageId === node.outageId &&
+          o.kind === (node.scheduled ? "scheduled" : "unscheduled"),
+      );
+      if (!outage) return null;
+      const pcodes = [...affectedPcodesOf(outage, activeLevel)];
+      return pcodes.length > 0 ? { level: activeLevel, pcodes } : null;
+    }
+    return null;
+  }, [nodes, resolvedAreas, activeLevel]);
 
   useEffect(() => {
     if (nodes.length === 0) setHighlight(null);
   }, [nodes]);
+
+  // The page fits the area a link opens with, so only later picks refit here.
+  const [clickFit, setClickFit] = useState<FitArea | null>(null);
+  const seenAreaRef = useRef<string | null | undefined>(undefined);
+  const areaNode = currentAreaNode(nodes);
+  const selectedPcode = areaNode?.kind === "area" ? areaNode.pcode : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit only when the picked area changes
+  useEffect(() => {
+    const first = seenAreaRef.current === undefined;
+    seenAreaRef.current = selectedPcode;
+    if (first || !selectedPcode || !fitOnAreaClick) return;
+    setClickFit((prev) => ({
+      pcode: selectedPcode,
+      key: (prev?.key ?? 0) + 1,
+    }));
+  }, [selectedPcode]);
+
+  const feedersOpen = nodes[nodes.length - 1]?.kind === "feeders";
+  const toggleFeeders = () =>
+    onNodesChange(
+      feedersOpen ? nodes.slice(0, -1) : pushNode(nodes, { kind: "feeders" }),
+    );
+  const feedersLabel = feedersOpen ? "Close feeders" : "Show a feeder";
 
   const handleSelect = (sel: SelectedArea) => {
     const singleOpen =
@@ -850,16 +1174,30 @@ export default function OutageMap({
   };
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden">
+    <div
+      ref={containerRef}
+      className={cn(
+        "relative h-full w-full overflow-hidden",
+        !showBaseMap && "[&_.maplibregl-ctrl-attrib]:hidden",
+      )}
+    >
       <MapView
         className="absolute inset-0 h-full w-full"
         center={CENTER}
         zoom={INITIAL_ZOOM}
         maxZoom={MAX_ZOOM}
         maxBounds={BENGUET_BOUNDS}
+        loading={loading}
+        loader={<MapSkeleton />}
         styles={{ light: LIGHT_STYLE_URL, dark: DARK_STYLE_URL }}
       >
-        <MapControls position="bottom-right" showZoom showLocate />
+        {/* Raised only to clear the base map's credits, shown with it. */}
+        <MapControls
+          position="bottom-right"
+          showZoom
+          showLocate
+          className={showBaseMap ? undefined : "bottom-3"}
+        />
         <BoundaryLayers
           activeLevel={activeLevel}
           showBaseMap={showBaseMap}
@@ -867,11 +1205,41 @@ export default function OutageMap({
           counts={affectedCounts}
           partial={affectedPartial}
           selected={mapSelected}
-          highlight={highlight}
+          highlight={highlight ?? feederHighlight}
           onHover={setHoveredInfo}
           onSelect={handleSelect}
         />
+        <FitToArea area={fitArea} />
+        <FitToArea area={clickFit} />
+        <FitToFeeder feeder={shownFeeder} />
       </MapView>
+
+      {shownFeeder && (
+        <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-12rem)] -translate-x-1/2 items-center gap-1 rounded-md border bg-background py-1 pl-3 pr-1 text-xs shadow-sm">
+          <button
+            type="button"
+            onClick={() => {
+              if (!feedersOpen) toggleFeeders();
+            }}
+            className="cursor-pointer truncate hover:underline"
+          >
+            <span className="font-semibold">{shownFeeder.label}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              · {shownFeeder.barangays.length}{" "}
+              {shownFeeder.barangays.length === 1 ? "barangay" : "barangays"}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label={`Stop showing ${shownFeeder.label}`}
+            onClick={() => onFeederChange(null)}
+            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-accent"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
 
       <UnresolvedAreas
         overlay={overlayAreas}
@@ -879,19 +1247,16 @@ export default function OutageMap({
       />
 
       <TooltipProvider delayDuration={200}>
-        <div className="absolute right-2 top-3 z-10 flex flex-col gap-1.5">
+        <div className="absolute right-2 top-3 z-10 hidden flex-col overflow-hidden rounded-md border bg-background shadow-sm lg:flex [&>*:not(:last-child)]:border-b">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant={showBaseMap ? "default" : "secondary"}
-                size="icon"
+              <MapButton
+                pressed={showBaseMap}
                 aria-label={showBaseMap ? "Hide base map" : "Show base map"}
                 onClick={() => setShowBaseMap((v) => !v)}
-                className="cursor-pointer"
               >
                 <MapIcon />
-              </Button>
+              </MapButton>
             </TooltipTrigger>
             <TooltipContent side="left">
               {showBaseMap ? "Hide base map" : "Show base map"}
@@ -900,18 +1265,15 @@ export default function OutageMap({
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant={showBoundaries ? "default" : "secondary"}
-                size="icon"
+              <MapButton
+                pressed={showBoundaries}
                 aria-label={
                   showBoundaries ? "Hide boundaries" : "Show boundaries"
                 }
                 onClick={() => setShowBoundaries((v) => !v)}
-                className="cursor-pointer"
               >
                 <Layers />
-              </Button>
+              </MapButton>
             </TooltipTrigger>
             <TooltipContent side="left">
               {showBoundaries ? "Hide boundaries" : "Show boundaries"}
@@ -920,20 +1282,17 @@ export default function OutageMap({
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant={showResolvedOutages ? "default" : "secondary"}
-                size="icon"
+              <MapButton
+                pressed={showResolvedOutages}
                 aria-label={
                   showResolvedOutages
                     ? "Hide resolved outages"
                     : "Show resolved outages"
                 }
                 onClick={() => setShowResolvedOutages((v) => !v)}
-                className="cursor-pointer"
               >
                 <ZapOff />
-              </Button>
+              </MapButton>
             </TooltipTrigger>
             <TooltipContent side="left">
               {showResolvedOutages
@@ -942,22 +1301,63 @@ export default function OutageMap({
             </TooltipContent>
           </Tooltip>
 
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <MapButton
+                pressed={feedersOpen || shownFeeder !== null}
+                aria-label={feedersLabel}
+                onClick={toggleFeeders}
+              >
+                <Cable />
+              </MapButton>
+            </TooltipTrigger>
+            <TooltipContent side="left">{feedersLabel}</TooltipContent>
+          </Tooltip>
+
           <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant={isMenuOpen ? "default" : "secondary"}
-                size="icon"
-                aria-label="Choose admin level"
-                className="cursor-pointer"
+              <MapButton
+                aria-label="Map settings"
+                className="data-[state=open]:bg-accent"
               >
                 <Settings2 />
-              </Button>
+              </MapButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Zoom to on hover</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={fitOnOutageHover}
+                  onCheckedChange={(v) => setSetting("fitOnOutageHover", v)}
+                  onSelect={(e) => e.preventDefault()}
+                  className="cursor-pointer"
+                >
+                  Outages
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={fitOnAreaHover}
+                  onCheckedChange={(v) => setSetting("fitOnAreaHover", v)}
+                  onSelect={(e) => e.preventDefault()}
+                  className="cursor-pointer"
+                >
+                  Areas
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Zoom to on click</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={fitOnAreaClick}
+                  onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
+                  onSelect={(e) => e.preventDefault()}
+                  className="cursor-pointer"
+                >
+                  Areas
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Admin level</DropdownMenuLabel>
-                <DropdownMenuSeparator />
                 <DropdownMenuRadioGroup
                   value={activeLevel}
                   onValueChange={(value) => {
@@ -981,8 +1381,92 @@ export default function OutageMap({
         </div>
       </TooltipProvider>
 
-      <div className="absolute bottom-3 left-3 z-10">
-        <Card className="w-37 gap-2 py-3">
+      <div className="absolute right-2 top-3 z-10 flex flex-col gap-1.5 lg:hidden">
+        <MapButton
+          pressed={feedersOpen || shownFeeder !== null}
+          aria-label={feedersLabel}
+          onClick={toggleFeeders}
+          className={cn(MAP_BUTTON_FRAME, "order-last")}
+        >
+          <Cable />
+        </MapButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <MapButton
+              aria-label="Map layers"
+              className={cn(MAP_BUTTON_FRAME, "data-[state=open]:bg-accent")}
+            >
+              <Layers />
+            </MapButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Show</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={showBaseMap}
+                onCheckedChange={setShowBaseMap}
+              >
+                Base map
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={showBoundaries}
+                onCheckedChange={setShowBoundaries}
+              >
+                Boundaries
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={showResolvedOutages}
+                onCheckedChange={setShowResolvedOutages}
+              >
+                Resolved outages
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Zoom to on tap</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={fitOnAreaClick}
+                onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
+              >
+                Areas
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Admin level</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={activeLevel}
+                onValueChange={(value) => {
+                  setActiveLevel(value as AdminLevel);
+                  onNodesChange([]);
+                }}
+              >
+                {LEVELS.map((level) => (
+                  <DropdownMenuRadioItem key={level.id} value={level.id}>
+                    {level.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <div className="absolute bottom-3 left-3 z-10 flex flex-col-reverse items-start gap-1.5">
+        <MapButton
+          pressed={legendOpen}
+          aria-expanded={legendOpen}
+          onClick={() => setLegendOpen((v) => !v)}
+          className={cn(
+            MAP_BUTTON_FRAME,
+            "w-auto px-3 text-xs font-semibold lg:hidden",
+          )}
+        >
+          Legend
+        </MapButton>
+        <Card
+          className={`w-37 gap-2 py-3 ${legendOpen ? "" : "hidden"} lg:flex`}
+        >
           <CardHeader className="text-center">
             <CardTitle className="text-xs font-semibold">Legend</CardTitle>
           </CardHeader>
@@ -1040,6 +1524,9 @@ export default function OutageMap({
         resolvedAreas={resolvedAreas ?? []}
         outages={outages ?? { unscheduled: [], scheduled: [] }}
         onHighlight={setHighlight}
+        feeders={feeders}
+        shownFeeder={shownFeeder?.id ?? null}
+        onShowFeeder={onFeederChange}
       />
     </div>
   );

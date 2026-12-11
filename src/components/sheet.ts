@@ -35,12 +35,30 @@ export interface AreaLabels {
 
 export type SheetNode =
   | { kind: "area"; pcode: string; labels: AreaLabels }
-  | { kind: "outage"; outageId: number; scheduled: boolean };
+  | { kind: "outage"; outageId: number; scheduled: boolean }
+  | { kind: "feeders" };
 
 export function isAreaNode(
   node: SheetNode,
 ): node is Extract<SheetNode, { kind: "area" }> {
   return node.kind === "area";
+}
+
+export function sameNode(a: SheetNode, b: SheetNode): boolean {
+  if (a.kind === "feeders" && b.kind === "feeders") return true;
+  if (a.kind === "area" && b.kind === "area") return a.pcode === b.pcode;
+  if (a.kind === "outage" && b.kind === "outage") {
+    return a.outageId === b.outageId && a.scheduled === b.scheduled;
+  }
+  return false;
+}
+
+export function pushNode(
+  nodes: readonly SheetNode[],
+  node: SheetNode,
+): SheetNode[] {
+  const index = nodes.findIndex((n) => sameNode(n, node));
+  return index >= 0 ? nodes.slice(0, index + 1) : [...nodes, node];
 }
 
 export function currentAreaNode(nodes: readonly SheetNode[]): SheetNode | null {

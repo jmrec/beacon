@@ -1,7 +1,7 @@
 # Design notes: BENECO polling and uptime
 
-Status: implemented except the uptime page. `model.c4` documents the current
-system; [target.c4](./target.c4) (tagged `#planned`) models the uptime page.
+Status: implemented. `model.c4` documents the current system;
+[target.c4](./target.c4) (tagged `#planned`) models what comes next.
 The multi-cooperative design is on the `docs/multi-coop-target-architecture`
 branch.
 
@@ -157,7 +157,8 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
 
 ## Uptime
 
-- States: powered, outage, no data. No partial state per pair.
+- States: powered, outage, possible outage, no data. No partial state per
+  pair. Possible outage only appears in a barangay's view.
 - Planned outages are not downtime. A scheduled advisory is downtime only while
   it is not cancelled and now is within `startsAt` to `endsAt`; before that it
   is listed as planned, after that as completed, and cancelled ones never count.
@@ -179,8 +180,15 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
 - Windows: `24h` (24 hourly bars), `7d` (28 six-hour bars), `30d` and `90d`
   (daily bars). Bars end at now. Weeks are Monday to Sunday in Philippine time,
   matching the feeds' `this_week` and `last_week`.
-- Pairs on one feeder share bars: the report has one row per feeder plus the
-  pair list, and a barangay's view groups the feeders that serve it.
+- The per-feeder report (`getUptime`) has one row per feeder plus the pair
+  list. No page shows it.
+- A barangay's view (`getBarangayUptime`, the `/uptime` page) is one row built
+  from the notices on its feeders, judged by the code area matcher: a notice
+  that names the barangay is an outage; one whose area text the matcher cannot
+  fully read is a possible outage; one that names only other places is
+  ignored. Possible-outage time counts as neither downtime nor observed time.
+  Before this, every outage on a feeder counted against every barangay on it,
+  so Salud Mitra (Feeder 5 and 5A) showed outages that were all elsewhere.
 - History comes from advisory intervals (`timeoff` to `timerestored`), not
   from polling alone; a poll only finds new and still-open advisories and keeps
   history past the three periods the feeds serve.

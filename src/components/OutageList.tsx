@@ -35,7 +35,12 @@ if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") {
 }
 
 const gridTheme = themeQuartz.withParams({
-  fontFamily: ["Manrope", "ui-sans-serif", "system-ui", "sans-serif"],
+  fontFamily: [
+    "Atkinson Hyperlegible Next Variable",
+    "ui-sans-serif",
+    "system-ui",
+    "sans-serif",
+  ],
   backgroundColor: "var(--bg-base)",
   foregroundColor: "var(--sea-ink)",
   textColor: "var(--sea-ink)",
@@ -65,6 +70,7 @@ function toRow(outage: Outage): OutageRow {
     when: outage.schedule,
     status: statusKey(outage.status),
     consumers: outage.consumers,
+    flag: outage.flag,
   };
 }
 
@@ -76,6 +82,7 @@ interface OutageRow {
   when: string;
   status: StatusKey;
   consumers: number | null;
+  flag?: string;
 }
 
 const EMPTY_ROWS: OutageRow[] = [];
@@ -96,12 +103,27 @@ function TypeCell({ value }: { value?: string }) {
   );
 }
 
+function FlagBadge({ reason }: { reason: string }) {
+  return (
+    <Badge
+      variant="outline"
+      title={reason}
+      className="border-amber-500/50 text-amber-700 dark:text-amber-300"
+    >
+      Flagged
+    </Badge>
+  );
+}
+
 function StatusCell({ data }: { data?: OutageRow }) {
   if (!data) return null;
   return (
-    <Badge variant="secondary" className={STATUS_TONE[data.status]}>
-      {STATUS_LABEL[data.status]}
-    </Badge>
+    <span className="inline-flex items-center gap-1">
+      <Badge variant="secondary" className={STATUS_TONE[data.status]}>
+        {STATUS_LABEL[data.status]}
+      </Badge>
+      {data.flag && <FlagBadge reason={data.flag} />}
+    </span>
   );
 }
 

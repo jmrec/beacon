@@ -18,6 +18,7 @@ export interface Outage {
   consumers: number | null;
   purpose: string;
   schedule: string;
+  flag?: string;
 }
 
 export interface OutageFeed {

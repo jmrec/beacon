@@ -211,6 +211,8 @@ type MapProps = {
   onViewportChange?: (viewport: MapViewport) => void;
   /** Show a loading indicator on the map */
   loading?: boolean;
+  /** Replaces the default loading indicator */
+  loader?: ReactNode;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
 function DefaultLoader() {
@@ -246,6 +248,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     viewport,
     onViewportChange,
     loading = false,
+    loader,
     ...props
   },
   ref,
@@ -408,7 +411,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         ref={containerRef}
         className={cn("relative h-full w-full", className)}
       >
-        {(!isLoaded || loading) && <DefaultLoader />}
+        {(!isLoaded || loading) && (loader ?? <DefaultLoader />)}
         {/* SSR-safe: children render only when map is loaded on client */}
         {mapInstance && children}
       </div>

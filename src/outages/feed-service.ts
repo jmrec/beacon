@@ -81,6 +81,11 @@ export function toOutage(advisory: Advisory, now: Date): Outage | null {
     consumers: advisory.consumers,
     purpose: advisory.reason,
     schedule: scheduleText(advisory),
+    ...(advisory.restoredAheadAt
+      ? {
+          flag: `Feed marks this restored at ${dateTime.format(advisory.restoredAheadAt)}, which is still ahead; shown as ongoing.`,
+        }
+      : {}),
   };
 }
 

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
+import HomeAreaChip from "./HomeAreaChip.tsx";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Header() {
@@ -11,18 +12,18 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
-      <nav className="flex justify-between items-center gap-x-3 gap-y-2 py-3 sm:py-4">
-        <h2 className="flex-shrink-0 text-base font-semibold tracking-tight">
+      <nav className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 lg:flex-nowrap lg:py-4">
+        <h2 className="hidden flex-shrink-0 text-base font-semibold tracking-tight lg:block">
           <Link
             to="/"
             search={{ v: undefined }}
-            className="items-center px-3 py-1.5 text-sm text-[var(--sea-ink)] no-underline sm:px-4 sm:py-2"
+            className="items-center px-3 py-1.5 text-sm text-[var(--sea-ink)] no-underline lg:px-4 lg:py-2"
           >
             Beacon
           </Link>
         </h2>
 
-        <div className="flex items-center gap-x-4 gap-y-1 text-sm font-semibold">
+        <div className="order-last flex w-full items-center justify-around gap-x-4 pb-1 text-sm font-semibold lg:order-none lg:w-auto lg:justify-start lg:pb-0">
           <Link
             to="/"
             search={{ v: undefined }}
@@ -39,6 +40,20 @@ export default function Header() {
             Outages
           </Link>
           <Link
+            to="/uptime"
+            className="nav-link"
+            activeProps={{ className: "nav-link is-active" }}
+          >
+            Uptime
+          </Link>
+          <Link
+            to="/feeders"
+            className="nav-link"
+            activeProps={{ className: "nav-link is-active" }}
+          >
+            Feeders
+          </Link>
+          <Link
             to="/about"
             className="nav-link"
             activeProps={{ className: "nav-link is-active" }}
@@ -47,13 +62,14 @@ export default function Header() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex w-full min-w-0 items-center justify-end gap-1.5 lg:w-auto lg:gap-2">
+          <HomeAreaChip />
           <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
-            <span className="hidden sm:inline">Period</span>
+            <span className="hidden lg:inline">Period</span>
             <select
               value={period}
               onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
-              className="h-8 rounded-lg border border-[var(--line)] bg-[var(--surface-strong)] px-2 text-xs font-semibold text-[var(--sea-ink)] outline-none"
+              className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-input/30"
               aria-label="Outage period"
             >
               {PERIOD_OPTIONS.map((p) => (
@@ -68,7 +84,7 @@ export default function Header() {
             href="https://github.com/jmrec/beacon"
             target="_blank"
             rel="noreferrer"
-            className="hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] sm:block"
+            className="hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] lg:block"
           >
             <span className="sr-only">Go to Beacon GitHub</span>
             <svg viewBox="0 0 16 16" aria-hidden="true" width="24" height="24">

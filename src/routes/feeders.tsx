@@ -1,0 +1,232 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronRight, MapPin, Search, Zap } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import {
+  FEEDER_CAVEAT,
+  type FeederCoverage,
+  feederCoverage,
+  type MappedBarangay,
+  useMappedBarangays,
+} from "#/components/feeders.ts";
+import { Skeleton } from "#/components/ui/skeleton.tsx";
+
+export const Route = createFileRoute("/feeders")({
+  component: FeedersPage,
+});
+
+const fold = (value: string) =>
+  value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+function matches(feeder: FeederCoverage, q: string): boolean {
+  if (!q) return true;
+  return (
+    fold(feeder.label).includes(q) ||
+    feeder.municipalities.some((m) => fold(m).includes(q)) ||
+    feeder.barangays.some(
+      (b) => fold(b.name).includes(q) || fold(b.benecoName).includes(q),
+    )
+  );
+}
+
+const areaLink = (barangay: MappedBarangay) =>
+  JSON.stringify([
+    {
+      kind: "area",
+      pcode: barangay.pcode,
+      labels: { primary: barangay.name, secondary: barangay.municipality },
+    },
+  ]);
+
+function FeedersPage() {
+  const id = useId();
+  const barangays = useMappedBarangays();
+  const [query, setQuery] = useState("");
+  const feeders = useMemo(
+    () => feederCoverage(barangays.data ?? []),
+    [barangays.data],
+  );
+  const q = fold(query);
+  const shown = feeders.filter((f) => matches(f, q));
+  const unplaced = (barangays.data ?? []).filter((b) => !b.pcode);
+
+  return (
+    <main className="page-wrap px-4 py-10 sm:py-14">
+      <div className="flex max-w-3xl flex-col gap-8">
+        <div className="flex flex-col gap-3">
+          <h1 className="display-title text-4xl font-bold text-(--sea-ink) text-balance sm:text-5xl">
+            Feeders
+          </h1>
+          <p className="max-w-[60ch] text-(--sea-ink-soft)">
+            Outage notices name feeders, the lines that carry power to an area.
+            This is BENECO's list of which barangays each feeder reaches.{" "}
+            {FEEDER_CAVEAT}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label
+            htmlFor={id}
+            className="text-sm font-semibold text-(--sea-ink)"
+          >
+            Find a feeder or barangay
+          </label>
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--sea-ink-soft)"
+            />
+            <input
+              id={id}
+              type="search"
+              autoComplete="off"
+              value={query}
+              disabled={!barangays.data}
+              placeholder="Feeder 5, Irisan, La Trinidad…"
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-11 w-full rounded-xl border border-(--line) bg-(--surface-strong) pl-9 pr-3 text-base text-(--sea-ink) outline-none transition placeholder:text-(--sea-ink-soft)/80 focus-visible:border-(--lagoon-deep) focus-visible:ring-2 focus-visible:ring-(--lagoon)/40 disabled:cursor-wait disabled:opacity-60"
+            />
+          </div>
+        </div>
+
+        {barangays.isError ? (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-(--line) p-5">
+            <p className="font-semibold text-(--sea-ink)">
+              The feeder list couldn't be loaded.
+            </p>
+            <button
+              type="button"
+              onClick={() => void barangays.refetch()}
+              className="cursor-pointer rounded-lg border border-(--line) bg-(--surface-strong) px-3 py-1.5 text-sm font-semibold text-(--sea-ink) transition hover:bg-(--link-bg-hover)"
+            >
+              Try again
+            </button>
+          </div>
+        ) : !barangays.data ? (
+          <div className="flex flex-col gap-2">
+            {Array.from({ length: 6 }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+              <Skeleton key={i} className="h-14 rounded-xl" />
+            ))}
+          </div>
+        ) : (
+          <section aria-live="polite" className="flex flex-col gap-2">
+            <p className="text-sm text-(--sea-ink-soft)">
+              {shown.length === feeders.length
+                ? `${feeders.length} feeders`
+                : `${shown.length} of ${feeders.length} feeders match "${query.trim()}"`}
+            </p>
+            {shown.length === 0 ? (
+              <p className="py-2 text-sm text-(--sea-ink-soft)">
+                No feeder, barangay or municipality matches "{query.trim()}".
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {shown.map((feeder) => (
+                  <li key={feeder.id}>
+                    <FeederRow feeder={feeder} open={!!q} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {unplaced.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold text-(--sea-ink)">
+              Not on the map
+            </h2>
+            <p className="text-sm text-(--sea-ink-soft)">
+              BENECO lists these barangays, but we couldn't match them to a
+              boundary, so the map can't shade them.
+            </p>
+            <p className="text-sm text-(--sea-ink)">
+              {unplaced
+                .map((b) => `${b.benecoName} (${b.municipality})`)
+                .join(" · ")}
+            </p>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function FeederRow({
+  feeder,
+  open,
+}: {
+  feeder: FeederCoverage;
+  open: boolean;
+}) {
+  const count = feeder.barangays.length;
+  return (
+    <details
+      open={open || undefined}
+      className="group rounded-xl border border-(--line) bg-(--surface-strong)"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-(--sea-ink-soft) transition-transform group-open:rotate-90"
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold text-(--sea-ink)">{feeder.label}</span>
+          <span className="truncate text-xs text-(--sea-ink-soft)">
+            {count} {count === 1 ? "barangay" : "barangays"} ·{" "}
+            {feeder.municipalities.join(", ")}
+          </span>
+        </div>
+        {feeder.pcodes.length > 0 && (
+          <Link
+            to="/"
+            search={{ f: feeder.id }}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+          >
+            <Zap aria-hidden="true" className="size-3.5" />
+            Show on map
+          </Link>
+        )}
+      </summary>
+      <ul className="grid gap-x-4 gap-y-1 border-t border-(--line) px-4 py-3 text-sm sm:grid-cols-2">
+        {feeder.barangays.map((barangay) => (
+          <li
+            key={barangay.id}
+            className="flex min-w-0 items-baseline justify-between gap-2"
+          >
+            <span className="min-w-0 truncate text-(--sea-ink)">
+              {barangay.name}
+              <span className="text-xs text-(--sea-ink-soft)">
+                {" "}
+                · {barangay.municipality}
+              </span>
+            </span>
+            {barangay.pcode ? (
+              <span className="flex shrink-0 gap-2 text-xs">
+                <Link
+                  to="/"
+                  search={{ v: areaLink(barangay) }}
+                  aria-label={`${barangay.name} on the map`}
+                  className="text-(--lagoon-deep) hover:underline"
+                >
+                  <MapPin aria-hidden="true" className="inline size-3.5" />
+                </Link>
+                <Link
+                  to="/uptime"
+                  search={{ b: barangay.pcode }}
+                  className="font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+                >
+                  History
+                </Link>
+              </span>
+            ) : (
+              <span className="shrink-0 text-xs text-(--sea-ink-soft)">
+                not on map
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
