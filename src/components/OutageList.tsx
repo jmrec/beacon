@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import type { ColDef, GridApi } from "ag-grid-community";
 import {
   AllCommunityModule,
@@ -12,6 +12,7 @@ import {
   Activity,
   CalendarDays,
   CalendarX2,
+  MapPin,
   Power,
   Search,
   Users,
@@ -27,6 +28,7 @@ import {
   statusKey,
 } from "../outages/outage-status";
 import type { Outage, OutageFeed } from "../outages/types";
+import type { SheetNode } from "./sheet";
 import { Badge } from "./ui/badge";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -64,6 +66,8 @@ function toRow(outage: Outage): OutageRow {
   const scheduled = outage.kind === "scheduled";
   return {
     id: `${scheduled ? "s" : "u"}-${outage.id}`,
+    outageId: outage.id,
+    scheduled,
     type: scheduled ? "Scheduled" : "Unscheduled",
     feeder: outage.feeder,
     area: outage.area,
@@ -76,6 +80,8 @@ function toRow(outage: Outage): OutageRow {
 
 interface OutageRow {
   id: string;
+  outageId: number;
+  scheduled: boolean;
   type: "Unscheduled" | "Scheduled";
   feeder: string;
   area: string;
@@ -124,6 +130,26 @@ function StatusCell({ data }: { data?: OutageRow }) {
       </Badge>
       {data.flag && <FlagBadge reason={data.flag} />}
     </span>
+  );
+}
+
+function MapCell({ data }: { data?: OutageRow }) {
+  if (!data) return null;
+  const node: SheetNode = {
+    kind: "outage",
+    outageId: data.outageId,
+    scheduled: data.scheduled,
+  };
+  return (
+    <Link
+      to="/"
+      search={{ v: JSON.stringify([node]) }}
+      aria-label={`View ${data.feeder} outage on the map`}
+      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
+    >
+      <MapPin className="size-3.5" />
+      Map
+    </Link>
   );
 }
 
@@ -185,6 +211,14 @@ const colDefs: ColDef<OutageRow>[] = [
       buttons: ["reset"],
     },
     valueFormatter: (p) => (p.value ? Number(p.value).toLocaleString() : ""),
+  },
+  {
+    colId: "map",
+    headerName: "",
+    width: 90,
+    sortable: false,
+    resizable: false,
+    cellRenderer: MapCell,
   },
 ];
 

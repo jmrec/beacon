@@ -248,17 +248,35 @@ function FitToArea({ area }: { area: FitArea | null }) {
       pcodes: [area.pcode],
     });
     if (!bounds) return;
-    // An opening sheet is measured once it has slid in, so the fit leaves room for it.
-    let cancelled = false;
-    const sheet = document.querySelector('[data-slot="sheet-content"]');
-    const sliding = sheet?.getAnimations() ?? [];
-    void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
-      if (!cancelled) fitHighlight(map, bounds);
-    });
-    return () => {
-      cancelled = true;
-    };
+    return fitAfterSheet(map, bounds);
   }, [map, isLoaded, area]);
+  return null;
+}
+
+// An opening sheet is measured once it has slid in, so the fit leaves room for it.
+function fitAfterSheet(map: MapLibreMap, bounds: Bounds) {
+  let cancelled = false;
+  const sheet = document.querySelector('[data-slot="sheet-content"]');
+  const sliding = sheet?.getAnimations() ?? [];
+  void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
+    if (!cancelled) fitHighlight(map, bounds);
+  });
+  return () => {
+    cancelled = true;
+  };
+}
+
+/** Fits the first selection it is given, once (an outage the page opened on). */
+function FitOnce({ selection }: { selection: MapHighlight | null }) {
+  const { map, isLoaded } = useMap();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !map || !isLoaded || !selection) return;
+    const bounds = highlightBounds(selection);
+    if (!bounds) return;
+    done.current = true;
+    return fitAfterSheet(map, bounds);
+  }, [map, isLoaded, selection]);
   return null;
 }
 
@@ -1131,6 +1149,9 @@ export default function OutageMap({
     if (nodes.length === 0) setHighlight(null);
   }, [nodes]);
 
+  // A link can open the map on an outage (from /outages); fit it once it loads.
+  const [openedOnOutage] = useState(() => nodes[0]?.kind === "outage");
+
   // The page fits the area a link opens with, so only later picks refit here.
   const [clickFit, setClickFit] = useState<FitArea | null>(null);
   const seenAreaRef = useRef<string | null | undefined>(undefined);
@@ -1211,6 +1232,7 @@ export default function OutageMap({
         />
         <FitToArea area={fitArea} />
         <FitToArea area={clickFit} />
+        <FitOnce selection={openedOnOutage ? mapSelected : null} />
         <FitToFeeder feeder={shownFeeder} />
       </MapView>
 
