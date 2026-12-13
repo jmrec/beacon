@@ -27,7 +27,7 @@ import {
   type StatusKey,
   statusKey,
 } from "../outages/outage-status";
-import { flagText, scheduleText } from "../outages/outage-time";
+import { dateTimeText, flagText } from "../outages/outage-time";
 import type { Outage, OutageFeed } from "../outages/types";
 import type { SheetNode } from "./sheet";
 import { Badge } from "./ui/badge";
@@ -72,7 +72,8 @@ function toRow(outage: Outage): OutageRow {
     type: scheduled ? "Scheduled" : "Unscheduled",
     feeder: outage.feeder,
     area: outage.area,
-    when: scheduleText(outage),
+    start: outage.startsAt ? new Date(outage.startsAt) : null,
+    end: outage.endsAt ? new Date(outage.endsAt) : null,
     status: statusKey(outage.status),
     consumers: outage.consumers,
     flag: flagText(outage) ?? undefined,
@@ -86,7 +87,8 @@ interface OutageRow {
   type: "Unscheduled" | "Scheduled";
   feeder: string;
   area: string;
-  when: string;
+  start: Date | null;
+  end: Date | null;
   status: StatusKey;
   consumers: number | null;
   flag?: string;
@@ -154,6 +156,22 @@ function MapCell({ data }: { data?: OutageRow }) {
   );
 }
 
+function dateColumn(
+  field: "start" | "end",
+  headerName: string,
+): ColDef<OutageRow> {
+  return {
+    field,
+    headerName,
+    cellDataType: "dateTime",
+    width: 150,
+    filter: true,
+    filterParams: { buttons: ["reset"], includeTime: true },
+    valueFormatter: (p) => dateTimeText(p.value),
+    getQuickFilterText: (p) => dateTimeText(p.value),
+  };
+}
+
 const colDefs: ColDef<OutageRow>[] = [
   {
     field: "type",
@@ -183,16 +201,8 @@ const colDefs: ColDef<OutageRow>[] = [
     filterParams: { buttons: ["reset"] },
     minWidth: 200,
   },
-  {
-    field: "when",
-    headerName: "Schedule",
-    flex: 1.5,
-    filter: true,
-    filterParams: {
-      buttons: ["reset"],
-    },
-    minWidth: 180,
-  },
+  dateColumn("start", "Start"),
+  dateColumn("end", "End"),
   {
     field: "status",
     headerName: "Status",
@@ -262,7 +272,8 @@ export default function OutageList() {
         r.type,
         r.feeder,
         r.area,
-        r.when,
+        dateTimeText(r.start),
+        dateTimeText(r.end),
         r.status,
         r.consumers ?? "",
       ]

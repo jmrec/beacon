@@ -4,7 +4,7 @@ import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { OutageFeedService } from "./feed-service.ts";
-import { flagText, scheduleText } from "./outage-time.ts";
+import { dateTimeText, flagText } from "./outage-time.ts";
 import { OverlayService } from "./overlay.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
@@ -272,7 +272,8 @@ describe("twin advisories", () => {
       consumers: 186,
       status: { kind: "scheduled", state: "ongoing" },
     });
-    expect(scheduleText(feed.scheduled[0])).toBe("Nov 28 · 8:00 AM–4:00 PM");
+    expect(dateTimeText(feed.scheduled[0].startsAt)).toBe("Nov 28, 8:00 AM");
+    expect(dateTimeText(feed.scheduled[0].endsAt)).toBe("Nov 28, 4:00 PM");
   });
 
   it("shows both again once the outage outlasts the schedule", async () => {
@@ -371,10 +372,7 @@ describe("OutageFeedService", () => {
       startsAt: "2026-11-28T04:00:00+08:00",
       endsAt: "2026-11-28T05:30:00+08:00",
     });
-    expect(six && scheduleText(six)).toBe("Off Nov 28, 8:05 AM · ongoing");
-    expect(seven && scheduleText(seven)).toBe(
-      "Off Nov 28, 4:00 AM · restored 5:30 AM",
-    );
+    expect(dateTimeText(seven?.endsAt)).toBe("Nov 28, 5:30 AM");
   });
 
   it("flags an ongoing advisory the feed already marks restored", async () => {
