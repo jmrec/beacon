@@ -1,10 +1,13 @@
+import {
+  fromScheduled,
+  fromUnscheduled,
+} from "../../outages/advisory/advisory-client.ts";
+import { toOutage } from "../../outages/feed-service.ts";
 import type { OutageFeed, OutagePeriod } from "../../outages/types.ts";
 import type { OutageProvider } from "../types.ts";
 import { fetchBenecoRaw } from "./api.ts";
 import {
   benecoRawFeedSchema,
-  normalizeScheduled,
-  normalizeUnscheduled,
   scheduledItemSchema,
   unscheduledItemSchema,
 } from "./schema.ts";
@@ -23,9 +26,14 @@ export const benecoProvider: OutageProvider<BenecoParsedFeed> = {
     };
   },
   normalize(parsed): OutageFeed {
+    const now = new Date();
     return {
-      unscheduled: parsed.unscheduled.map(normalizeUnscheduled),
-      scheduled: parsed.scheduled.map(normalizeScheduled),
+      unscheduled: parsed.unscheduled.flatMap(
+        (item) => toOutage(fromUnscheduled(item, now), now) ?? [],
+      ),
+      scheduled: parsed.scheduled.flatMap(
+        (item) => toOutage(fromScheduled(item), now) ?? [],
+      ),
     };
   },
 };

@@ -27,6 +27,7 @@ import {
   type StatusKey,
   statusKey,
 } from "../outages/outage-status";
+import { flagText, scheduleText } from "../outages/outage-time";
 import type { Outage, OutageFeed } from "../outages/types";
 import type { SheetNode } from "./sheet";
 import { Badge } from "./ui/badge";
@@ -71,10 +72,10 @@ function toRow(outage: Outage): OutageRow {
     type: scheduled ? "Scheduled" : "Unscheduled",
     feeder: outage.feeder,
     area: outage.area,
-    when: outage.schedule,
+    when: scheduleText(outage),
     status: statusKey(outage.status),
     consumers: outage.consumers,
-    flag: outage.flag,
+    flag: flagText(outage) ?? undefined,
   };
 }
 

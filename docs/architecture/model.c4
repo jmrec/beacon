@@ -109,6 +109,8 @@ model {
           period's advisories from the store, merges a scheduled outage with the
           unscheduled report of the same event, and derives each status from the
           downtime rule, so a scheduled outage inside its window is "ongoing".
+          Times go out as ISO 8601 (+08:00); outage-time.ts formats them for
+          every view.
         '''
       }
 
@@ -124,7 +126,7 @@ model {
           technology "up-fetch · Zod"
           description '''
             Fetches wballoutages.php and wbscheduledoutages.php, strips HTML,
-            collapses whitespace, and normalizes status and schedule fields.
+            collapses whitespace, and normalizes through the advisory converters.
           '''
         }
       }

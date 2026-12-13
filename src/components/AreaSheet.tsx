@@ -12,6 +12,7 @@ import {
   type StatusKey,
   statusKey,
 } from "#/outages/outage-status";
+import { flagText, scheduleText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
@@ -76,7 +77,7 @@ function outageRow(outage: AreaOverlayOutage, feed: OutageFeed): AreaOutageRow {
     id: `${outage.kind === "unscheduled" ? "u" : "s"}-${outage.outageId}`,
     outage,
     area: item?.area || item?.feeder || `Outage #${outage.outageId}`,
-    schedule: item?.schedule ?? "",
+    schedule: item ? scheduleText(item) : "",
     status: item ? statusKey(item.status) : "ongoing",
   };
 }
@@ -365,7 +366,9 @@ export default function AreaSheet({
       ? [top.labels.secondary, top.labels.tertiary].filter(Boolean).join(", ")
       : top?.kind === "feeders"
         ? "Tap one to show where it reaches"
-        : detail?.schedule || "";
+        : detail
+          ? scheduleText(detail)
+          : "";
 
   const outageTable = useTable({
     features,
@@ -562,7 +565,7 @@ export default function AreaSheet({
                 )}
                 <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                   <dt className="text-muted-foreground">Schedule</dt>
-                  <dd>{detail?.schedule || "—"}</dd>
+                  <dd>{(detail && scheduleText(detail)) || "—"}</dd>
                   {outageFocus.kind === "unscheduled" && (
                     <>
                       <dt className="text-muted-foreground">Status</dt>
@@ -571,11 +574,11 @@ export default function AreaSheet({
                       </dd>
                     </>
                   )}
-                  {detail?.flag && (
+                  {detail && flagText(detail) && (
                     <>
                       <dt className="text-muted-foreground">Flagged</dt>
                       <dd className="text-amber-700 dark:text-amber-300">
-                        {detail.flag}
+                        {flagText(detail)}
                       </dd>
                     </>
                   )}

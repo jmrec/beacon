@@ -3,6 +3,7 @@ import type { Clock } from "./adms/types.ts";
 import { advisoryPhase } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { toIso } from "./outage-time.ts";
 import { periodSpan } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
 import type {
@@ -11,43 +12,6 @@ import type {
   OutagePeriod,
   OutageStatus,
 } from "./types.ts";
-
-const dateTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Manila",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-const timeOnly = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Manila",
-  hour: "numeric",
-  minute: "2-digit",
-});
-const dayOnly = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Manila",
-  month: "short",
-  day: "numeric",
-});
-
-const sameDay = (a: Date, b: Date) => dayOnly.format(a) === dayOnly.format(b);
-
-function scheduleText(advisory: Advisory): string {
-  const { startsAt, endsAt } = advisory;
-  if (!startsAt) return "";
-  if (advisory.kind === "scheduled") {
-    if (!endsAt) return `${dateTime.format(startsAt)}`;
-    const end = sameDay(startsAt, endsAt)
-      ? timeOnly.format(endsAt)
-      : dateTime.format(endsAt);
-    return `${dayOnly.format(startsAt)} · ${timeOnly.format(startsAt)}–${end}`;
-  }
-  if (!endsAt) return `Off ${dateTime.format(startsAt)} · ongoing`;
-  const restored = sameDay(startsAt, endsAt)
-    ? timeOnly.format(endsAt)
-    : dateTime.format(endsAt);
-  return `Off ${dateTime.format(startsAt)} · restored ${restored}`;
-}
 
 function statusOf(advisory: Advisory, now: Date): OutageStatus | null {
   if (advisory.state === "withdrawn") return null;
@@ -80,11 +44,10 @@ export function toOutage(advisory: Advisory, now: Date): Outage | null {
     status,
     consumers: advisory.consumers,
     purpose: advisory.reason,
-    schedule: scheduleText(advisory),
+    startsAt: advisory.startsAt && toIso(advisory.startsAt),
+    endsAt: advisory.endsAt && toIso(advisory.endsAt),
     ...(advisory.restoredAheadAt
-      ? {
-          flag: `Feed marks this restored at ${dateTime.format(advisory.restoredAheadAt)}, which is still ahead; shown as ongoing.`,
-        }
+      ? { restoredAheadAt: toIso(advisory.restoredAheadAt) }
       : {}),
   };
 }

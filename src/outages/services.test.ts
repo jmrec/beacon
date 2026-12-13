@@ -4,6 +4,7 @@ import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { OutageFeedService } from "./feed-service.ts";
+import { flagText, scheduleText } from "./outage-time.ts";
 import { OverlayService } from "./overlay.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
@@ -270,8 +271,8 @@ describe("twin advisories", () => {
       kind: "scheduled",
       consumers: 186,
       status: { kind: "scheduled", state: "ongoing" },
-      schedule: "Nov 28 · 8:00 AM–4:00 PM",
     });
+    expect(scheduleText(feed.scheduled[0])).toBe("Nov 28 · 8:00 AM–4:00 PM");
   });
 
   it("shows both again once the outage outlasts the schedule", async () => {
@@ -360,10 +361,18 @@ describe("OutageFeedService", () => {
     ]);
     const { unscheduled } = await feedService.getFeed("today");
     expect(unscheduled.map((o) => o.id).sort()).toEqual([6, 7]);
-    expect(unscheduled.find((o) => o.id === 6)?.schedule).toBe(
-      "Off Nov 28, 8:05 AM · ongoing",
-    );
-    expect(unscheduled.find((o) => o.id === 7)?.schedule).toBe(
+    const six = unscheduled.find((o) => o.id === 6);
+    const seven = unscheduled.find((o) => o.id === 7);
+    expect(six).toMatchObject({
+      startsAt: "2026-11-28T08:05:00+08:00",
+      endsAt: null,
+    });
+    expect(seven).toMatchObject({
+      startsAt: "2026-11-28T04:00:00+08:00",
+      endsAt: "2026-11-28T05:30:00+08:00",
+    });
+    expect(six && scheduleText(six)).toBe("Off Nov 28, 8:05 AM · ongoing");
+    expect(seven && scheduleText(seven)).toBe(
       "Off Nov 28, 4:00 AM · restored 5:30 AM",
     );
   });
@@ -378,7 +387,8 @@ describe("OutageFeedService", () => {
     ]);
     const [outage] = (await feedService.getFeed("today")).unscheduled;
     expect(outage.status.state).toBe("ongoing");
-    expect(outage.flag).toBe(
+    expect(outage.restoredAheadAt).toBe("2026-11-28T11:00:00+08:00");
+    expect(flagText(outage)).toBe(
       "Feed marks this restored at Nov 28, 11:00 AM, which is still ahead; shown as ongoing.",
     );
   });

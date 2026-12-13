@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Outage } from "../../outages/types.ts";
 
 export const benecoRawFeedSchema = z.object({
   unscheduled: z.array(z.unknown()),
@@ -78,35 +77,3 @@ export const scheduledItemSchema = z.object({
 
 export type BenecoUnscheduledItem = z.infer<typeof unscheduledItemSchema>;
 export type BenecoScheduledItem = z.infer<typeof scheduledItemSchema>;
-
-export function normalizeUnscheduled(item: BenecoUnscheduledItem): Outage {
-  return {
-    id: item.id,
-    kind: "unscheduled",
-    feeder: item.feeder,
-    area: item.area,
-    status: {
-      kind: "unscheduled",
-      state: /ongoing/i.test(item.status) ? "ongoing" : "restored",
-    },
-    consumers: null,
-    purpose: "",
-    schedule: `Off ${item.timeoff} · ${item.duration}`,
-  };
-}
-
-export function normalizeScheduled(item: BenecoScheduledItem): Outage {
-  return {
-    id: item.id,
-    kind: "scheduled",
-    feeder: item.feeder,
-    area: item.areas,
-    status: {
-      kind: "scheduled",
-      state: item.cancelled === 1 ? "cancelled" : "scheduled",
-    },
-    consumers: item.noofcons,
-    purpose: item.purpose,
-    schedule: `${item.date} · ${item.timeoff}–${item.timerestored}`,
-  };
-}
