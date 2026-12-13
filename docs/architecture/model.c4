@@ -32,7 +32,7 @@ model {
       map = component "Outage map" {
         technology "MapLibre GL JS · mapcn · pmtiles · TanStack Store"
         description '''
-          `/map`; `/` redirects here, forwarding older `/?v=` and `/?f=` links.
+          `/map`; `/` forwards older `/?v=` and `/?f=` links here.
           Shades affected barangays, cities, and provinces; hosts the area
           sheet and the legend. Fits the view to an outage's areas from
           `area-bounds.json`, built from the boundary tiles by
@@ -61,6 +61,16 @@ model {
           outage to its affected sub-areas. All data is client-side from the
           already-loaded overlay and feed. Sets or clears the home area.
           A barangay lists the feeders that serve it; tapping one shows it.
+        '''
+      }
+
+      summaryPage = component "Summary page" {
+        technology "TanStack Router · React Query"
+        description '''
+          `/summary`, where `/` opens by default. Says whether the user's home
+          area has an outage now, its uptime bars and next planned outage
+          (barangays only), then ranks the least reliable feeders. Uptime has
+          no "last week" window, so both weekly periods use the last 7 days.
         '''
       }
 
@@ -270,6 +280,7 @@ model {
 
   user -> beacon.web.map "browses map"
   user -> beacon.web.outageList "browses advisories"
+  user -> beacon.web.summaryPage "checks their area at a glance"
   user -> beacon.web.uptimePage "checks a barangay's history"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"
 
@@ -282,6 +293,17 @@ model {
   beacon.web.outageList -> beacon.server.feed "getOutageFeed({ period })" {
     technology "TanStack Start server function"
   }
+  beacon.web.summaryPage -> beacon.server.overlayFn "getOutageOverlay({ period })" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.summaryPage -> beacon.server.feed "getOutageFeed({ period })" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.summaryPage -> beacon.server.uptimeFn "getUptime({ window }), getBarangayUptime({ window, pcode })" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.summaryPage -> beacon.web.map "links to the area, an outage or a feeder"
+  beacon.web.summaryPage -> beacon.web.uptimePage "links to power history"
   beacon.web.uptimePage -> beacon.server.uptimeFn "getBarangayUptime({ window, pcode })" {
     technology "TanStack Start server function"
   }

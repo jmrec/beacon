@@ -1,10 +1,17 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { validateMapSearch } from "./map";
 
-// "/" has no page of its own. Older map links (/?v=…, /?f=…) keep working.
+// Older map links (/?v=…, /?f=…) keep going to the map.
 export const Route = createFileRoute("/")({
   validateSearch: validateMapSearch,
   beforeLoad: ({ search }) => {
-    throw redirect({ to: "/map", search, replace: true });
+    if (search.v || search.f) {
+      throw redirect({ to: "/map", search, replace: true });
+    }
+    throw redirect({
+      to: "/summary",
+      search: { period: search.period },
+      replace: true,
+    });
   },
 });
