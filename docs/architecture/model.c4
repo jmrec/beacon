@@ -64,10 +64,21 @@ model {
         '''
       }
 
+      startPage = component "Start page" {
+        technology "TanStack Router · cookie"
+        description '''
+          `/` has no page: its `beforeLoad` redirects to the page the user
+          picked in the header (gear menu on desktop, hamburger sheet on
+          mobile), Summary by default. The choice is a `beacon-start` cookie
+          so the server can redirect before rendering; `/?v=` and `/?f=` go
+          to the map.
+        '''
+      }
+
       summaryPage = component "Summary page" {
         technology "TanStack Router · React Query"
         description '''
-          `/summary`, where `/` opens by default. Says whether the user's home
+          `/summary`, the default start page. Says whether the user's home
           area has an outage now, its uptime bars and next planned outage
           (barangays only), then ranks the least reliable feeders. Uptime has
           no "last week" window, so both weekly periods use the last 7 days.
@@ -280,6 +291,9 @@ model {
 
   user -> beacon.web.map "browses map"
   user -> beacon.web.outageList "browses advisories"
+  user -> beacon.web.startPage "opens Beacon at /"
+  beacon.web.startPage -> beacon.web.summaryPage "redirects to the chosen start page"
+  beacon.web.startPage -> beacon.web.map "forwards map links (?v=, ?f=)"
   user -> beacon.web.summaryPage "checks their area at a glance"
   user -> beacon.web.uptimePage "checks a barangay's history"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"

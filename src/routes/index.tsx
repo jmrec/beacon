@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { readStartPage, startPath } from "#/components/start-page.ts";
 import { validateMapSearch } from "./map";
 
 // Older map links (/?v=…, /?f=…) keep going to the map.
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/")({
       throw redirect({ to: "/map", search, replace: true });
     }
     throw redirect({
-      to: "/summary",
+      to: startPath(readStartPage()),
       search: { period: search.period },
       replace: true,
     });

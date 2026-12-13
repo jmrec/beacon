@@ -1,8 +1,38 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Menu, Settings } from "lucide-react";
+import { useId, useState } from "react";
 import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
 import HomeAreaChip from "./HomeAreaChip.tsx";
+import {
+  parseStartPage,
+  START_PAGES,
+  type StartPage,
+  saveStartPage,
+  useStartPage,
+} from "./start-page.ts";
 import ThemeToggle from "./ThemeToggle";
+import { Button } from "./ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "./ui/sheet";
+
+const NAV = [...START_PAGES, { value: "about", to: "/about", label: "About" }];
+
+const GITHUB_URL = "https://github.com/jmrec/beacon";
 
 export default function Header() {
   const { period } = useSearch({ from: "__root__" });
@@ -12,57 +42,32 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
-      <nav className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 lg:flex-nowrap lg:py-4">
-        <h2 className="hidden flex-shrink-0 text-base font-semibold tracking-tight lg:block">
+      <nav className="flex items-center justify-between gap-3 py-2 lg:py-4">
+        <div className="flex min-w-0 items-center gap-1">
+          <MobileMenu />
           <Link
             to="/"
-            search={{ v: undefined }}
-            className="items-center px-3 py-1.5 text-sm text-[var(--sea-ink)] no-underline lg:px-4 lg:py-2"
+            className="shrink-0 px-2 py-1.5 text-sm font-semibold tracking-tight text-[var(--sea-ink)] no-underline lg:px-4 lg:py-2 lg:text-base"
           >
             Beacon
           </Link>
-        </h2>
-
-        <div className="order-last flex w-full items-center justify-around gap-x-4 pb-1 text-sm font-semibold lg:order-none lg:w-auto lg:justify-start lg:pb-0">
-          <Link
-            to="/map"
-            search={{ v: undefined }}
-            className="nav-link"
-            activeProps={{ className: "nav-link is-active" }}
-          >
-            Map
-          </Link>
-          <Link
-            to="/outages"
-            className="nav-link"
-            activeProps={{ className: "nav-link is-active" }}
-          >
-            Outages
-          </Link>
-          <Link
-            to="/uptime"
-            className="nav-link"
-            activeProps={{ className: "nav-link is-active" }}
-          >
-            Uptime
-          </Link>
-          <Link
-            to="/feeders"
-            className="nav-link"
-            activeProps={{ className: "nav-link is-active" }}
-          >
-            Feeders
-          </Link>
-          <Link
-            to="/about"
-            className="nav-link"
-            activeProps={{ className: "nav-link is-active" }}
-          >
-            About
-          </Link>
         </div>
 
-        <div className="flex w-full min-w-0 items-center justify-end gap-1.5 lg:w-auto lg:gap-2">
+        <div className="hidden items-center gap-x-4 text-sm font-semibold lg:flex">
+          {NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="nav-link"
+              activeOptions={{ includeSearch: false }}
+              activeProps={{ className: "is-active" }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
           <HomeAreaChip />
           <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
             <span className="hidden lg:inline">Period</span>
@@ -80,24 +85,161 @@ export default function Header() {
             </select>
           </label>
 
-          <a
-            href="https://github.com/jmrec/beacon"
-            target="_blank"
-            rel="noreferrer"
-            className="hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] lg:block"
-          >
-            <span className="sr-only">Go to Beacon GitHub</span>
-            <svg viewBox="0 0 16 16" aria-hidden="true" width="24" height="24">
-              <path
-                fill="currentColor"
-                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"
-              />
-            </svg>
-          </a>
-
-          <ThemeToggle />
+          <div className="hidden items-center gap-2 lg:flex">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+            >
+              <span className="sr-only">Go to Beacon GitHub</span>
+              <GitHubIcon />
+            </a>
+            <ThemeToggle />
+            <SettingsMenu />
+          </div>
         </div>
       </nav>
     </header>
+  );
+}
+
+function SettingsMenu() {
+  const startPage = useStartPage();
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" aria-label="Settings">
+          <Settings aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuLabel>Open Beacon on</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={startPage}
+          onValueChange={(value) => saveStartPage(parseStartPage(value))}
+        >
+          {START_PAGES.map((page) => (
+            <DropdownMenuRadioItem key={page.value} value={page.value}>
+              {page.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function MobileMenu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden"
+          aria-label="Open menu"
+        >
+          <Menu aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-72 gap-0 p-0">
+        <SheetHeader className="border-b border-[var(--line)] px-5 py-4">
+          <SheetTitle>Beacon</SheetTitle>
+          <SheetDescription className="sr-only">
+            Pages and settings
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="flex flex-col gap-6 overflow-y-auto px-3 py-4">
+          <ul className="flex flex-col">
+            {NAV.map((item) => (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-base font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+                  activeOptions={{ includeSearch: false }}
+                  activeProps={{
+                    className:
+                      "bg-[var(--link-bg-hover)] text-[var(--sea-ink)]",
+                    "aria-current": "page",
+                  }}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <StartPageChoice />
+
+          <div className="flex items-center justify-between border-t border-[var(--line)] px-3 pt-4">
+            <span className="text-sm font-semibold text-[var(--sea-ink)]">
+              Theme
+            </span>
+            <ThemeToggle />
+          </div>
+
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+          >
+            <GitHubIcon size={18} />
+            Beacon on GitHub
+          </a>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function StartPageChoice() {
+  const id = useId();
+  const startPage = useStartPage();
+  return (
+    <fieldset className="flex flex-col gap-2 border-t border-[var(--line)] px-3 pt-4">
+      <legend className="float-left mb-2 w-full text-sm font-semibold text-[var(--sea-ink)]">
+        Open Beacon on
+      </legend>
+      <div className="flex flex-wrap gap-1.5">
+        {START_PAGES.map((page) => {
+          const inputId = `${id}-${page.value}`;
+          return (
+            <span key={page.value}>
+              <input
+                type="radio"
+                id={inputId}
+                name={id}
+                value={page.value}
+                checked={startPage === page.value}
+                onChange={() => saveStartPage(page.value as StartPage)}
+                className="peer sr-only"
+              />
+              <label
+                htmlFor={inputId}
+                className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-[var(--line)] px-3 text-sm font-medium text-[var(--sea-ink-soft)] transition peer-checked:border-[var(--sea-ink)] peer-checked:bg-[var(--sea-ink)] peer-checked:text-[var(--bg-base)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--lagoon)]"
+              >
+                {page.label}
+              </label>
+            </span>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function GitHubIcon({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" width={size} height={size}>
+      <path
+        fill="currentColor"
+        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+      />
+    </svg>
   );
 }
