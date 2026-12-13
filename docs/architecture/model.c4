@@ -41,7 +41,9 @@ model {
           or municipality kept in the browser's localStorage, and on first
           visit a dialog asks for it, searching the barangay list from
           `listUptimeBarangays`. The header shows it and can change or remove
-          it.
+          it. Hovering an area shows its outage status; a click opens the
+          area sheet. Phones have no hover, so a tap shows a quick-look card
+          (status, Details, Power history) and Details opens the sheet.
           Shows a feeder's barangays (`?f=<feeder>`), picked from the
           settings menu, the area sheet or the Feeders page.
           Control settings (base map, boundaries, resolved outages, admin

@@ -17,6 +17,7 @@ import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { env } from "../env";
 import { getPeriodLabel } from "../outages/outage-period";
+import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
 import areaBounds from "./area-bounds.json";
 import {
@@ -72,6 +73,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "./ui/tooltip";
+import { useIsMobile } from "./use-is-mobile";
 
 export const LEVEL_PCODE_MAP = {
   barangay: "adm4_pcode",
@@ -732,8 +734,6 @@ function updateHighlightLayers(
   }
 }
 
-// The user's own area: a dashed line, so it never reads as the solid outline
-// of a picked area. Drawn at the area's own level, whatever level is shown.
 function setMineOutline(map: MapLibreMap, pcode: Pcode | null) {
   const level = pcode ? areaLevelOf(pcode) : null;
   const dark = isDark();
@@ -1189,9 +1189,19 @@ export default function OutageMap({
   }, [hoveredInfo]);
 
   const labels = hoveredInfo ? tooltipLabels(hoveredInfo.props) : null;
+  const hoveredKey = LEVELS.find((l) => l.id === activeLevel)?.pcodeKey;
+  const hoveredPcode =
+    hoveredInfo && hoveredKey && hoveredInfo.props[hoveredKey] != null
+      ? String(hoveredInfo.props[hoveredKey])
+      : null;
 
-  // The map outlines what the sheet is about: the deepest area or outage crumb.
-  const mapSelected: MapSelection | null = useMemo(() => {
+  // A clicked area gets a quick look first; the sheet opens from its "Details".
+  const [peeked, setPeeked] = useState<PeekedArea | null>(null);
+  const isMobile = useIsMobile();
+
+  // The map outlines what the sheet is about (the deepest area or outage
+  // crumb), or else the area being looked at.
+  const sheetSelected: MapSelection | null = useMemo(() => {
     const node = [...nodes]
       .reverse()
       .find((n) => n.kind === "area" || n.kind === "outage");
@@ -1211,6 +1221,23 @@ export default function OutageMap({
     }
     return null;
   }, [nodes, resolvedAreas, activeLevel]);
+  const mapSelected: MapSelection | null =
+    sheetSelected ??
+    (peeked ? { level: peeked.level, pcodes: [peeked.pcode] } : null);
+
+  useEffect(() => {
+    if (nodes.length > 0) setPeeked(null);
+  }, [nodes]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close when the level changes
+  useEffect(() => setPeeked(null), [activeLevel]);
+  useEffect(() => {
+    if (!peeked) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPeeked(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [peeked]);
 
   useEffect(() => {
     if (nodes.length === 0) setHighlight(null);
@@ -1242,22 +1269,30 @@ export default function OutageMap({
     );
   const feedersLabel = feedersOpen ? "Close feeders" : "Show a feeder";
 
+  // Desktop: hovering already shows the status, so a click opens the sheet.
+  // Phones have no hover, so a tap shows the quick look first.
   const handleSelect = (sel: SelectedArea) => {
-    const singleOpen =
+    const area: PeekedArea = {
+      pcode: sel.pcode,
+      level: sel.level,
+      labels: labelsFromProps(sel.props),
+    };
+    if (isMobile) {
+      setPeeked((prev) => (prev?.pcode === area.pcode ? null : area));
+      return;
+    }
+    const open =
       nodes.length === 1 &&
       nodes[0] !== undefined &&
       isAreaNode(nodes[0]) &&
-      nodes[0].pcode === sel.pcode;
+      nodes[0].pcode === area.pcode;
+    openDetails(open ? null : area);
+  };
+
+  const openDetails = (area: PeekedArea | null) => {
+    setPeeked(null);
     onNodesChange(
-      singleOpen
-        ? []
-        : [
-            {
-              kind: "area",
-              pcode: sel.pcode,
-              labels: labelsFromProps(sel.props),
-            },
-          ],
+      area ? [{ kind: "area", pcode: area.pcode, labels: area.labels }] : [],
     );
   };
 
@@ -1447,7 +1482,7 @@ export default function OutageMap({
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Zoom to on click</DropdownMenuLabel>
+                <DropdownMenuLabel>Zoom when opening details</DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={fitOnAreaClick}
                   onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
@@ -1535,7 +1570,7 @@ export default function OutageMap({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Zoom to on tap</DropdownMenuLabel>
+              <DropdownMenuLabel>Zoom when opening details</DropdownMenuLabel>
               <DropdownMenuCheckboxItem
                 checked={fitOnAreaClick}
                 onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
@@ -1607,7 +1642,16 @@ export default function OutageMap({
         </Card>
       </div>
 
-      {labels && hoveredInfo && (
+      {peeked && isMobile && (
+        <AreaPeek
+          area={peeked}
+          overlay={resolvedAreas ?? []}
+          onDetails={() => openDetails(peeked)}
+          onClose={() => setPeeked(null)}
+        />
+      )}
+
+      {labels && hoveredInfo && !peeked && (
         <div
           ref={popupRef}
           className="pointer-events-none absolute z-50 flex flex-col gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-sm"
@@ -1625,6 +1669,13 @@ export default function OutageMap({
           )}
           {labels.tertiary && (
             <p className="text-muted-foreground">{labels.tertiary}</p>
+          )}
+          {hoveredPcode && (
+            <AreaStatusLine
+              overlay={resolvedAreas ?? []}
+              pcode={hoveredPcode}
+              className="mt-0.5 border-t pt-1"
+            />
           )}
         </div>
       )}
