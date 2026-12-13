@@ -170,26 +170,35 @@ function HomeStatus({
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          {status ? (
-            <StatusHeading name={name} ongoing={status.ongoing.length > 0} />
-          ) : overlay.isError ? (
-            <h2
-              id="home-heading"
-              className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink)"
-            >
-              {name}
-            </h2>
-          ) : (
-            <Skeleton className="h-9 w-72" />
-          )}
-          <p className="text-(--sea-ink-soft)">
-            {[home.labels.secondary, home.labels.tertiary]
-              .filter(Boolean)
-              .join(", ") || "Your area"}
-          </p>
+        <div className="flex min-w-0 items-start gap-2.5">
+          {status && <StatusIcon ongoing={status.ongoing.length > 0} />}
+          <div className="flex min-w-0 flex-col gap-1">
+            {status || overlay.isError ? (
+              <h2
+                id="home-heading"
+                className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance"
+              >
+                {status
+                  ? status.ongoing.length > 0
+                    ? `Outage in ${name} now`
+                    : `No outage in ${name} right now`
+                  : name}
+              </h2>
+            ) : (
+              <Skeleton className="h-9 w-72" />
+            )}
+            <p className="text-(--sea-ink-soft)">
+              {[home.labels.secondary, home.labels.tertiary]
+                .filter(Boolean)
+                .join(", ") || "Your area"}
+            </p>
+          </div>
         </div>
-        <Link to="/map" search={{ v: areaLink(home) }} className={LINK}>
+        <Link
+          to="/map"
+          search={{ v: areaLink(home) }}
+          className={`${LINK} ml-auto`}
+        >
           <MapPin aria-hidden="true" className="size-4" />
           Show on map
         </Link>
@@ -245,21 +254,15 @@ function HomeStatus({
   );
 }
 
-function StatusHeading({ name, ongoing }: { name: string; ongoing: boolean }) {
+function StatusIcon({ ongoing }: { ongoing: boolean }) {
   const Icon = ongoing ? ZapOff : Zap;
   return (
-    <h2
-      id="home-heading"
-      className="display-title flex items-start gap-2.5 text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance"
-    >
-      <Icon
-        aria-hidden="true"
-        className={`mt-1.5 size-7 shrink-0 ${
-          ongoing ? "text-rose-600 dark:text-rose-400" : "text-(--lagoon-deep)"
-        }`}
-      />
-      {ongoing ? `Outage in ${name} now` : `No outage in ${name} right now`}
-    </h2>
+    <Icon
+      aria-hidden="true"
+      className={`mt-1.5 size-7 shrink-0 ${
+        ongoing ? "text-rose-600 dark:text-rose-400" : "text-(--lagoon-deep)"
+      }`}
+    />
   );
 }
 
@@ -313,7 +316,11 @@ function OutageRows({
                 </span>
               </div>
             </div>
-            <Link to="/map" search={{ v: outageLink(item) }} className={LINK}>
+            <Link
+              to="/map"
+              search={{ v: outageLink(item) }}
+              className={`${LINK} ml-auto`}
+            >
               Map
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </Link>
@@ -358,7 +365,11 @@ function HomeHistory({
             {text.label}
           </span>
         </p>
-        <Link to="/uptime" search={{ b: pcode, w: window }} className={LINK}>
+        <Link
+          to="/uptime"
+          search={{ b: pcode, w: window }}
+          className={`${LINK} ml-auto`}
+        >
           Power history
           <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
