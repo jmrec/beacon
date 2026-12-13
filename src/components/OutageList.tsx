@@ -145,7 +145,7 @@ function MapCell({ data }: { data?: OutageRow }) {
   };
   return (
     <Link
-      to="/"
+      to="/map"
       search={{ v: JSON.stringify([node]) }}
       aria-label={`View ${data.feeder} outage on the map`}
       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"

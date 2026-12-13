@@ -369,7 +369,7 @@ function BarangayHistory({
         </div>
         {barangay.pcode && (
           <Link
-            to="/"
+            to="/map"
             search={{ v: mapLink(barangay) }}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
           >

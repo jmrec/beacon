@@ -32,6 +32,7 @@ model {
       map = component "Outage map" {
         technology "MapLibre GL JS · mapcn · pmtiles · TanStack Store"
         description '''
+          `/map`; `/` redirects here, forwarding older `/?v=` and `/?f=` links.
           Shades affected barangays, cities, and provinces; hosts the area
           sheet and the legend. Fits the view to an outage's areas from
           `area-bounds.json`, built from the boundary tiles by
@@ -81,7 +82,7 @@ model {
           `/feeders`: BENECO's feeder–barangay mapping, one row per feeder
           with the barangays and municipalities it reaches, searchable by
           feeder, barangay or municipality. Built client-side from
-          `listUptimeBarangays`. Links each feeder to the map (`/?f=<feeder>`)
+          `listUptimeBarangays`. Links each feeder to the map (`/map?f=<feeder>`)
           and each barangay to the map and its power history; lists the
           barangays with no boundary. Says a feeder may serve only part of a
           barangay.

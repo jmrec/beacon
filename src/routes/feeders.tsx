@@ -179,7 +179,7 @@ function FeederRow({
         </div>
         {feeder.pcodes.length > 0 && (
           <Link
-            to="/"
+            to="/map"
             search={{ f: feeder.id }}
             className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
           >
@@ -204,7 +204,7 @@ function FeederRow({
             {barangay.pcode ? (
               <span className="flex shrink-0 gap-2 text-xs">
                 <Link
-                  to="/"
+                  to="/map"
                   search={{ v: areaLink(barangay) }}
                   aria-label={`${barangay.name} on the map`}
                   className="text-(--lagoon-deep) hover:underline"

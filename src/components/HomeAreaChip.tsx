@@ -19,12 +19,12 @@ export default function HomeAreaChip() {
   const navigate = useNavigate();
   const [choosing, setChoosing] = useState(false);
 
-  const onMap = useLocation({ select: (l) => l.pathname === "/" });
+  const onMap = useLocation({ select: (l) => l.pathname === "/map" });
 
   const showOnMap = () => {
     if (onMap) showHomeArea();
     else
-      void navigate({ to: "/", search: (prev) => ({ ...prev, v: undefined }) });
+      void navigate({ to: "/map", search: (prev) => ({ ...prev, v: undefined }) });
   };
 
   return (

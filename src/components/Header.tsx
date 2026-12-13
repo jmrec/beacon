@@ -25,7 +25,7 @@ export default function Header() {
 
         <div className="order-last flex w-full items-center justify-around gap-x-4 pb-1 text-sm font-semibold lg:order-none lg:w-auto lg:justify-start lg:pb-0">
           <Link
-            to="/"
+            to="/map"
             search={{ v: undefined }}
             className="nav-link"
             activeProps={{ className: "nav-link is-active" }}

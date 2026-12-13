@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as FeedersRouteImport } from './routes/feeders'
+import { Route as MapRouteImport } from './routes/map'
 import { Route as OutagesRouteImport } from './routes/outages'
 import { Route as UptimeRouteImport } from './routes/uptime'
 
@@ -30,6 +31,11 @@ const FeedersRoute = FeedersRouteImport.update({
   path: '/feeders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OutagesRoute = OutagesRouteImport.update({
   id: '/outages',
   path: '/outages',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/feeders': typeof FeedersRoute
+  '/map': typeof MapRoute
   '/outages': typeof OutagesRoute
   '/uptime': typeof UptimeRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/feeders': typeof FeedersRoute
+  '/map': typeof MapRoute
   '/outages': typeof OutagesRoute
   '/uptime': typeof UptimeRoute
 }
@@ -60,21 +68,23 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/feeders': typeof FeedersRoute
+  '/map': typeof MapRoute
   '/outages': typeof OutagesRoute
   '/uptime': typeof UptimeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/feeders' | '/outages' | '/uptime'
+  fullPaths: '/' | '/about' | '/feeders' | '/map' | '/outages' | '/uptime'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/feeders' | '/outages' | '/uptime'
-  id: '__root__' | '/' | '/about' | '/feeders' | '/outages' | '/uptime'
+  to: '/' | '/about' | '/feeders' | '/map' | '/outages' | '/uptime'
+  id: '__root__' | '/' | '/about' | '/feeders' | '/map' | '/outages' | '/uptime'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   FeedersRoute: typeof FeedersRoute
+  MapRoute: typeof MapRoute
   OutagesRoute: typeof OutagesRoute
   UptimeRoute: typeof UptimeRoute
 }
@@ -102,6 +112,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeedersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/outages': {
       id: '/outages'
       path: '/outages'
@@ -123,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   FeedersRoute: FeedersRoute,
+  MapRoute: MapRoute,
   OutagesRoute: OutagesRoute,
   UptimeRoute: UptimeRoute,
 }
