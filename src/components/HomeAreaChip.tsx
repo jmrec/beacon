@@ -77,7 +77,7 @@ export default function HomeAreaChip() {
         onChoose={(area) => {
           saveHomeArea(area);
           setChoosing(false);
-          showOnMap();
+          if (onMap) showHomeArea();
         }}
         onSkip={() => setChoosing(false)}
       />
