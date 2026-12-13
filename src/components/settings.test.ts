@@ -20,6 +20,7 @@ describe("parseSettings", () => {
       fitOnOutageHover: true,
       fitOnAreaHover: true,
       fitOnAreaClick: true,
+      fitOnMapOpen: true,
     });
   });
 });

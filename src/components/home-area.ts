@@ -147,8 +147,19 @@ export function useHomeAreaPcode(): string | null {
   return useHomeArea()?.pcode ?? null;
 }
 
-// A map page that is not mounted opens the home area on load instead.
+/** The area the app is about right now. */
+export function useCurrentArea(): HomeArea | null {
+  return useHomeArea();
+}
+
 export const SHOW_HOME_AREA = "beacon:show-home-area";
+let showPending = false;
 export function showHomeArea() {
+  showPending = true;
   window.dispatchEvent(new Event(SHOW_HOME_AREA));
+}
+export function takeShowHomeArea(): boolean {
+  const pending = showPending;
+  showPending = false;
+  return pending;
 }

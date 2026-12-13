@@ -5,14 +5,16 @@ import type { OutageFeed } from "#/outages/types";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import HomeAreaDialog from "../components/HomeAreaDialog.tsx";
 import {
-  type HomeArea,
   readHomeArea,
   SHOW_HOME_AREA,
   saveHomeArea,
   shouldAskForHomeArea,
   skipHomeArea,
+  takeShowHomeArea,
+  useCurrentArea,
 } from "../components/home-area.ts";
 import OutageMap, { type FitArea } from "../components/OutageMap";
+import { settings } from "../components/settings.ts";
 import type { SheetNode } from "../components/sheet.ts";
 import { getOutageFeed, getOutageOverlay } from "../outages/outage.functions";
 
@@ -71,35 +73,26 @@ function MapPage() {
   const fitTo = (pcode: string) =>
     setFitArea((prev) => ({ pcode, key: (prev?.key ?? 0) + 1 }));
   const [asking, setAsking] = useState(false);
-
-  const openArea = (area: HomeArea) => {
-    fitTo(area.pcode);
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        v: JSON.stringify([
-          { kind: "area", pcode: area.pcode, labels: area.labels },
-        ]),
-      }),
-      replace: true,
-    });
-  };
+  const currentArea = useCurrentArea();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once on load
   useEffect(() => {
+    const asked = takeShowHomeArea();
     const linked = nodes.find((n) => n.kind === "area");
     if (linked?.kind === "area") return fitTo(linked.pcode);
     if (nodes.length > 0 || search.f) return;
     const home = readHomeArea();
-    if (home) openArea(home);
-    else if (shouldAskForHomeArea()) setAsking(true);
+    if (home) {
+      if (asked || settings.state.fitOnMapOpen) fitTo(home.pcode);
+    } else if (shouldAskForHomeArea()) setAsking(true);
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: openArea only navigates
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fitTo only sets state
   useEffect(() => {
     const show = () => {
+      takeShowHomeArea();
       const home = readHomeArea();
-      if (home) openArea(home);
+      if (home) fitTo(home.pcode);
     };
     window.addEventListener(SHOW_HOME_AREA, show);
     return () => window.removeEventListener(SHOW_HOME_AREA, show);
@@ -134,6 +127,7 @@ function MapPage() {
           period={period}
           outages={data?.outages ?? EMPTY_FEED}
           nodes={nodes}
+          myArea={currentArea?.pcode ?? null}
           onNodesChange={setNodes}
           fitArea={fitArea}
           loading={!data}
@@ -150,7 +144,7 @@ function MapPage() {
         onChoose={(area) => {
           saveHomeArea(area);
           setAsking(false);
-          openArea(area);
+          fitTo(area.pcode);
         }}
         onSkip={() => {
           skipHomeArea();

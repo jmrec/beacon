@@ -4,6 +4,7 @@ export interface Settings {
   fitOnOutageHover: boolean;
   fitOnAreaHover: boolean;
   fitOnAreaClick: boolean;
+  fitOnMapOpen: boolean;
 }
 
 const KEY = "beacon:settings";
@@ -12,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fitOnOutageHover: true,
   fitOnAreaHover: false,
   fitOnAreaClick: true,
+  fitOnMapOpen: true,
 };
 
 export function parseSettings(raw: string | null): Settings {

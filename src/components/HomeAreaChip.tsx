@@ -22,9 +22,12 @@ export default function HomeAreaChip() {
   const onMap = useLocation({ select: (l) => l.pathname === "/map" });
 
   const showOnMap = () => {
-    if (onMap) showHomeArea();
-    else
-      void navigate({ to: "/map", search: (prev) => ({ ...prev, v: undefined }) });
+    showHomeArea();
+    if (!onMap)
+      void navigate({
+        to: "/map",
+        search: (prev) => ({ ...prev, v: undefined }),
+      });
   };
 
   return (

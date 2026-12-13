@@ -36,10 +36,12 @@ model {
           Shades affected barangays, cities, and provinces; hosts the area
           sheet and the legend. Fits the view to an outage's areas from
           `area-bounds.json`, built from the boundary tiles by
-          `pnpm build:area-bounds`. Opens on the user's home area, a barangay
-          or municipality kept in the browser's localStorage; on first visit
-          a dialog asks for it, searching the barangay list from
-          `listUptimeBarangays`. The header shows it and can change or remove it.
+          `pnpm build:area-bounds`. Outlines the user's area with a dashed
+          line and zooms to it on open (a setting); the area is a barangay
+          or municipality kept in the browser's localStorage, and on first
+          visit a dialog asks for it, searching the barangay list from
+          `listUptimeBarangays`. The header shows it and can change or remove
+          it.
           Shows a feeder's barangays (`?f=<feeder>`), picked from the
           settings menu, the area sheet or the Feeders page.
           Control settings (base map, boundaries, resolved outages, admin

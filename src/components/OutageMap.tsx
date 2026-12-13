@@ -111,6 +111,8 @@ const MAP_ID = {
   selectOutline: (level: AdminLevel) => `${level}-select-outline`,
   selectHalo: (level: AdminLevel) => `${level}-select-halo`,
   selectShadow: (level: AdminLevel) => `${level}-select-shadow`,
+  mineHalo: (level: AdminLevel) => `${level}-mine-halo`,
+  mineOutline: (level: AdminLevel) => `${level}-mine-outline`,
 } as const;
 
 const CUSTOM_LAYER_IDS = new Set(
@@ -121,6 +123,8 @@ const CUSTOM_LAYER_IDS = new Set(
     MAP_ID.selectOutline(level.id),
     MAP_ID.selectHalo(level.id),
     MAP_ID.selectShadow(level.id),
+    MAP_ID.mineHalo(level.id),
+    MAP_ID.mineOutline(level.id),
     highlightFillId(level.id),
   ]),
 );
@@ -728,6 +732,53 @@ function updateHighlightLayers(
   }
 }
 
+// The user's own area: a dashed line, so it never reads as the solid outline
+// of a picked area. Drawn at the area's own level, whatever level is shown.
+function setMineOutline(map: MapLibreMap, pcode: Pcode | null) {
+  const level = pcode ? areaLevelOf(pcode) : null;
+  const dark = isDark();
+  for (const cfg of LEVELS) {
+    const halo = MAP_ID.mineHalo(cfg.id);
+    const line = MAP_ID.mineOutline(cfg.id);
+    const base = { source: MAP_ID.source, "source-layer": cfg.id };
+    if (!map.getLayer(halo)) {
+      map.addLayer({
+        ...base,
+        id: halo,
+        type: "line",
+        layout: { visibility: "none" },
+        paint: { "line-width": 5 },
+      });
+    }
+    if (!map.getLayer(line)) {
+      map.addLayer({
+        ...base,
+        id: line,
+        type: "line",
+        layout: { visibility: "none" },
+        paint: { "line-width": 2.5, "line-dasharray": [2, 1.5] },
+      });
+    }
+    const on = !!pcode && level === cfg.id;
+    for (const id of [halo, line]) {
+      map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    }
+    if (!on || !pcode) continue;
+    const only = (color: string) =>
+      onlySelected(cfg.pcodeKey, [pcode], color) as unknown as string;
+    map.setPaintProperty(
+      halo,
+      "line-color",
+      only(dark ? "#0f172a" : "#ffffff"),
+    );
+    map.setPaintProperty(
+      line,
+      "line-color",
+      only(dark ? "#8de5db" : "#1f6f76"),
+    );
+  }
+}
+
 function addBenguetSource(map: MapLibreMap) {
   if (map.getSource(MAP_ID.source)) return;
   registerPmtilesProtocol();
@@ -771,6 +822,8 @@ function removeBoundaryLayers(map: MapLibreMap) {
       MAP_ID.selectOutline(level.id),
       MAP_ID.selectHalo(level.id),
       MAP_ID.selectShadow(level.id),
+      MAP_ID.mineHalo(level.id),
+      MAP_ID.mineOutline(level.id),
       highlightFillId(level.id),
     ]) {
       if (map.getLayer(id)) map.removeLayer(id);
@@ -838,6 +891,7 @@ type BoundaryLayersProps = {
   partial: AreaOverlayPartial;
   selected: MapSelection | null;
   highlight: MapHighlight | null;
+  mine: Pcode | null;
   onHover: (info: HoverInfo) => void;
   onSelect: (sel: SelectedArea) => void;
 };
@@ -850,6 +904,7 @@ function BoundaryLayers({
   partial,
   selected,
   highlight,
+  mine,
   onHover,
   onSelect,
 }: BoundaryLayersProps) {
@@ -874,6 +929,8 @@ function BoundaryLayers({
   onSelectRef.current = onSelect;
   const highlightRef = useRef(highlight);
   highlightRef.current = highlight;
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
 
   useEffect(() => {
     const m = map;
@@ -895,6 +952,7 @@ function BoundaryLayers({
     });
     ensureHighlightLayers(m);
     updateHighlightLayers(m, highlightRef.current);
+    setMineOutline(m, mineRef.current);
 
     const moves: Array<[string, (e: MapLayerMouseEvent) => void]> = [];
     const leaves: Array<[string, () => void]> = [];
@@ -1006,6 +1064,11 @@ function BoundaryLayers({
   }, [map, isLoaded, highlight]);
 
   useEffect(() => {
+    if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
+    setMineOutline(map, mine);
+  }, [map, isLoaded, mine]);
+
+  useEffect(() => {
     const m = map;
     if (!m || !isLoaded || !highlight?.focus) return;
     const bounds = highlightBounds(highlight);
@@ -1034,6 +1097,7 @@ export default function OutageMap({
   nodes,
   onNodesChange,
   fitArea = null,
+  myArea = null,
   loading = false,
   feeder = null,
   onFeederChange,
@@ -1044,6 +1108,8 @@ export default function OutageMap({
   nodes: SheetNode[];
   onNodesChange: (nodes: SheetNode[]) => void;
   fitArea?: FitArea | null;
+  /** The user's current area, outlined with a dashed line. */
+  myArea?: Pcode | null;
   loading?: boolean;
   feeder?: string | null;
   onFeederChange: (feeder: string | null) => void;
@@ -1056,7 +1122,8 @@ export default function OutageMap({
     activeLevel,
     legendOpen,
   } = useMapSettings();
-  const { fitOnOutageHover, fitOnAreaHover, fitOnAreaClick } = useSettings();
+  const { fitOnOutageHover, fitOnAreaHover, fitOnAreaClick, fitOnMapOpen } =
+    useSettings();
   const setShowBaseMap = (v: boolean | ((p: boolean) => boolean)) =>
     setMapSetting("showBaseMap", v);
   const setShowBoundaries = (v: boolean | ((p: boolean) => boolean)) =>
@@ -1227,6 +1294,7 @@ export default function OutageMap({
           partial={affectedPartial}
           selected={mapSelected}
           highlight={highlight ?? feederHighlight}
+          mine={myArea}
           onHover={setHoveredInfo}
           onSelect={handleSelect}
         />
@@ -1367,6 +1435,18 @@ export default function OutageMap({
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
+                <DropdownMenuLabel>Zoom when the map opens</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={fitOnMapOpen}
+                  onCheckedChange={(v) => setSetting("fitOnMapOpen", v)}
+                  onSelect={(e) => e.preventDefault()}
+                  className="cursor-pointer"
+                >
+                  My area
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
                 <DropdownMenuLabel>Zoom to on click</DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={fitOnAreaClick}
@@ -1441,6 +1521,16 @@ export default function OutageMap({
                 onCheckedChange={setShowResolvedOutages}
               >
                 Resolved outages
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Zoom when the map opens</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={fitOnMapOpen}
+                onCheckedChange={(v) => setSetting("fitOnMapOpen", v)}
+              >
+                My area
               </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
