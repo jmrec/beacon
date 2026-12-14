@@ -6,7 +6,7 @@ import { llmEnv } from "./env.ts";
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-flash";
 const DEFAULT_TOGETHER_MODEL = "deepseek-ai/DeepSeek-V4-Flash-0731";
-const DEFAULT_OPENROUTER_MODEL = "openai/gpt-5.6-luna";
+const DEFAULT_OPENROUTER_MODEL = "openai/gpt-6-luna";
 
 type LlmProvider = (typeof llmEnv)["LLM_PROVIDER"];
 

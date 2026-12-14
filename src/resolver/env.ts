@@ -5,7 +5,7 @@ export const llmEnv = createEnv({
   server: {
     LLM_PROVIDER: z
       .enum(["gemini", "deepseek", "together", "openrouter"])
-      .default("gemini"),
+      .default("openrouter"),
     LLM_MODEL: z.string().optional(),
     LLM_API_KEY: z.string().optional(),
     LLM_MAX_VALIDATION_RETRIES: z.coerce.number().default(2),
