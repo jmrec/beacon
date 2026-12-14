@@ -270,3 +270,28 @@ describe("OutagePoller.start", () => {
     expect(advisories.calls.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("OutagePoller area step", () => {
+  it("runs on the fetched advisories and keeps polling when it throws", async () => {
+    const clock = { now: () => NOW };
+    const store = new InMemoryOutageStore({ clock });
+    const seen: number[] = [];
+    const poller = new OutagePoller({
+      advisories: new FakeAdvisories({ this_week: [advisory({ id: 7 })] }),
+      mapping: new FakeMapping(),
+      store,
+      clock,
+      logger: quiet,
+      areas: {
+        async run(advisories, pairSet) {
+          seen.push(...advisories.map((a) => a.id), pairSet?.pairs.length ?? 0);
+          throw new Error("model down");
+        },
+      },
+    });
+    const result = await poller.runOnce();
+    expect(seen).toEqual([7, 1]);
+    expect(result).toMatchObject({ ran: true, advisories: 1 });
+    expect(result.areas).toBeUndefined();
+  });
+});

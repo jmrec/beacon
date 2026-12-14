@@ -16,13 +16,12 @@ views {
 
   view components {
     title "Components"
-    description "Client components, server services, and the store. Dormant resolver and provider parts are left out."
+    description "Client components, server services, and the store. Provider parts are left out."
     include beacon.web.*
     include beacon.server.*
     include beacon.valkey
     include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
 
-    exclude beacon.server.resolver, beacon.server.llmClient
     exclude beacon.server.providers
 
     // The container/system summary edges would duplicate the component edges.
@@ -32,9 +31,9 @@ views {
   }
 
   view resolver {
-    title "Dormant: LLM area resolution"
-    description "The resolver and its LLM client. It gets the gazetteer in its prompt and has no tools. Not called yet."
-    include beacon.server.resolver, beacon.server.llmClient
+    title "LLM area resolution"
+    description "After each poll, notices the code matcher could not fully read go to the resolver. It gets the gazetteer in its prompt and has no tools; checked answers are saved in Valkey."
+    include beacon.server.poller, beacon.server.resolver, beacon.server.llmClient, beacon.valkey
     include llmProvider
     exclude * -> * where tag is #overview
     autoLayout LeftRight
@@ -64,7 +63,12 @@ views {
     beacon.server.poller -> beacon.server.mappingClient "refresh pairs if older than a day"
     beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php"
     beacon.server.mappingClient <- benecoBarangayApi "barangays with feeder lists"
-    beacon.server.poller -> beacon.valkey "save pairs, trim, release lock"
+    beacon.server.poller -> beacon.valkey "save pairs, trim"
+    beacon.server.poller -> beacon.server.resolver "unread names of new area keys (when LLM_API_KEY is set)"
+    beacon.server.resolver -> beacon.server.llmClient "chat() with the gazetteer"
+    beacon.server.llmClient -> llmProvider "structured output"
+    beacon.server.poller <- beacon.server.resolver "answer, checked against the gazetteer"
+    beacon.server.poller -> beacon.valkey "save AI answers, release lock"
   }
 
   dynamic view read-map {

@@ -1,7 +1,11 @@
 import Valkey from "iovalkey";
 import { env } from "../env.ts";
+import { llmEnv } from "../resolver/env.ts";
+import { getActiveLlm } from "../resolver/llm-client.ts";
+import { resolveArea } from "../resolver/resolver.ts";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { AdvisoryClient } from "./advisory/advisory-client.ts";
+import { AreaFallback } from "./area-fallback.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
@@ -37,6 +41,25 @@ function createStore(): Pick<Runtime, "client" | "store" | "persistent"> {
   return { client: null, store: new InMemoryOutageStore(), persistent: false };
 }
 
+/** The area AI, or nothing when no LLM key is set or it is turned off. */
+function createAreaFallback(store: OutageStore): AreaFallback | undefined {
+  if (!llmEnv.LLM_API_KEY || llmEnv.LLM_MAX_PER_POLL === 0) {
+    console.info(
+      "[outages] area AI is off (no LLM_API_KEY, or LLM_MAX_PER_POLL=0)",
+    );
+    return undefined;
+  }
+  const { provider, model } = getActiveLlm();
+  return new AreaFallback({
+    store,
+    resolve: resolveArea,
+    provider,
+    model,
+    maxPerRun: llmEnv.LLM_MAX_PER_POLL,
+    concurrency: env.BENECO_AREA_CONCURRENCY,
+  });
+}
+
 function getRuntime(): Runtime {
   if (runtime) return runtime;
   const { client, store, persistent } = createStore();
@@ -49,6 +72,7 @@ function getRuntime(): Runtime {
     uptime: new UptimeService({ store }),
     poller: new OutagePoller({
       store,
+      areas: createAreaFallback(store),
       advisories: new AdvisoryClient({
         unscheduledUrl: env.BENECO_UNSCHEDULED_OUTAGE_URL,
         scheduledUrl: env.BENECO_SCHEDULED_OUTAGE_URL,

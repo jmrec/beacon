@@ -120,6 +120,8 @@ export interface AreaTask {
   outageId: number;
   text: string;
   feeder?: string;
+  /** Names the code matcher could not read; when set, only these are asked about. */
+  unread?: string[];
 }
 
 export interface AreaResolutionOutcome extends AreaResolution {

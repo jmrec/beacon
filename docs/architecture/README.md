@@ -6,9 +6,9 @@ barangays it serves, the history is kept in Valkey, and the map and list read
 from there.
 
 `model.c4` is current-state. The one remaining planned piece, the uptime page
-over `getUptime`, is in `target.c4` and tagged `#planned`. The LLM resolver and
-its LLM client are still in the codebase but nothing calls them; they are
-tagged `#dormant`. [design-notes.md](./design-notes.md) records
+over `getUptime`, is in `target.c4` and tagged `#planned`. The poller calls the
+LLM resolver for names the code matcher cannot read and saves its answers; the
+map does not use them yet. [design-notes.md](./design-notes.md) records
 the reasoning. The multi-cooperative design lives on the
 `docs/multi-coop-target-architecture` branch.
 
@@ -98,7 +98,7 @@ Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
 - `#overview` tags the system/container-level summary edges. Detailed views
   exclude them so the component diagrams only show the real data path.
 - `#planned` marks what is not built yet (the uptime page).
-- `#dormant` marks code that still exists but is not called: the resolver and
-  the LLM client.
+- `#dormant` marks code that still exists but is not called: the old outage
+  providers.
 - The `beneco` adapter is the provider seam; other cooperatives can add an
   adapter without changing the map or list.

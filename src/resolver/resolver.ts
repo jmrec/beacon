@@ -80,10 +80,20 @@ function buildUserMessage(task: AreaTask, hint?: string): string {
     '"""',
   ].join("\n");
 
-  if (!hint) return base;
+  const focus = task.unread?.length
+    ? [
+        base,
+        "",
+        "The rest of the text is already understood. Resolve ONLY these names",
+        "and the barangays they belong to; use the other names as context:",
+        ...task.unread.map((name) => `- ${name}`),
+      ].join("\n")
+    : base;
+
+  if (!hint) return focus;
   else
     return [
-      base,
+      focus,
       "",
       "Feedback from a rejected previous attempt: your structured output",
       "violated the output rules below. Re-emit ONE fully valid object that",
@@ -127,15 +137,25 @@ function usageMiddleware(metrics: ResolveMetrics): ChatMiddleware {
   };
 }
 
-type ResolveSingleResult = {
+export interface ResolveSingleResult {
   resolution: AreaResolution;
   metrics: ResolveMetrics;
-};
+  durationMs: number;
+}
+
+/** Ask the model about one area text; throws when it fails or gives invalid output. */
+export function resolveArea(
+  task: AreaTask,
+  gazetteer: Gazetteer,
+): Promise<ResolveSingleResult> {
+  return resolveSingle(task, [SYSTEM_PROMPT, gazetteerPrompt(gazetteer)]);
+}
 
 async function resolveSingle(
   task: AreaTask,
   systemPrompts: string[],
 ): Promise<ResolveSingleResult> {
+  const started = performance.now();
   const metrics: ResolveMetrics = {
     attempts: 0,
     tokens: 0,
@@ -164,7 +184,11 @@ async function resolveSingle(
         middleware,
       });
 
-      return { resolution: parseAreaResolution(wire), metrics };
+      return {
+        resolution: parseAreaResolution(wire),
+        metrics,
+        durationMs: Math.round(performance.now() - started),
+      };
     } catch (error) {
       if (!isValidationFailure(error) || retriesLeft === 0) throw error;
 

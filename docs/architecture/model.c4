@@ -18,8 +18,9 @@ model {
       keeps the history in Valkey, and renders it on a MapLibre map and an
       AG Grid list.
 
-      The LLM resolver is not called yet. It stays in the codebase, tagged
-      `dormant`, for the names the code matcher cannot read.
+      After each poll, the LLM resolver is asked about the names the code
+      matcher cannot read; its checked answers are saved in Valkey. The map
+      does not use them yet.
     '''
 
     web = container "Web app" {
@@ -163,8 +164,11 @@ model {
           Every 5 minutes, once across instances: fetch the this_week and
           last_week advisories, refresh the feeder–barangay pairs daily,
           withdraw ongoing advisories that vanished from
-          the feeds, record gaps on failures, and trim past 90 days. Started by
-          a Nitro plugin.
+          the feeds, record gaps on failures, and trim past 90 days. Then,
+          when LLM_API_KEY is set, send notices the code matcher could not
+          fully read to the resolver: one call per new area key (feeder +
+          text), newest first, at most LLM_MAX_PER_POLL per poll, failures
+          retried after an hour. Started by a Nitro plugin.
         '''
       }
 
@@ -216,7 +220,6 @@ model {
       }
 
       resolver = component "LLM area resolver" {
-        #dormant
         technology "@tanstack/ai · structured output"
         description '''
           Provider-agnostic resolver: one chat per outage with no tools. The
@@ -224,15 +227,17 @@ model {
           id, pcode and feeders, built by the area matcher) as a fixed prefix
           the provider can cache. Structured output with validation retries and
           bounded concurrency. Outputs municipalities → barangays → sub-areas
-          with confidence and scope. Nothing calls it yet; BENECO uses the
-          feeder mapping until area resolution is wired in.
+          with confidence and scope. Asked only about the names the code
+          matcher left unread (or the whole text when the feeder is unknown).
+          Every answer is checked against the gazetteer: unknown places move
+          to `unresolved`, names and pcodes are replaced by the gazetteer's,
+          and barangays off the notice's feeder drop to low confidence.
         '''
       }
 
       llmClient = component "LLM client" {
-        #dormant
         technology "@tanstack/ai-gemini · @tanstack/ai-openai · @tanstack/ai-openrouter"
-        description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY."
+        description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY. Defaults to OpenRouter with openai/gpt-6-luna."
       }
     }
 
@@ -269,9 +274,9 @@ model {
   }
 
   llmProvider = externalSystem "LLM provider" {
-    #external #llm #dormant
-    technology "Gemini / DeepSeek / Together / OpenRouter"
-    description "Produces the structured area resolution. Not called now."
+    #external #llm
+    technology "OpenRouter (default) / Gemini / DeepSeek / Together"
+    description "Produces the structured area resolution for names the code matcher cannot read."
   }
 
   boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
@@ -375,6 +380,8 @@ model {
   beacon.server.overlayFn -> beacon.valkey "read advisories, pairs"
   beacon.server.uptimeFn -> beacon.valkey "read advisories, pairs, gaps, coverage"
 
+  beacon.server.poller -> beacon.server.resolver "notices the code matcher could not fully read"
+  beacon.server.poller -> beacon.valkey "save checked AI answers"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
 
