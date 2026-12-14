@@ -8,7 +8,7 @@ from there.
 `model.c4` is current-state. The one remaining planned piece, the uptime page
 over `getUptime`, is in `target.c4` and tagged `#planned`. The poller calls the
 LLM resolver for names the code matcher cannot read and saves its answers; the
-map does not use them yet. [design-notes.md](./design-notes.md) records
+map adds them to what the matcher reads. [design-notes.md](./design-notes.md) records
 the reasoning. The multi-cooperative design lives on the
 `docs/multi-coop-target-architecture` branch.
 

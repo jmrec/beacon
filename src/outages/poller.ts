@@ -15,7 +15,10 @@ export interface PollerLogger {
   error(message: string, error?: unknown): void;
 }
 
-/** Runs after each poll on the advisories just fetched, e.g. the area AI. */
+/**
+ * Runs in the background after each poll on the advisories just fetched, e.g.
+ * the area AI, so slow model calls never hold up a poll or a page load.
+ */
 export interface AreaStep {
   run(
     advisories: readonly Advisory[],
@@ -46,7 +49,6 @@ export interface PollResult {
   gaps: number;
   withdrawn: number;
   mapping: MappingStatus;
-  areas?: FallbackResult;
 }
 
 const SKIPPED: PollResult = {
@@ -66,6 +68,7 @@ export class OutagePoller {
   private readonly mapping: PairMappingSource;
   private readonly store: OutageStore;
   private readonly areas: AreaStep | undefined;
+  private areasRunning: Promise<void> | null = null;
   private readonly clock: Clock;
   private readonly logger: PollerLogger;
   private readonly owner: string;
@@ -115,12 +118,6 @@ export class OutagePoller {
         this.logger.info(
           `poll: ${result.advisories} advisories, ${result.open} open, ${result.withdrawn} withdrawn, ${result.gaps} gaps, mapping ${result.mapping}`,
         );
-        const areas = result.areas;
-        if (areas && areas.resolved + areas.failed > 0) {
-          this.logger.info(
-            `area AI: ${areas.unread} unread notices, ${areas.saved} already answered, ${areas.resolved} answered now, ${areas.failed} failed`,
-          );
-        }
       }
     } catch (error) {
       this.logger.error("poll failed", error);
@@ -149,7 +146,7 @@ export class OutagePoller {
       );
       const mapping = await this.pollMapping(now, signal, recordGap);
       await this.store.trim(new Date(now.getTime() - this.retentionMs));
-      const areas = await this.runAreas(fetched);
+      this.startAreas(fetched);
 
       return {
         ran: true,
@@ -158,7 +155,6 @@ export class OutagePoller {
         gaps,
         withdrawn,
         mapping,
-        ...(areas ? { areas } : {}),
       };
     } finally {
       await this.store.releaseLock(this.owner);
@@ -201,16 +197,31 @@ export class OutagePoller {
     return { fetched: [...byKey.values()], withdrawn };
   }
 
-  private async runAreas(
-    fetched: readonly Advisory[],
-  ): Promise<FallbackResult | undefined> {
-    if (!this.areas || fetched.length === 0) return undefined;
-    try {
-      return await this.areas.run(fetched, await this.store.loadPairs());
-    } catch (error) {
-      this.logger.error("area AI failed", error);
-      return undefined;
-    }
+  /** Waits for a background area step, if one is running. */
+  async areasSettled(): Promise<void> {
+    await this.areasRunning;
+  }
+
+  private startAreas(fetched: readonly Advisory[]): void {
+    // One at a time: a poll that finds the last run still going skips it.
+    if (!this.areas || fetched.length === 0 || this.areasRunning) return;
+    const areas = this.areas;
+    this.areasRunning = (async () => {
+      try {
+        this.logAreas(await areas.run(fetched, await this.store.loadPairs()));
+      } catch (error) {
+        this.logger.error("area AI failed", error);
+      } finally {
+        this.areasRunning = null;
+      }
+    })();
+  }
+
+  private logAreas(result: FallbackResult): void {
+    if (result.resolved + result.failed === 0) return;
+    this.logger.info(
+      `area AI: ${result.unread} unread notices, ${result.saved} already answered, ${result.resolved} answered now, ${result.failed} failed`,
+    );
   }
 
   private async withdrawMissing(

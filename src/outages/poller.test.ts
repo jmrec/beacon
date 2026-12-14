@@ -272,8 +272,9 @@ describe("OutagePoller.start", () => {
 });
 
 describe("OutagePoller area step", () => {
-  it("runs on the fetched advisories and keeps polling when it throws", async () => {
+  it("runs after the poll on the fetched advisories and logs failures", async () => {
     const clock = { now: () => NOW };
+    const errors: string[] = [];
     const store = new InMemoryOutageStore({ clock });
     const seen: number[] = [];
     const poller = new OutagePoller({
@@ -281,7 +282,7 @@ describe("OutagePoller area step", () => {
       mapping: new FakeMapping(),
       store,
       clock,
-      logger: quiet,
+      logger: { info() {}, error: (message) => errors.push(message) },
       areas: {
         async run(advisories, pairSet) {
           seen.push(...advisories.map((a) => a.id), pairSet?.pairs.length ?? 0);
@@ -290,8 +291,9 @@ describe("OutagePoller area step", () => {
       },
     });
     const result = await poller.runOnce();
-    expect(seen).toEqual([7, 1]);
     expect(result).toMatchObject({ ran: true, advisories: 1 });
-    expect(result.areas).toBeUndefined();
+    await poller.areasSettled();
+    expect(seen).toEqual([7, 1]);
+    expect(errors).toEqual(["area AI failed"]);
   });
 });

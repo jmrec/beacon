@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { resolutionKey } from "../resolver/resolution-key.ts";
 import mappingFixture from "./adms/fixtures/barangay-mapping.json";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
@@ -89,6 +90,61 @@ describe("OverlayService", () => {
     expect(outage.municipalities.every((m) => m.pcode?.length === 9)).toBe(
       true,
     );
+  });
+
+  it("adds the saved AI answer to the names the rules read", async () => {
+    const area = "Baguio City: Asin, Zzyzx Heights Irisan";
+    await store.upsertAdvisories([advisory({ id: 15, area })]);
+    await store.saveResolution({
+      key: resolutionKey(area, "FEEDER_03"),
+      resolution: {
+        municipalities: [
+          {
+            id: 1401102,
+            name: "Baguio City",
+            pcode: "PH1401102",
+            confidence: "high",
+            scope: {
+              kind: "included",
+              barangays: [
+                {
+                  id: 61,
+                  name: "Irisan",
+                  pcode: "PH1401102050",
+                  confidence: "medium",
+                  scope: { kind: "included", areas: ["Zzyzx Heights"] },
+                },
+              ],
+            },
+          },
+        ],
+        unresolved: [],
+      },
+      provider: "openrouter",
+      model: "openai/gpt-6-luna",
+      attempts: 1,
+      tokens: 1000,
+      cost: 0,
+      durationMs: 1000,
+      resolvedAt: NOW,
+    });
+    const [outage] = await overlay.getOverlay("today");
+    expect(outage.placedBy).toBe("ai");
+    const pcodes = outage.municipalities.flatMap((m) =>
+      m.scope.kind === "included" ? m.scope.barangays.map((b) => b.pcode) : [],
+    );
+    expect(pcodes).toEqual(["PH1401102002", "PH1401102050"]);
+  });
+
+  it("marks how each outage was placed", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 16, area: "Baguio City: Asin" }),
+      advisory({ id: 17, area: "Baguio City: Asin, Zzyzx Heights" }),
+    ]);
+    const placed = Object.fromEntries(
+      (await overlay.getOverlay("today")).map((o) => [o.outageId, o.placedBy]),
+    );
+    expect(placed).toEqual({ 16: "rules", 17: "feeder" });
   });
 
   it("shades only the barangays named in the area text", async () => {

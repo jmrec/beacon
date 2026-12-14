@@ -63,17 +63,17 @@ views {
     beacon.server.poller -> beacon.server.mappingClient "refresh pairs if older than a day"
     beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php"
     beacon.server.mappingClient <- benecoBarangayApi "barangays with feeder lists"
-    beacon.server.poller -> beacon.valkey "save pairs, trim"
-    beacon.server.poller -> beacon.server.resolver "unread names of new area keys (when LLM_API_KEY is set)"
+    beacon.server.poller -> beacon.valkey "save pairs, trim, release lock"
+    beacon.server.poller -> beacon.server.resolver "in the background: unread names of new area keys (when LLM_API_KEY is set)"
     beacon.server.resolver -> beacon.server.llmClient "chat() with the gazetteer"
     beacon.server.llmClient -> llmProvider "structured output"
     beacon.server.poller <- beacon.server.resolver "answer, checked against the gazetteer"
-    beacon.server.poller -> beacon.valkey "save AI answers, release lock"
+    beacon.server.poller -> beacon.valkey "save AI answers"
   }
 
   dynamic view read-map {
     title "Open the map"
-    description "The map reads advisories from Valkey and shades the barangays named in each advisory's area text, or its feeder's barangays when the text is not understood."
+    description "The map reads advisories from Valkey and shades the barangays named in each advisory's area text, read by the code matcher plus saved AI answers, or its feeder's barangays when neither can place it."
     variant sequence
 
     user -> beacon.web.map "opens /"
@@ -81,7 +81,9 @@ views {
     beacon.server.overlayFn -> beacon.valkey "advisories overlapping the period, pairs"
     beacon.server.overlayFn <- beacon.valkey "advisories, pairs"
     beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
-    beacon.server.overlayFn -> beacon.server.overlayFn "match area text to barangays, else feeder"
+    beacon.server.overlayFn -> beacon.valkey "saved AI answers for texts the matcher cannot fully read"
+    beacon.server.overlayFn <- beacon.valkey "AI answers"
+    beacon.server.overlayFn -> beacon.server.overlayFn "matcher reading + AI answer, else feeder"
     beacon.web.map <- beacon.server.overlayFn "AreaOverlayOutage[]"
     beacon.web.map -> boundaryTiles "load ADM2–4 vector tiles"
     beacon.web.map -> basemap "load style"

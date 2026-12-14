@@ -16,7 +16,7 @@ import { dateTimeText, flagText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
-import type { AreaOverlayOutage } from "./area-overlay.ts";
+import type { AreaOverlayOutage, PlacedBy } from "./area-overlay.ts";
 import { FEEDER_CAVEAT, type FeederCoverage } from "./feeders.ts";
 import { canBeHomeArea, saveHomeArea, useHomeAreaPcode } from "./home-area.ts";
 import { useSettings } from "./settings.ts";
@@ -63,6 +63,20 @@ interface AffectedAreaRow {
   whole: boolean;
 }
 
+/** Short tag on an outage row; the outage view says it in full. */
+const PLACED_TAG: Record<PlacedBy, string | null> = {
+  rules: null,
+  ai: "Placed by AI",
+  feeder: "Whole feeder",
+};
+
+const PLACED_NOTE: Record<PlacedBy, string | null> = {
+  rules: null,
+  ai: "Some areas were placed by AI from the notice text and may be wrong.",
+  feeder:
+    "The notice's areas couldn't be read, so every barangay on its feeder is shown.",
+};
+
 const EMPTY_AREAS: AreaOutageRow[] = [];
 const EMPTY_AFFECTED: AffectedAreaRow[] = [];
 
@@ -92,9 +106,11 @@ const outageColumns = outageHelper.columns([
         <span className="truncate text-sm font-medium">
           {row.original.area}
         </span>
-        {row.original.schedule ? (
+        {row.original.schedule || PLACED_TAG[row.original.outage.placedBy] ? (
           <span className="truncate text-xs text-muted-foreground">
-            {row.original.schedule}
+            {[row.original.schedule, PLACED_TAG[row.original.outage.placedBy]]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         ) : null}
       </div>
@@ -599,6 +615,12 @@ export default function AreaSheet({
               </div>
 
               <Separator />
+
+              {PLACED_NOTE[outageFocus.placedBy] && (
+                <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  {PLACED_NOTE[outageFocus.placedBy]}
+                </p>
+              )}
 
               <p className="text-xs text-muted-foreground">
                 Affected areas ·{" "}

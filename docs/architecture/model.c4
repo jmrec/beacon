@@ -13,14 +13,15 @@ model {
     summary "Public outage map and advisory list for BENECO's service area."
     description '''
       Beacon polls BENECO's public outage advisories every five minutes,
-      places each advisory on the barangays named in its area text (or, when
-      the code matcher cannot read the text, every barangay on its feeder),
+      places each advisory on the barangays named in its area text (read by
+      the code matcher, with saved AI answers for the names it cannot read,
+      or else every barangay on its feeder),
       keeps the history in Valkey, and renders it on a MapLibre map and an
       AG Grid list.
 
-      After each poll, the LLM resolver is asked about the names the code
-      matcher cannot read; its checked answers are saved in Valkey. The map
-      does not use them yet.
+      After each poll, the LLM resolver is asked in the background about the
+      names the code matcher cannot read; its checked answers are saved in
+      Valkey, and the map adds them to the matcher's reading.
     '''
 
     web = container "Web app" {
@@ -63,7 +64,8 @@ model {
         technology "shadcn Sheet · TanStack Table"
         description '''
           Drill-down from an area to the outages affecting it, and from an
-          outage to its affected sub-areas. All data is client-side from the
+          outage to its affected sub-areas. Outages placed by AI or shown as
+          their whole feeder are labelled. All data is client-side from the
           already-loaded overlay and feed. Sets or clears the home area.
           A barangay lists the feeders that serve it; tapping one shows it.
         '''
@@ -165,6 +167,7 @@ model {
           last_week advisories, refresh the feeder–barangay pairs daily,
           withdraw ongoing advisories that vanished from
           the feeds, record gaps on failures, and trim past 90 days. Then,
+          in the background (one run at a time, after the lock is released)
           when LLM_API_KEY is set, send notices the code matcher could not
           fully read to the resolver: one call per new area key (feeder +
           text), newest first, at most LLM_MAX_PER_POLL per poll, failures
@@ -197,11 +200,13 @@ model {
       overlayFn = component "Map overlay" {
         technology "server function"
         description '''
-          `getOutageOverlay({ period })`: one entry per advisory. When the
-          feeder is mapped and the code area matcher (`src/outages/areas/`,
-          no AI, run on each read) understands the whole area text, only the
-          named barangays with their scope; otherwise every barangay on the
-          feeder as partial scope. `ongoing` while it is downtime,
+          `getOutageOverlay({ period })`: one entry per advisory, with
+          `placedBy`. When the feeder is mapped and the code area matcher
+          (`src/outages/areas/`, run on each read) understands the whole area
+          text, only the named barangays with their scope (`rules`). Otherwise
+          the saved AI answer for the text, merged with what the matcher did
+          read (`ai`); with no saved answer, every barangay on the feeder as
+          partial scope (`feeder`). `ongoing` while it is downtime,
           `resolvedRecently` when restored within the period. Scheduled
           outages count as downtime only inside their window.
         '''
@@ -377,7 +382,7 @@ model {
   beacon.server.poller -> beacon.valkey "lock, upsert advisories, pairs, gaps, coverage"
 
   beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
-  beacon.server.overlayFn -> beacon.valkey "read advisories, pairs"
+  beacon.server.overlayFn -> beacon.valkey "read advisories, pairs, saved AI answers"
   beacon.server.uptimeFn -> beacon.valkey "read advisories, pairs, gaps, coverage"
 
   beacon.server.poller -> beacon.server.resolver "notices the code matcher could not fully read"

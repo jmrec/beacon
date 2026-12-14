@@ -1,9 +1,14 @@
-import type { AreaOverlayOutage } from "../components/area-overlay.ts";
+import type {
+  AreaOverlayOutage,
+  PlacedBy,
+} from "../components/area-overlay.ts";
 import type {
   AreaResolution,
   BarangayAffect,
   MunicipalityAffect,
 } from "../resolver/area-types.ts";
+import { mergeResolutions } from "../resolver/merge.ts";
+import { resolutionKey } from "../resolver/resolution-key.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { isDowntimeAt } from "./advisory/downtime.ts";
@@ -41,26 +46,44 @@ export class OverlayService {
     const reference = this.reference.get(pairSet);
     const pairsByFeeder = groupByFeeder(pairSet?.pairs ?? []);
 
-    return linkTwins(advisories, now).flatMap((advisory) => {
+    const active = linkTwins(advisories, now).flatMap((advisory) => {
       const ongoing = isDowntimeAt(advisory, now);
       const resolvedRecently =
         !ongoing &&
         advisory.kind === "unscheduled" &&
         wasDowntime(advisory, now);
       if (!ongoing && !resolvedRecently) return [];
-      const flags = { ongoing, resolvedRecently };
       const match = matchAdvisory(reference, advisory);
+      const aiKey =
+        match?.complete || !advisory.area.trim()
+          ? null
+          : resolutionKey(advisory.area, advisory.feeder);
+      return [{ advisory, flags: { ongoing, resolvedRecently }, match, aiKey }];
+    });
+
+    const aiKeys = active.flatMap(({ aiKey }) => (aiKey ? [aiKey] : []));
+    const saved = await this.store.loadResolutions(aiKeys);
+
+    return active.map(({ advisory, flags, match, aiKey }) => {
       if (match?.complete) {
-        return [fromResolution(advisory, match.resolution, flags)];
+        return fromResolution(advisory, match.resolution, flags, "rules");
       }
-      return [
-        toOutcome(
-          advisory,
-          pairsByFeeder.get(advisory.feeder ?? "") ?? [],
-          reference.crosswalk,
-          flags,
-        ),
-      ];
+      const ai = aiKey ? saved.get(aiKey) : undefined;
+      if (ai) {
+        const merged = mergeResolutions(
+          match?.resolution ?? { municipalities: [], unresolved: [] },
+          ai.resolution,
+        );
+        if (merged.municipalities.length > 0) {
+          return fromResolution(advisory, merged, flags, "ai");
+        }
+      }
+      return toOutcome(
+        advisory,
+        pairsByFeeder.get(advisory.feeder ?? "") ?? [],
+        reference.crosswalk,
+        flags,
+      );
     });
   }
 }
@@ -88,6 +111,7 @@ function fromResolution(
   advisory: Advisory,
   resolution: AreaResolution,
   flags: { ongoing: boolean; resolvedRecently: boolean },
+  placedBy: Exclude<PlacedBy, "feeder">,
 ): AreaOverlayOutage {
   const unresolved = [...resolution.unresolved];
   const municipalities: MunicipalityAffect[] = [];
@@ -117,6 +141,7 @@ function fromResolution(
     outageId: advisory.id,
     municipalities,
     unresolved,
+    placedBy,
     ...flags,
   };
 }
@@ -173,6 +198,7 @@ function toOutcome(
     outageId: advisory.id,
     municipalities,
     unresolved,
+    placedBy: "feeder",
     ...flags,
   };
 }

@@ -1,8 +1,16 @@
 import type { AreaResolutionOutcome, Pcode } from "#/resolver/area-types.ts";
 
+/**
+ * How an outage was placed on the map: by the code matcher alone, with the
+ * AI's help for names the rules could not read, or as every barangay on its
+ * feeder because neither could.
+ */
+export type PlacedBy = "rules" | "ai" | "feeder";
+
 export interface AreaOverlayOutage extends AreaResolutionOutcome {
   ongoing: boolean;
   resolvedRecently: boolean;
+  placedBy: PlacedBy;
 }
 
 export interface PcodeTally {
