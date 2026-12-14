@@ -2,7 +2,13 @@ import { SystemClock } from "../adms/clock.ts";
 import type { Clock } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 import { advisoryKey, isExpired, isOpen, overlaps } from "./rules.ts";
-import type { Gap, OutageStore, PairSet, TimeRange } from "./types.ts";
+import type {
+  Gap,
+  OutageStore,
+  PairSet,
+  SavedResolution,
+  TimeRange,
+} from "./types.ts";
 
 export class InMemoryOutageStore implements OutageStore {
   private readonly clock: Clock;
@@ -10,6 +16,7 @@ export class InMemoryOutageStore implements OutageStore {
   private gaps: Gap[] = [];
   private pairSet: PairSet | null = null;
   private coverageStart: Date | null = null;
+  private readonly resolutions = new Map<string, SavedResolution>();
   private lock: { owner: string; expiresAt: number } | null = null;
 
   constructor(options: { clock?: Clock } = {}) {
@@ -65,6 +72,21 @@ export class InMemoryOutageStore implements OutageStore {
       )
       .sort((a, b) => a.at.getTime() - b.at.getTime())
       .map((g) => structuredClone(g));
+  }
+
+  async saveResolution(saved: SavedResolution): Promise<void> {
+    this.resolutions.set(saved.key, structuredClone(saved));
+  }
+
+  async loadResolutions(
+    keys: readonly string[],
+  ): Promise<Map<string, SavedResolution>> {
+    const found = new Map<string, SavedResolution>();
+    for (const key of keys) {
+      const saved = this.resolutions.get(key);
+      if (saved) found.set(key, structuredClone(saved));
+    }
+    return found;
   }
 
   async acquireLock(owner: string, ttlMs: number): Promise<boolean> {

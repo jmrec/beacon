@@ -3,7 +3,7 @@ import Valkey from "iovalkey";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
-import type { OutageStore } from "./types.ts";
+import type { OutageStore, SavedResolution } from "./types.ts";
 import { ValkeyOutageStore } from "./valkey-store.ts";
 
 const at = (iso: string) => new Date(iso);
@@ -197,6 +197,38 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(await store.acquireLock("a", 30)).toBe(true);
     await sleep(80);
     expect(await store.acquireLock("b", 5_000)).toBe(true);
+  });
+
+  it("saves AI answers and loads only the keys that have one", async () => {
+    const saved: SavedResolution = {
+      key: "abc",
+      resolution: {
+        municipalities: [
+          {
+            id: 1401102,
+            name: "Baguio City",
+            pcode: "PH1401102",
+            confidence: "high",
+            scope: { kind: "whole" },
+          },
+        ],
+        unresolved: ["Somewhere"],
+      },
+      provider: "openrouter",
+      model: "openai/gpt-6-luna",
+      attempts: 1,
+      tokens: 1200,
+      cost: 0.0002,
+      durationMs: 850,
+      resolvedAt: at("2026-12-15T01:00:00Z"),
+    };
+    await store.saveResolution(saved);
+
+    const found = await store.loadResolutions(["abc", "missing"]);
+    expect([...found.keys()]).toEqual(["abc"]);
+    expect(found.get("abc")).toEqual(saved);
+    expect(found.get("abc")?.resolvedAt).toBeInstanceOf(Date);
+    expect((await store.loadResolutions([])).size).toBe(0);
   });
 
   it("trims old completed advisories and gaps but keeps open ones", async () => {

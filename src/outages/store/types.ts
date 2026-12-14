@@ -1,3 +1,4 @@
+import type { AreaResolution } from "../../resolver/area-types.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 
@@ -37,6 +38,28 @@ export interface GapStore {
   listGaps(range: TimeRange): Promise<Gap[]>;
 }
 
+/** An AI answer for one area text, saved so the same text is never sent twice. */
+export interface SavedResolution {
+  /** `resolutionKey(text, feeder)`: changes when BENECO edits the text. */
+  key: string;
+  resolution: AreaResolution;
+  provider: string;
+  model: string;
+  attempts: number;
+  tokens: number;
+  cost: number;
+  durationMs: number;
+  resolvedAt: Date;
+}
+
+export interface ResolutionStore {
+  saveResolution(saved: SavedResolution): Promise<void>;
+  /** The saved answers for these keys; keys with none are left out. */
+  loadResolutions(
+    keys: readonly string[],
+  ): Promise<Map<string, SavedResolution>>;
+}
+
 export interface LockStore {
   acquireLock(owner: string, ttlMs: number): Promise<boolean>;
   releaseLock(owner: string): Promise<void>;
@@ -46,6 +69,7 @@ export interface OutageStore
   extends AdvisoryStore,
     ReferenceStore,
     GapStore,
+    ResolutionStore,
     LockStore {
   trim(before: Date): Promise<void>;
 }

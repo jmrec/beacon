@@ -241,7 +241,9 @@ model {
       description '''
         `advisory:{kind}:{id}` with an `advisories:index` sorted set by start
         and an `advisories:open` set, plus `pairs`, `gaps`,
-        `coverage:start`, and a `lock`. Without `VALKEY_URL` the server falls
+        `coverage:start`, a `lock`, and a `resolutions` hash of saved AI
+        answers keyed by a hash of feeder and area text (never trimmed).
+        Without `VALKEY_URL` the server falls
         back to an in-memory store and loses history on restart.
       '''
     }

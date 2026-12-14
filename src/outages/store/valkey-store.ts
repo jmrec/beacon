@@ -4,9 +4,11 @@ import {
   decodeAdvisory,
   decodeGap,
   decodePairSet,
+  decodeResolution,
   encodeAdvisory,
   encodeGap,
   encodePairSet,
+  encodeResolution,
 } from "./codec.ts";
 import {
   advisoryKey,
@@ -15,7 +17,13 @@ import {
   isOpen,
   overlaps,
 } from "./rules.ts";
-import type { Gap, OutageStore, PairSet, TimeRange } from "./types.ts";
+import type {
+  Gap,
+  OutageStore,
+  PairSet,
+  SavedResolution,
+  TimeRange,
+} from "./types.ts";
 
 export interface ValkeyOutageStoreOptions {
   client: Valkey;
@@ -106,6 +114,26 @@ export class ValkeyOutageStore implements OutageStore {
       range.to.getTime(),
     );
     return members.map(decodeGap);
+  }
+
+  async saveResolution(saved: SavedResolution): Promise<void> {
+    await this.client.hset(
+      this.key("resolutions"),
+      saved.key,
+      encodeResolution(saved),
+    );
+  }
+
+  async loadResolutions(
+    keys: readonly string[],
+  ): Promise<Map<string, SavedResolution>> {
+    const found = new Map<string, SavedResolution>();
+    if (keys.length === 0) return found;
+    const values = await this.client.hmget(this.key("resolutions"), ...keys);
+    values.forEach((json, i) => {
+      if (json) found.set(keys[i], decodeResolution(json));
+    });
+    return found;
   }
 
   async acquireLock(owner: string, ttlMs: number): Promise<boolean> {

@@ -1,5 +1,5 @@
 import type { Advisory } from "../advisory/types.ts";
-import type { Gap, PairSet } from "./types.ts";
+import type { Gap, PairSet, SavedResolution } from "./types.ts";
 
 const toDate = (value: string | null): Date | null =>
   value === null ? null : new Date(value);
@@ -36,4 +36,12 @@ export const encodeGap = (gap: Gap) => JSON.stringify(gap);
 export function decodeGap(json: string): Gap {
   const raw = JSON.parse(json) as Gap & { at: string };
   return { ...raw, at: new Date(raw.at) };
+}
+
+export const encodeResolution = (saved: SavedResolution) =>
+  JSON.stringify(saved);
+
+export function decodeResolution(json: string): SavedResolution {
+  const raw = JSON.parse(json) as SavedResolution & { resolvedAt: string };
+  return { ...raw, resolvedAt: new Date(raw.resolvedAt) };
 }
