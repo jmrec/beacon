@@ -33,10 +33,8 @@ export interface OutagePollerOptions {
   areas?: AreaStep;
   clock?: Clock;
   logger?: PollerLogger;
-  owner?: string;
   periods?: readonly OutagePeriod[];
   intervalMs?: number;
-  retentionMs?: number;
   mappingRefreshMs?: number;
 }
 
@@ -71,14 +69,13 @@ export class OutagePoller {
   private areasRunning: Promise<void> | null = null;
   private readonly clock: Clock;
   private readonly logger: PollerLogger;
-  private readonly owner: string;
   private readonly periods: readonly OutagePeriod[];
   private readonly intervalMs: number;
-  private readonly retentionMs: number;
   private readonly mappingRefreshMs: number;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private controller: AbortController | null = null;
   private started: Promise<void> | null = null;
+  private polling = false;
 
   constructor(options: OutagePollerOptions) {
     this.advisories = options.advisories;
@@ -87,10 +84,8 @@ export class OutagePoller {
     this.areas = options.areas;
     this.clock = options.clock ?? new SystemClock();
     this.logger = options.logger ?? console;
-    this.owner = options.owner ?? crypto.randomUUID();
     this.periods = options.periods ?? ["this_week", "last_week"];
     this.intervalMs = options.intervalMs ?? 5 * MINUTE;
-    this.retentionMs = options.retentionMs ?? 90 * DAY;
     this.mappingRefreshMs = options.mappingRefreshMs ?? DAY;
   }
 
@@ -127,8 +122,9 @@ export class OutagePoller {
   }
 
   async runOnce(signal?: AbortSignal): Promise<PollResult> {
-    const lockTtl = Math.max(this.intervalMs, MINUTE);
-    if (!(await this.store.acquireLock(this.owner, lockTtl))) return SKIPPED;
+    // One poll at a time: a poll that finds the last one still running is skipped.
+    if (this.polling) return SKIPPED;
+    this.polling = true;
     try {
       const now = this.clock.now();
       let gaps = 0;
@@ -145,7 +141,6 @@ export class OutagePoller {
         recordGap,
       );
       const mapping = await this.pollMapping(now, signal, recordGap);
-      await this.store.trim(new Date(now.getTime() - this.retentionMs));
       this.startAreas(fetched);
 
       return {
@@ -157,7 +152,7 @@ export class OutagePoller {
         mapping,
       };
     } finally {
-      await this.store.releaseLock(this.owner);
+      this.polling = false;
     }
   }
 

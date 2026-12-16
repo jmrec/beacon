@@ -1,4 +1,3 @@
-import Valkey from "iovalkey";
 import { env } from "../env.ts";
 import { llmEnv } from "../resolver/env.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
@@ -11,14 +10,14 @@ import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
 import { ResolverInspector } from "./resolver-inspector.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
+import { SqliteOutageStore } from "./store/sqlite-store.ts";
 import type { OutageStore } from "./store/types.ts";
-import { ValkeyOutageStore } from "./store/valkey-store.ts";
 import { UptimeService } from "./uptime.ts";
 
 interface Runtime {
-  client: Valkey | null;
   store: OutageStore;
   persistent: boolean;
+  close(): void;
   poller: OutagePoller;
   overlay: OverlayService;
   feed: OutageFeedService;
@@ -28,19 +27,15 @@ interface Runtime {
 
 let runtime: Runtime | undefined;
 
-function createStore(): Pick<Runtime, "client" | "store" | "persistent"> {
-  if (env.VALKEY_URL) {
-    const client = new Valkey(env.VALKEY_URL);
-    return {
-      client,
-      store: new ValkeyOutageStore({ client }),
-      persistent: true,
-    };
+function createStore(): Pick<Runtime, "store" | "persistent" | "close"> {
+  if (env.SQLITE_FILE) {
+    const store = new SqliteOutageStore(env.SQLITE_FILE);
+    return { store, persistent: true, close: () => store.close() };
   }
   console.warn(
-    "[outages] VALKEY_URL is not set: using an in-memory store, history is lost on restart",
+    "[outages] SQLITE_FILE is not set: using an in-memory store, history is lost on restart",
   );
-  return { client: null, store: new InMemoryOutageStore(), persistent: false };
+  return { store: new InMemoryOutageStore(), persistent: false, close() {} };
 }
 
 /** The area AI, or nothing when no LLM key is set or it is turned off. */
@@ -64,11 +59,11 @@ function createAreaFallback(store: OutageStore): AreaFallback | undefined {
 
 function getRuntime(): Runtime {
   if (runtime) return runtime;
-  const { client, store, persistent } = createStore();
+  const { store, persistent, close } = createStore();
   runtime = {
-    client,
     store,
     persistent,
+    close,
     overlay: new OverlayService({ store }),
     feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
@@ -117,7 +112,7 @@ export function startOutagePoller(): { close(): Promise<void> } {
   return {
     async close() {
       await current.poller.stop();
-      await current.client?.quit();
+      current.close();
       runtime = undefined;
     },
   };

@@ -87,7 +87,7 @@ describe("AreaFallback.run", () => {
 
   beforeEach(() => {
     now = new Date("2026-12-15T01:00:00Z");
-    store = new InMemoryOutageStore({ clock });
+    store = new InMemoryOutageStore();
     asked = [];
     fail = false;
   });

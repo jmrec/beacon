@@ -2,7 +2,7 @@
 
 LikeC4 model of the system **as it exists today**: BENECO's public advisories
 are polled every five minutes, each advisory's feeder is mapped to the
-barangays it serves, the history is kept in Valkey, and the map and list read
+barangays it serves, the history is kept in SQLite, and the map and list read
 from there.
 
 `model.c4` is current-state. The one remaining planned piece, the uptime page
@@ -55,24 +55,24 @@ creates needless quote churn.
 | View | What it shows |
 | --- | --- |
 | `index` | System context: user, Beacon, and external dependencies |
-| `containers` | Web app, server, Valkey, and external systems |
+| `containers` | Web app, server, SQLite, and external systems |
 | `components` | Client components, server services, and the store |
 | `resolver` | Dormant: the LLM resolution path and its tools |
 | `map-data` | How the map gets its shading and boundaries |
 | `poll-cycle` | Sequence: one poll cycle |
 | `read-map` | Sequence: opening the map |
 | `browse-area` | Sequence: client-side area drill-down |
-| `deployment-production` | Node container with the poller, Valkey, and external APIs |
+| `deployment-production` | Node container with the poller, SQLite, and external APIs |
 | `uptime-page` | Planned: the uptime page over `getUptime` |
 
 ## Current flow
 
 1. **Poll** — a Nitro plugin starts the poller at boot. Every five minutes,
-   under a Valkey lock, it fetches the `this_week` and `last_week` advisories
+   one poll at a time, it fetches the `this_week` and `last_week` advisories
    from `wballoutages.php` and `wbscheduledoutages.php`.
 2. **Normalize** — each advisory gets start and end instants (Philippine time)
    and its `feeder` normalized to a mapping id. Advisories are upserted into
-   Valkey; coverage, gaps, and the daily feeder–barangay pairs are kept too.
+   SQLite; coverage, gaps, and the daily feeder–barangay pairs are kept too.
 3. **Attribute** — an advisory affects every barangay on its feeder, mapped to
    `adm4_pcode` by the barangay crosswalk. Scheduled outages count as downtime
    only inside their window.
@@ -81,7 +81,7 @@ creates needless quote churn.
    `getOutageFeed` from the same store. A scheduled advisory and the unscheduled
    report of the same event show once.
 
-Without `VALKEY_URL` the server uses an in-memory store and logs a warning.
+Without `SQLITE_FILE` the server uses an in-memory store and logs a warning.
 
 ## External dependencies
 

@@ -60,16 +60,7 @@ export interface ResolutionStore {
   ): Promise<Map<string, SavedResolution>>;
 }
 
-export interface LockStore {
-  acquireLock(owner: string, ttlMs: number): Promise<boolean>;
-  releaseLock(owner: string): Promise<void>;
-}
-
-export interface OutageStore
-  extends AdvisoryStore,
-    ReferenceStore,
-    GapStore,
-    ResolutionStore,
-    LockStore {
-  trim(before: Date): Promise<void>;
-}
+export type OutageStore = AdvisoryStore &
+  ReferenceStore &
+  GapStore &
+  ResolutionStore;
