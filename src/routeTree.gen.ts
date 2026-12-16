@@ -16,6 +16,7 @@ import { Route as MapRouteImport } from './routes/map'
 import { Route as OutagesRouteImport } from './routes/outages'
 import { Route as SummaryRouteImport } from './routes/summary'
 import { Route as UptimeRouteImport } from './routes/uptime'
+import { Route as DevResolverRouteImport } from './routes/dev/resolver'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,11 @@ const UptimeRoute = UptimeRouteImport.update({
   path: '/uptime',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevResolverRoute = DevResolverRouteImport.update({
+  id: '/dev/resolver',
+  path: '/dev/resolver',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +67,7 @@ export interface FileRoutesByFullPath {
   '/outages': typeof OutagesRoute
   '/summary': typeof SummaryRoute
   '/uptime': typeof UptimeRoute
+  '/dev/resolver': typeof DevResolverRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByTo {
   '/outages': typeof OutagesRoute
   '/summary': typeof SummaryRoute
   '/uptime': typeof UptimeRoute
+  '/dev/resolver': typeof DevResolverRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,13 +88,29 @@ export interface FileRoutesById {
   '/outages': typeof OutagesRoute
   '/summary': typeof SummaryRoute
   '/uptime': typeof UptimeRoute
+  '/dev/resolver': typeof DevResolverRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/about' | '/feeders' | '/map' | '/outages' | '/summary' | '/uptime'
+    | '/'
+    | '/about'
+    | '/feeders'
+    | '/map'
+    | '/outages'
+    | '/summary'
+    | '/uptime'
+    | '/dev/resolver'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/feeders' | '/map' | '/outages' | '/summary' | '/uptime'
+  to:
+    | '/'
+    | '/about'
+    | '/feeders'
+    | '/map'
+    | '/outages'
+    | '/summary'
+    | '/uptime'
+    | '/dev/resolver'
   id:
     | '__root__'
     | '/'
@@ -96,6 +120,7 @@ export interface FileRouteTypes {
     | '/outages'
     | '/summary'
     | '/uptime'
+    | '/dev/resolver'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -106,6 +131,7 @@ export interface RootRouteChildren {
   OutagesRoute: typeof OutagesRoute
   SummaryRoute: typeof SummaryRoute
   UptimeRoute: typeof UptimeRoute
+  DevResolverRoute: typeof DevResolverRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -159,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UptimeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dev/resolver': {
+      id: '/dev/resolver'
+      path: '/dev/resolver'
+      fullPath: '/dev/resolver'
+      preLoaderRoute: typeof DevResolverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -170,6 +203,7 @@ const rootRouteChildren: RootRouteChildren = {
   OutagesRoute: OutagesRoute,
   SummaryRoute: SummaryRoute,
   UptimeRoute: UptimeRoute,
+  DevResolverRoute: DevResolverRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

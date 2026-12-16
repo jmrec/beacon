@@ -34,6 +34,7 @@ views {
     title "LLM area resolution"
     description "After each poll, notices the code matcher could not fully read go to the resolver. It gets the gazetteer in its prompt and has no tools; checked answers are saved in Valkey."
     include beacon.server.poller, beacon.server.resolver, beacon.server.llmClient, beacon.valkey
+    include beacon.web.resolverDevPage, beacon.server.resolverInspector
     include llmProvider
     exclude * -> * where tag is #overview
     autoLayout LeftRight

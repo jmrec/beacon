@@ -147,13 +147,19 @@ export interface ResolveSingleResult {
 export function resolveArea(
   task: AreaTask,
   gazetteer: Gazetteer,
+  options: { model?: string } = {},
 ): Promise<ResolveSingleResult> {
-  return resolveSingle(task, [SYSTEM_PROMPT, gazetteerPrompt(gazetteer)]);
+  return resolveSingle(
+    task,
+    [SYSTEM_PROMPT, gazetteerPrompt(gazetteer)],
+    options.model,
+  );
 }
 
 async function resolveSingle(
   task: AreaTask,
   systemPrompts: string[],
+  model?: string,
 ): Promise<ResolveSingleResult> {
   const started = performance.now();
   const metrics: ResolveMetrics = {
@@ -166,7 +172,7 @@ async function resolveSingle(
   let retriesLeft = llmEnv.LLM_MAX_VALIDATION_RETRIES;
   let hint: string | undefined;
 
-  const adapter = createLlmAdapter();
+  const adapter = createLlmAdapter(model);
   const modelOptions = createLlmModelOptions();
   const middleware = [usageMiddleware(metrics)];
 

@@ -25,8 +25,10 @@ const DEFAULT_MODEL: Record<LlmProvider, string> = {
   openrouter: DEFAULT_OPENROUTER_MODEL,
 };
 
-function modelFor(provider: LlmProvider): string {
-  return llmEnv.LLM_MODEL?.trim() ?? DEFAULT_MODEL[provider];
+function modelFor(provider: LlmProvider, override?: string): string {
+  return (
+    override?.trim() || (llmEnv.LLM_MODEL?.trim() ?? DEFAULT_MODEL[provider])
+  );
 }
 
 function apiKeyFor(provider: LlmProvider): string {
@@ -40,20 +42,23 @@ function apiKeyFor(provider: LlmProvider): string {
 }
 
 /** Build the text adapter for the provider/model selected via env. */
-export function createLlmAdapter() {
+export function createLlmAdapter(model?: string) {
   const provider = llmEnv.LLM_PROVIDER;
   const apiKey = apiKeyFor(provider);
 
   if (provider === "openrouter") {
-    return createOpenRouterText(modelFor(provider) as OpenRouterModel, apiKey);
+    return createOpenRouterText(
+      modelFor(provider, model) as OpenRouterModel,
+      apiKey,
+    );
   }
 
   const baseURL = OPENAI_COMPAT_BASE_URL[provider];
   if (baseURL) {
-    return openaiCompatibleText(modelFor(provider), { baseURL, apiKey });
+    return openaiCompatibleText(modelFor(provider, model), { baseURL, apiKey });
   }
 
-  return createGeminiChat(modelFor(provider) as GeminiModel, apiKey);
+  return createGeminiChat(modelFor(provider, model) as GeminiModel, apiKey);
 }
 
 export function createLlmModelOptions(): Record<string, number> {
@@ -68,7 +73,10 @@ export function createLlmModelOptions(): Record<string, number> {
   }
 }
 
-export function getActiveLlm(): { provider: LlmProvider; model: string } {
+export function getActiveLlm(model?: string): {
+  provider: LlmProvider;
+  model: string;
+} {
   const provider = llmEnv.LLM_PROVIDER;
-  return { provider, model: modelFor(provider) };
+  return { provider, model: modelFor(provider, model) };
 }

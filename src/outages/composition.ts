@@ -9,6 +9,7 @@ import { AreaFallback } from "./area-fallback.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
+import { ResolverInspector } from "./resolver-inspector.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import type { OutageStore } from "./store/types.ts";
 import { ValkeyOutageStore } from "./store/valkey-store.ts";
@@ -22,6 +23,7 @@ interface Runtime {
   overlay: OverlayService;
   feed: OutageFeedService;
   uptime: UptimeService;
+  inspector: ResolverInspector;
 }
 
 let runtime: Runtime | undefined;
@@ -70,6 +72,10 @@ function getRuntime(): Runtime {
     overlay: new OverlayService({ store }),
     feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
+    inspector: new ResolverInspector({
+      store,
+      resolve: llmEnv.LLM_API_KEY ? resolveArea : undefined,
+    }),
     poller: new OutagePoller({
       store,
       areas: createAreaFallback(store),
@@ -96,6 +102,13 @@ export async function getOutageServices(): Promise<
     feed: current.feed,
     uptime: current.uptime,
   };
+}
+
+export async function getResolverInspector(): Promise<ResolverInspector> {
+  const current = getRuntime();
+  const firstPoll = current.poller.start();
+  if (!current.persistent) await firstPoll;
+  return current.inspector;
 }
 
 export function startOutagePoller(): { close(): Promise<void> } {

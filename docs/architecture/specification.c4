@@ -65,6 +65,7 @@ specification {
   tag dormant
   tag overview
   tag ui
+  tag dev
 
   deploymentNode environment {
     notation "Environment"

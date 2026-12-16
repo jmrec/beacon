@@ -117,6 +117,17 @@ model {
         '''
       }
 
+      resolverDevPage = component "Resolver dev page" {
+        #dev
+        technology "TanStack Router · React Query"
+        description '''
+          `/dev/resolver`, dev builds only. Stored notices with the rules'
+          reading, unread names, saved AI answer and merge. Playground runs
+          one text through the rules and optionally the AI with a chosen
+          model, without saving.
+        '''
+      }
+
       periodStore = component "Period selector" {
         technology "URL search param · TanStack Router"
         description "today / this_week / last_week, kept in the URL and shared by the map and the list."
@@ -240,9 +251,20 @@ model {
         '''
       }
 
+      resolverInspector = component "Resolver inspector" {
+        #dev
+        technology "server function"
+        description '''
+          Dev-only `inspectResolver`, `tryResolver` and `getResolverLlm`.
+          Re-runs the code matcher on stored notices and joins saved AI
+          answers. The playground checks and merges an AI answer like the
+          poller does but never writes to the store.
+        '''
+      }
+
       llmClient = component "LLM client" {
         technology "@tanstack/ai-gemini · @tanstack/ai-openai · @tanstack/ai-openrouter"
-        description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY. Defaults to OpenRouter with openai/gpt-6-luna."
+        description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY, or a per-call model override (dev playground). Defaults to OpenRouter with openai/gpt-6-luna."
       }
     }
 
@@ -389,6 +411,10 @@ model {
   beacon.server.poller -> beacon.valkey "save checked AI answers"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
+
+  beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"
+  beacon.server.resolverInspector -> beacon.valkey "read advisories, pairs, saved AI answers"
+  beacon.server.resolverInspector -> beacon.server.resolver "playground: ask with a chosen model"
 
   //
   // Summary edges for the context and container views
