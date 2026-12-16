@@ -11,6 +11,8 @@ export interface AreaOverlayOutage extends AreaResolutionOutcome {
   ongoing: boolean;
   resolvedRecently: boolean;
   placedBy: PlacedBy;
+  /** Barangay and municipality pcodes the AI added or widened (FR-056). */
+  aiPcodes?: Pcode[];
 }
 
 export interface PcodeTally {

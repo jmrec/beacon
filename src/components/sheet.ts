@@ -74,6 +74,7 @@ export interface AffectedArea {
   name: string;
   context?: string;
   whole: boolean;
+  aiMatched: boolean;
 }
 
 function includedBarangays(
@@ -98,6 +99,7 @@ export function affectedAreasOf(
 ): AffectedArea[] {
   const result: AffectedArea[] = [];
   const seen = new Set<string>();
+  const ai = new Set(outage.aiPcodes);
 
   if (level === "barangay") {
     for (const mun of outage.municipalities) {
@@ -111,6 +113,7 @@ export function affectedAreasOf(
           name: barangay.name,
           context: mun.name,
           whole,
+          aiMatched: !!barangay.pcode && ai.has(barangay.pcode),
         });
       }
     }
@@ -132,6 +135,11 @@ export function affectedAreasOf(
         pcode,
         name: mun.name,
         whole: mun.scope.kind === "whole",
+        aiMatched:
+          (!!mun.pcode && ai.has(mun.pcode)) ||
+          includedBarangays(mun).some(
+            ({ barangay }) => !!barangay.pcode && ai.has(barangay.pcode),
+          ),
       });
     }
     return result;
@@ -152,6 +160,7 @@ export function affectedAreasOf(
         pcode,
         name: provinceName,
         whole: anyWhole,
+        aiMatched: false,
       });
       return result;
     }
@@ -165,11 +174,21 @@ export function affectedAreasOf(
         pcode: derived,
         name: provinceName,
         whole: anyWhole,
+        aiMatched: false,
       });
       return result;
     }
   }
   return result;
+}
+
+/** The short label a row gets in the outage view, in text (UR-006). */
+export function areaNote(
+  outage: AreaOverlayOutage,
+  area: AffectedArea,
+): string | undefined {
+  if (outage.placedBy === "feeder") return "Approximate";
+  return area.aiMatched ? "AI-matched" : undefined;
 }
 
 /**

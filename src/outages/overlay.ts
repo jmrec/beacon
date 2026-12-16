@@ -6,6 +6,7 @@ import type {
   AreaResolution,
   BarangayAffect,
   MunicipalityAffect,
+  Pcode,
 } from "../resolver/area-types.ts";
 import { mergeResolutions } from "../resolver/merge.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
@@ -70,12 +71,16 @@ export class OverlayService {
       }
       const ai = aiKey ? saved.get(aiKey) : undefined;
       if (ai) {
-        const merged = mergeResolutions(
-          match?.resolution ?? { municipalities: [], unresolved: [] },
-          ai.resolution,
-        );
+        const rules = match?.resolution ?? {
+          municipalities: [],
+          unresolved: [],
+        };
+        const merged = mergeResolutions(rules, ai.resolution);
         if (merged.municipalities.length > 0) {
-          return fromResolution(advisory, merged, flags, "ai");
+          return {
+            ...fromResolution(advisory, merged, flags, "ai"),
+            aiPcodes: aiAdded(rules, merged),
+          };
         }
       }
       return toOutcome(
@@ -86,6 +91,27 @@ export class OverlayService {
       );
     });
   }
+}
+
+/** Pcodes in `merged` the rules did not read: new barangays, new or widened municipalities. */
+function aiAdded(rules: AreaResolution, merged: AreaResolution): Pcode[] {
+  const before = new Map(rules.municipalities.map((m) => [m.pcode, m]));
+  const known = new Set(rules.municipalities.flatMap((m) => includedPcodes(m)));
+  const added: Pcode[] = [];
+  for (const m of merged.municipalities) {
+    const old = m.pcode ? before.get(m.pcode) : undefined;
+    if (m.pcode && (!old || old.scope.kind !== m.scope.kind)) {
+      added.push(m.pcode);
+    }
+    for (const p of includedPcodes(m)) if (!known.has(p)) added.push(p);
+  }
+  return added;
+}
+
+function includedPcodes(m: MunicipalityAffect): Pcode[] {
+  return m.scope.kind === "included"
+    ? m.scope.barangays.flatMap((b) => (b.pcode ? [b.pcode] : []))
+    : [];
 }
 
 function wasDowntime(advisory: Advisory, now: Date): boolean {
