@@ -15,6 +15,7 @@ function outage(
     key: `unscheduled:${id}`,
     kind: "unscheduled",
     placedBy: "rules",
+    aiPcodes: [],
     outageId: id,
     unresolved: [],
     municipalities: [

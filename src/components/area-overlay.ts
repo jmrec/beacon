@@ -11,6 +11,8 @@ export interface AreaOverlayOutage extends AreaResolutionOutcome {
   ongoing: boolean;
   resolvedRecently: boolean;
   placedBy: PlacedBy;
+  /** Barangays only the AI read, not the code matcher (FR-056). */
+  aiPcodes: Pcode[];
 }
 
 export interface PcodeTally {

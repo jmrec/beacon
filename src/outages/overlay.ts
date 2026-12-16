@@ -6,6 +6,7 @@ import type {
   AreaResolution,
   BarangayAffect,
   MunicipalityAffect,
+  Pcode,
 } from "../resolver/area-types.ts";
 import { mergeResolutions } from "../resolver/merge.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
@@ -70,12 +71,18 @@ export class OverlayService {
       }
       const ai = aiKey ? saved.get(aiKey) : undefined;
       if (ai) {
-        const merged = mergeResolutions(
-          match?.resolution ?? { municipalities: [], unresolved: [] },
-          ai.resolution,
-        );
+        const rules = match?.resolution ?? {
+          municipalities: [],
+          unresolved: [],
+        };
+        const merged = mergeResolutions(rules, ai.resolution);
         if (merged.municipalities.length > 0) {
-          return fromResolution(advisory, merged, flags, "ai");
+          const known = new Set(barangayPcodes(rules));
+          const aiPcodes = barangayPcodes(merged).filter((p) => !known.has(p));
+          return {
+            ...fromResolution(advisory, merged, flags, "ai"),
+            aiPcodes,
+          };
         }
       }
       return toOutcome(
@@ -86,6 +93,14 @@ export class OverlayService {
       );
     });
   }
+}
+
+function barangayPcodes(resolution: AreaResolution): Pcode[] {
+  return resolution.municipalities.flatMap((m) =>
+    m.scope.kind === "included"
+      ? m.scope.barangays.flatMap((b) => (b.pcode ? [b.pcode] : []))
+      : [],
+  );
 }
 
 function wasDowntime(advisory: Advisory, now: Date): boolean {
@@ -142,6 +157,7 @@ function fromResolution(
     municipalities,
     unresolved,
     placedBy,
+    aiPcodes: [],
     ...flags,
   };
 }
@@ -199,6 +215,7 @@ function toOutcome(
     municipalities,
     unresolved,
     placedBy: "feeder",
+    aiPcodes: [],
     ...flags,
   };
 }

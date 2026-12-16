@@ -61,20 +61,21 @@ interface AffectedAreaRow {
   name: string;
   context?: string;
   whole: boolean;
+  note?: string;
 }
 
 /** Short tag on an outage row; the outage view says it in full. */
 const PLACED_TAG: Record<PlacedBy, string | null> = {
   rules: null,
   ai: "Placed by AI",
-  feeder: "Whole feeder",
+  feeder: "Approximate · whole feeder",
 };
 
 const PLACED_NOTE: Record<PlacedBy, string | null> = {
   rules: null,
-  ai: "Some areas were placed by AI from the notice text and may be wrong.",
+  ai: "Areas marked AI-matched were placed by AI from the notice text and may be wrong.",
   feeder:
-    "The notice's areas couldn't be read, so every barangay on its feeder is shown.",
+    "Approximate: the notice's areas couldn't be read, so every barangay on its feeder is shown.",
 };
 
 const EMPTY_AREAS: AreaOutageRow[] = [];
@@ -135,8 +136,8 @@ const areaColumns = areaHelper.columns([
       return (
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium">{area.name}</span>
-          <span className="truncate text-[11px] text-muted-foreground">
-            {[area.context, area.whole ? "Whole" : "Partial"]
+          <span className="text-[11px] text-muted-foreground">
+            {[area.context, area.whole ? "Whole" : "Partial", area.note]
               .filter(Boolean)
               .join(" · ")}
           </span>
@@ -331,6 +332,12 @@ export default function AreaSheet({
       name: a.name,
       context: a.context,
       whole: a.whole,
+      note:
+        outageFocus.placedBy === "feeder"
+          ? "Approximate"
+          : a.pcode && outageFocus.aiPcodes.includes(a.pcode)
+            ? "AI-matched"
+            : undefined,
     }));
   }, [outageFocus, activeLevel]);
 

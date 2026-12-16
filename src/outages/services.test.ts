@@ -134,6 +134,7 @@ describe("OverlayService", () => {
       m.scope.kind === "included" ? m.scope.barangays.map((b) => b.pcode) : [],
     );
     expect(pcodes).toEqual(["PH1401102002", "PH1401102050"]);
+    expect(outage.aiPcodes).toEqual(["PH1401102050"]);
   });
 
   it("marks how each outage was placed", async () => {
@@ -145,6 +146,15 @@ describe("OverlayService", () => {
       (await overlay.getOverlay("today")).map((o) => [o.outageId, o.placedBy]),
     );
     expect(placed).toEqual({ 16: "rules", 17: "feeder" });
+  });
+
+  it("marks no barangay as AI-matched unless the AI added it", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 16, area: "Baguio City: Asin" }),
+      advisory({ id: 17, area: "Baguio City: Asin, Zzyzx Heights" }),
+    ]);
+    const overlays = await overlay.getOverlay("today");
+    expect(overlays.map((o) => o.aiPcodes)).toEqual([[], []]);
   });
 
   it("shades only the barangays named in the area text", async () => {
