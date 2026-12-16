@@ -20,3 +20,7 @@ docs/architecture/.likec4/
 
 # Output of pnpm resolve:areas
 src/providers/beneco/resolved_outage_areas.json
+
+# Claude Code agent worktrees and the pnpm store they create
+.claude/worktrees/
+.pnpm-store/
