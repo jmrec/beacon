@@ -258,11 +258,8 @@ function TryResult({ report }: { report: TryReport }) {
         {ai?.ok && (
           <>
             <Step
-              title={`Raw AI answer · ${ai.model} · ${ai.metrics.tokens} tokens · $${ai.metrics.cost.toFixed(5)} · ${(ai.durationMs / 1000).toFixed(1)}s`}
+              title={`After checks · ${ai.model} · ${ai.metrics.tokens} tokens · $${ai.metrics.cost.toFixed(5)} · ${(ai.durationMs / 1000).toFixed(1)}s`}
             >
-              <Resolution value={ai.raw} />
-            </Step>
-            <Step title="After checks">
               <Resolution value={ai.checked} />
             </Step>
             <Step title="Merged">

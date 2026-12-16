@@ -1,6 +1,5 @@
 import type { PlacedBy } from "../components/area-overlay.ts";
 import type { AreaResolution } from "../resolver/area-types.ts";
-import { checkResolution } from "../resolver/check.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
 import { mergeResolutions } from "../resolver/merge.ts";
 import type { resolveArea } from "../resolver/resolver.ts";
@@ -125,15 +124,10 @@ export class ResolverInspector {
     const gazetteer = this.reference.get(pairSet).matcher.gazetteer();
     try {
       const answer = await resolve(task, gazetteer, { model });
-      const checked = checkResolution(
-        answer.resolution,
-        gazetteer,
-        task.feeder,
-      );
+      const checked = answer.resolution;
       return {
         ok: true as const,
         model: active,
-        raw: answer.resolution,
         checked,
         merged: mergeResolutions(rules, checked),
         metrics: answer.metrics,

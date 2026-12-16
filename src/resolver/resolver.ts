@@ -10,6 +10,7 @@ import {
   type AreaTask,
   parseAreaResolution,
 } from "./area-types.ts";
+import { checkResolution } from "./check.ts";
 import { llmEnv } from "./env.ts";
 import {
   createLlmAdapter,
@@ -33,6 +34,7 @@ Barangay scope.kind:
 
 Grounding
 - The GAZETTEER below lists every valid municipality and barangay with its id, pcode and the feeders that serve it.
+- For each barangay, "mention" is the exact words from the notice text that named it.
 - Use ONLY ids/pcodes from the GAZETTEER; never invent. Copy pcode when present.
 - When a feeder is given, prefer barangays that list that feeder.
 - GAZETTEER aliases map "municipality|place name" (lower-case) to a barangay pcode.
@@ -95,9 +97,8 @@ function buildUserMessage(task: AreaTask, hint?: string): string {
     return [
       focus,
       "",
-      "Feedback from a rejected previous attempt: your structured output",
-      "violated the output rules below. Re-emit ONE fully valid object that",
-      "satisfies them",
+      "Feedback from a rejected previous attempt: your answer broke the",
+      "rules below. Re-emit ONE fully valid object that satisfies them",
       "",
       `- ${hint}`,
     ].join("\n");
@@ -143,7 +144,7 @@ export interface ResolveSingleResult {
   durationMs: number;
 }
 
-/** Ask the model about one area text; throws when it fails or gives invalid output. */
+/** Ask the model about one area text and check the answer; throws when it fails or gives invalid output. */
 export function resolveArea(
   task: AreaTask,
   gazetteer: Gazetteer,
@@ -152,6 +153,7 @@ export function resolveArea(
   return resolveSingle(
     task,
     [SYSTEM_PROMPT, gazetteerPrompt(gazetteer)],
+    gazetteer,
     options.model,
   );
 }
@@ -159,6 +161,7 @@ export function resolveArea(
 async function resolveSingle(
   task: AreaTask,
   systemPrompts: string[],
+  gazetteer: Gazetteer,
   model?: string,
 ): Promise<ResolveSingleResult> {
   const started = performance.now();
@@ -190,8 +193,19 @@ async function resolveSingle(
         middleware,
       });
 
+      const { resolution, failures } = checkResolution(
+        parseAreaResolution(wire),
+        gazetteer,
+        task,
+      );
+      if (failures.length > 0 && retriesLeft > 0) {
+        retriesLeft--;
+        hint = failures.map((f) => `${f.name}: ${f.reason}`).join("\n- ");
+        continue;
+      }
+
       return {
-        resolution: parseAreaResolution(wire),
+        resolution,
         metrics,
         durationMs: Math.round(performance.now() - started),
       };
@@ -241,7 +255,7 @@ async function resolveOutageAreas(
       const task = tasks[index];
       let outcome: ResolveSingleResult;
       try {
-        outcome = await resolveSingle(task, systemPrompts);
+        outcome = await resolveSingle(task, systemPrompts, opts.gazetteer);
       } catch (error) {
         console.error(
           `[beneco-area] failed to resolve ${task.kind}/${task.outageId}:`,

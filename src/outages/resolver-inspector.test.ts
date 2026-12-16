@@ -126,19 +126,12 @@ describe("ResolverInspector", () => {
     expect(report.ai).toBeNull();
   });
 
-  it("checks the AI answer and passes the model through without saving", async () => {
+  it("passes the model through to the AI and does not save the answer", async () => {
     let usedModel: string | undefined;
     const answer: ResolveSingleResult = {
       resolution: {
-        municipalities: [
-          {
-            id: 999,
-            name: "Atlantis",
-            confidence: "high",
-            scope: { kind: "whole" },
-          },
-        ],
-        unresolved: [],
+        municipalities: [],
+        unresolved: ["Atlantis"],
       },
       metrics: { attempts: 1, tokens: 10, reasoningTokens: 0, cost: 0 },
       durationMs: 5,

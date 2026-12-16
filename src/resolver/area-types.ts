@@ -32,6 +32,8 @@ function toBarangayScope(wire: BarangayScopeWire): BarangayScope {
 export interface BarangayAffect {
   id: number;
   name: string;
+  /** The words read from the notice; absent in answers saved before it existed. */
+  mention?: string;
   pcode?: Pcode;
   confidence: Confidence;
   scope: BarangayScope;
@@ -41,6 +43,7 @@ function toBarangayAffect(wire: BarangayAffectWire): BarangayAffect {
   return {
     id: wire.id,
     name: wire.name,
+    mention: wire.mention,
     pcode: wire.pcode,
     confidence: wire.confidence,
     scope: toBarangayScope(wire.scope),

@@ -1,5 +1,4 @@
 import type { AreaTask } from "../resolver/area-types.ts";
-import { checkResolution } from "../resolver/check.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { ResolveSingleResult } from "../resolver/resolver.ts";
 import { SystemClock } from "./adms/clock.ts";
@@ -129,11 +128,7 @@ export class AreaFallback {
           const answer = await this.resolve(task, gazetteer);
           await this.store.saveResolution({
             key: task.key,
-            resolution: checkResolution(
-              answer.resolution,
-              gazetteer,
-              task.feeder,
-            ),
+            resolution: answer.resolution,
             provider: this.provider,
             model: this.model,
             attempts: answer.metrics.attempts,
