@@ -4,7 +4,7 @@ import { z } from "zod";
 export const env = createEnv({
   server: {
     SERVER_URL: z.url().optional(),
-    VALKEY_URL: z.string().optional(),
+    SQLITE_FILE: z.string().optional(),
 
     BENECO_UNSCHEDULED_OUTAGE_URL: z
       .url()

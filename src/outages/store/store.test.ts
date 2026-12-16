@@ -1,13 +1,14 @@
-import RedisMock from "ioredis-mock";
-import Valkey from "iovalkey";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
+import { SqliteOutageStore } from "./sqlite-store.ts";
 import type { OutageStore, SavedResolution } from "./types.ts";
-import { ValkeyOutageStore } from "./valkey-store.ts";
 
 const at = (iso: string) => new Date(iso);
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function advisory(overrides: Partial<Advisory>): Advisory {
   return {
@@ -26,42 +27,18 @@ function advisory(overrides: Partial<Advisory>): Advisory {
   };
 }
 
-const createdClients: Valkey[] = [];
-const realUrl = process.env.VALKEY_URL;
-
-const factories: [string, () => Promise<OutageStore>][] = [
-  ["in-memory", async () => new InMemoryOutageStore()],
-  [
-    "valkey (mock client)",
-    async () => {
-      const client = new RedisMock() as unknown as Valkey;
-      await client.flushall();
-      return new ValkeyOutageStore({ client });
-    },
-  ],
+const factories: [string, () => OutageStore][] = [
+  ["in-memory", () => new InMemoryOutageStore()],
+  ["sqlite", () => new SqliteOutageStore(":memory:")],
 ];
-if (realUrl) {
-  factories.push([
-    "valkey (VALKEY_URL)",
-    async () => {
-      const client = new Valkey(realUrl);
-      createdClients.push(client);
-      return new ValkeyOutageStore({
-        client,
-        prefix: `beacon-test:${crypto.randomUUID()}:`,
-      });
-    },
-  ]);
-}
-
-afterAll(async () => {
-  await Promise.all(createdClients.map((client) => client.quit()));
-});
 
 describe.each(factories)("OutageStore: %s", (_name, create) => {
   let store: OutageStore;
-  beforeEach(async () => {
-    store = await create();
+  beforeEach(() => {
+    store = create();
+  });
+  afterEach(() => {
+    if (store instanceof SqliteOutageStore) store.close();
   });
 
   it("lists advisories that overlap a range", async () => {
@@ -185,20 +162,6 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(gaps[0].at).toBeInstanceOf(Date);
   });
 
-  it("lets one owner hold the lock until release or expiry", async () => {
-    expect(await store.acquireLock("a", 5_000)).toBe(true);
-    expect(await store.acquireLock("b", 5_000)).toBe(false);
-    await store.releaseLock("b");
-    expect(await store.acquireLock("b", 5_000)).toBe(false);
-    await store.releaseLock("a");
-    expect(await store.acquireLock("b", 5_000)).toBe(true);
-    await store.releaseLock("b");
-
-    expect(await store.acquireLock("a", 30)).toBe(true);
-    await sleep(80);
-    expect(await store.acquireLock("b", 5_000)).toBe(true);
-  });
-
   it("saves AI answers and loads only the keys that have one", async () => {
     const saved: SavedResolution = {
       key: "abc",
@@ -231,44 +194,54 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect((await store.loadResolutions([])).size).toBe(0);
   });
 
-  it("trims old completed advisories and gaps but keeps open ones", async () => {
+  it("never deletes old advisories or gaps", async () => {
     await store.upsertAdvisories([
       advisory({
         id: 1,
-        startsAt: at("2026-10-01T01:00:00Z"),
-        endsAt: at("2026-10-01T02:00:00Z"),
+        startsAt: at("2020-10-01T01:00:00Z"),
+        endsAt: at("2020-10-01T02:00:00Z"),
       }),
       advisory({ id: 2 }),
-      advisory({
-        id: 3,
-        state: "ongoing",
-        startsAt: at("2026-09-01T00:00:00Z"),
-        endsAt: null,
-      }),
-      advisory({ id: 4, startsAt: null, endsAt: null }),
     ]);
     await store.recordGap({
-      at: at("2026-10-01T00:00:00Z"),
+      at: at("2020-10-01T00:00:00Z"),
       source: "advisories",
       reason: "old",
     });
-    await store.recordGap({
-      at: at("2026-11-23T00:00:00Z"),
-      source: "advisories",
-      reason: "recent",
-    });
-    await store.trim(at("2026-11-01T00:00:00Z"));
-
-    const all = await store.listAdvisories({
-      from: at("2026-01-01T00:00:00Z"),
-      to: at("2026-12-31T00:00:00Z"),
-    });
-    expect(all.map((a) => a.id).sort()).toEqual([2, 3]);
-    expect((await store.listOpenAdvisories()).map((a) => a.id)).toEqual([3]);
-    const gaps = await store.listGaps({
-      from: at("2026-01-01T00:00:00Z"),
-      to: at("2026-12-31T00:00:00Z"),
-    });
-    expect(gaps.map((g) => g.reason)).toEqual(["recent"]);
+    await store.upsertAdvisories([advisory({ id: 2 })]);
+    const everything = {
+      from: at("2019-01-01T00:00:00Z"),
+      to: at("2030-01-01T00:00:00Z"),
+    };
+    expect((await store.listAdvisories(everything)).map((a) => a.id)).toEqual(
+      expect.arrayContaining([1, 2]),
+    );
+    expect(await store.listGaps(everything)).toHaveLength(1);
   });
+});
+
+it("keeps data in a file across opens, in WAL mode", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "beacon-"));
+  const file = join(dir, "beacon.db");
+  try {
+    const first = new SqliteOutageStore(file);
+    await first.upsertAdvisories([advisory({ id: 9 })]);
+    first.close();
+    const second = new SqliteOutageStore(file);
+    const found = await second.listOpenAdvisories();
+    const all = await second.listAdvisories({
+      from: at("2026-01-01T00:00:00Z"),
+      to: at("2026-12-31T00:00:00Z"),
+    });
+    second.close();
+    expect(found).toEqual([]);
+    expect(all.map((a) => a.id)).toEqual([9]);
+    const check = new DatabaseSync(file);
+    expect(check.prepare("PRAGMA journal_mode").get()).toMatchObject({
+      journal_mode: "wal",
+    });
+    check.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

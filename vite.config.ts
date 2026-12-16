@@ -15,7 +15,10 @@ function markModuleImportsAsScripts(): Plugin {
     enforce: "pre",
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
-        if (!req.headers["sec-fetch-dest"] && /[?&]import\b/.test(req.url ?? "")) {
+        if (
+          !req.headers["sec-fetch-dest"] &&
+          /[?&]import\b/.test(req.url ?? "")
+        ) {
           req.headers["sec-fetch-dest"] = "script";
         }
         next();

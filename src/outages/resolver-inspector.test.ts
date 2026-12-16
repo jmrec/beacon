@@ -42,7 +42,7 @@ describe("ResolverInspector", () => {
   let store: InMemoryOutageStore;
 
   beforeEach(async () => {
-    store = new InMemoryOutageStore({ clock });
+    store = new InMemoryOutageStore();
     await store.savePairs({ pairs, refreshedAt: now });
   });
 

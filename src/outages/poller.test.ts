@@ -62,11 +62,10 @@ function setup(
     advisories?: FakeAdvisories;
     store?: InMemoryOutageStore;
     mapping?: FakeMapping;
-    owner?: string;
   } = {},
 ) {
   const clock = { now: () => NOW };
-  const store = options.store ?? new InMemoryOutageStore({ clock });
+  const store = options.store ?? new InMemoryOutageStore();
   const advisories =
     options.advisories ??
     new FakeAdvisories({
@@ -80,7 +79,6 @@ function setup(
     store,
     clock,
     logger: quiet,
-    owner: options.owner,
   });
   return { poller, store, advisories, mapping };
 }
@@ -161,39 +159,48 @@ describe("OutagePoller.runOnce", () => {
     expect((await store.listGaps(everything))[0].source).toBe("mapping");
   });
 
-  it("does nothing while another poller holds the lock", async () => {
-    const store = new InMemoryOutageStore({ clock: { now: () => NOW } });
-    await store.acquireLock("someone-else", 60_000);
-    const { poller, advisories } = setup({ store });
+  it("skips a poll while the previous one is still running", async () => {
+    const { poller, advisories } = setup();
+    const first = poller.runOnce();
     expect((await poller.runOnce()).ran).toBe(false);
-    expect(advisories.calls).toEqual([]);
+    expect((await first).ran).toBe(true);
+    expect(advisories.calls).toEqual(["this_week", "last_week"]);
+    expect((await poller.runOnce()).ran).toBe(true);
   });
 
-  it("releases the lock after a run, even when the store fails", async () => {
+  it("polls again after a run fails", async () => {
     const { poller, store } = setup();
-    await poller.runOnce();
-    expect(await store.acquireLock("next", 1_000)).toBe(true);
-    await store.releaseLock("next");
-
-    const broken = setup();
-    broken.store.upsertAdvisories = async () => {
+    const upsert = store.upsertAdvisories.bind(store);
+    store.upsertAdvisories = async () => {
       throw new Error("store down");
     };
-    await expect(broken.poller.runOnce()).rejects.toThrow("store down");
-    expect(await broken.store.acquireLock("next", 1_000)).toBe(true);
+    await expect(poller.runOnce()).rejects.toThrow("store down");
+    store.upsertAdvisories = upsert;
+    expect((await poller.runOnce()).ran).toBe(true);
   });
 
-  it("trims advisories older than the retention window", async () => {
+  it("keeps old advisories and gaps across polls", async () => {
     const old = advisory({
       id: 5,
       state: "restored",
       startsAt: new Date("2026-06-01T00:00:00Z"),
       endsAt: new Date("2026-06-01T02:00:00Z"),
     });
-    const advisories = new FakeAdvisories({ this_week: [old] });
-    const { poller, store } = setup({ advisories });
+    const { poller, store } = setup();
+    await store.upsertAdvisories([old]);
+    await store.recordGap({
+      at: new Date("2026-06-01T00:00:00Z"),
+      source: "advisories",
+      reason: "old",
+    });
     await poller.runOnce();
-    expect(await store.listAdvisories(everything)).toEqual([]);
+    await poller.runOnce();
+    expect((await store.listAdvisories(everything)).map((a) => a.id)).toContain(
+      5,
+    );
+    expect((await store.listGaps(everything)).map((g) => g.reason)).toContain(
+      "old",
+    );
   });
 });
 
@@ -275,7 +282,7 @@ describe("OutagePoller area step", () => {
   it("runs after the poll on the fetched advisories and logs failures", async () => {
     const clock = { now: () => NOW };
     const errors: string[] = [];
-    const store = new InMemoryOutageStore({ clock });
+    const store = new InMemoryOutageStore();
     const seen: number[] = [];
     const poller = new OutagePoller({
       advisories: new FakeAdvisories({ this_week: [advisory({ id: 7 })] }),

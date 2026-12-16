@@ -1,7 +1,5 @@
-import { SystemClock } from "../adms/clock.ts";
-import type { Clock } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
-import { advisoryKey, isExpired, isOpen, overlaps } from "./rules.ts";
+import { advisoryKey, isOpen, overlaps } from "./rules.ts";
 import type {
   Gap,
   OutageStore,
@@ -11,17 +9,11 @@ import type {
 } from "./types.ts";
 
 export class InMemoryOutageStore implements OutageStore {
-  private readonly clock: Clock;
   private readonly advisories = new Map<string, Advisory>();
-  private gaps: Gap[] = [];
+  private readonly gaps: Gap[] = [];
   private pairSet: PairSet | null = null;
   private coverageStart: Date | null = null;
   private readonly resolutions = new Map<string, SavedResolution>();
-  private lock: { owner: string; expiresAt: number } | null = null;
-
-  constructor(options: { clock?: Clock } = {}) {
-    this.clock = options.clock ?? new SystemClock();
-  }
 
   async upsertAdvisories(advisories: readonly Advisory[]): Promise<void> {
     for (const advisory of advisories) {
@@ -87,23 +79,5 @@ export class InMemoryOutageStore implements OutageStore {
       if (saved) found.set(key, structuredClone(saved));
     }
     return found;
-  }
-
-  async acquireLock(owner: string, ttlMs: number): Promise<boolean> {
-    const now = this.clock.now().getTime();
-    if (this.lock && this.lock.expiresAt > now) return false;
-    this.lock = { owner, expiresAt: now + ttlMs };
-    return true;
-  }
-
-  async releaseLock(owner: string): Promise<void> {
-    if (this.lock?.owner === owner) this.lock = null;
-  }
-
-  async trim(before: Date): Promise<void> {
-    for (const [key, advisory] of this.advisories) {
-      if (isExpired(advisory, before)) this.advisories.delete(key);
-    }
-    this.gaps = this.gaps.filter((g) => g.at.getTime() >= before.getTime());
   }
 }

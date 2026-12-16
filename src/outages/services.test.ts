@@ -47,7 +47,7 @@ async function addNoBoundaryBarangay(store: InMemoryOutageStore) {
 }
 
 async function seededStore() {
-  const store = new InMemoryOutageStore({ clock });
+  const store = new InMemoryOutageStore();
   const mapping = new BenecoMappingClient({
     url: "http://test.invalid/map",
     fetch: async () =>
@@ -543,7 +543,7 @@ describe("UptimeService", () => {
   });
 
   it("treats time before coverage as no data and excludes it from uptime", async () => {
-    const fresh = new InMemoryOutageStore({ clock });
+    const fresh = new InMemoryOutageStore();
     await fresh.savePairs({
       pairs: (await store.loadPairs())?.pairs ?? [],
       refreshedAt: NOW,
@@ -559,7 +559,7 @@ describe("UptimeService", () => {
   });
 
   it("keeps a known outage visible before coverage began", async () => {
-    const fresh = new InMemoryOutageStore({ clock });
+    const fresh = new InMemoryOutageStore();
     await fresh.extendCoverage(iso("2026-11-27T13:00:00Z"));
     await fresh.upsertAdvisories([
       advisory({
@@ -578,7 +578,7 @@ describe("UptimeService", () => {
   });
 
   it("reports no data and no percentage before any poll", async () => {
-    const empty = new InMemoryOutageStore({ clock });
+    const empty = new InMemoryOutageStore();
     await empty.savePairs({
       pairs: (await store.loadPairs())?.pairs ?? [],
       refreshedAt: NOW,

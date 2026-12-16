@@ -1,4 +1,3 @@
-import Valkey from "iovalkey";
 import { env } from "../env.ts";
 import { llmEnv } from "../resolver/env.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
@@ -11,12 +10,11 @@ import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
 import { ResolverInspector } from "./resolver-inspector.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
+import { SqliteOutageStore } from "./store/sqlite-store.ts";
 import type { OutageStore } from "./store/types.ts";
-import { ValkeyOutageStore } from "./store/valkey-store.ts";
 import { UptimeService } from "./uptime.ts";
 
 interface Runtime {
-  client: Valkey | null;
   store: OutageStore;
   persistent: boolean;
   poller: OutagePoller;
@@ -28,19 +26,14 @@ interface Runtime {
 
 let runtime: Runtime | undefined;
 
-function createStore(): Pick<Runtime, "client" | "store" | "persistent"> {
-  if (env.VALKEY_URL) {
-    const client = new Valkey(env.VALKEY_URL);
-    return {
-      client,
-      store: new ValkeyOutageStore({ client }),
-      persistent: true,
-    };
+function createStore(): Pick<Runtime, "store" | "persistent"> {
+  if (env.SQLITE_FILE) {
+    return { store: new SqliteOutageStore(env.SQLITE_FILE), persistent: true };
   }
   console.warn(
-    "[outages] VALKEY_URL is not set: using an in-memory store, history is lost on restart",
+    "[outages] SQLITE_FILE is not set: using an in-memory store, history is lost on restart",
   );
-  return { client: null, store: new InMemoryOutageStore(), persistent: false };
+  return { store: new InMemoryOutageStore(), persistent: false };
 }
 
 /** The area AI, or nothing when no LLM key is set or it is turned off. */
@@ -64,9 +57,8 @@ function createAreaFallback(store: OutageStore): AreaFallback | undefined {
 
 function getRuntime(): Runtime {
   if (runtime) return runtime;
-  const { client, store, persistent } = createStore();
+  const { store, persistent } = createStore();
   runtime = {
-    client,
     store,
     persistent,
     overlay: new OverlayService({ store }),
@@ -117,7 +109,7 @@ export function startOutagePoller(): { close(): Promise<void> } {
   return {
     async close() {
       await current.poller.stop();
-      await current.client?.quit();
+      if (current.store instanceof SqliteOutageStore) current.store.close();
       runtime = undefined;
     },
   };

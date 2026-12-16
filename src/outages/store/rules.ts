@@ -19,9 +19,3 @@ export function overlaps(advisory: Advisory, range: TimeRange): boolean {
     (typeof end === "number" ? end : end.getTime()) >= range.from.getTime()
   );
 }
-
-export function isExpired(advisory: Advisory, before: Date): boolean {
-  if (isOpen(advisory)) return false;
-  const last = advisory.endsAt ?? advisory.startsAt;
-  return !last || last.getTime() < before.getTime();
-}
