@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Gazetteer } from "../outages/areas/matcher.ts";
+import type { AreaTask } from "./area-types.ts";
+
+const chat = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/ai", () => ({ chat }));
+vi.mock("./llm-client.ts", () => ({
+  createLlmAdapter: () => ({}),
+  createLlmModelOptions: () => ({}),
+  getActiveLlm: () => ({ provider: "test", model: "test" }),
+}));
+
+const { resolveArea } = await import("./resolver.ts");
+
+const gazetteer: Gazetteer = {
+  municipalities: [
+    {
+      id: 1401102,
+      name: "Baguio City",
+      pcode: "PH1401102",
+      barangays: [
+        { id: 14, name: "Asin Road", pcode: "PH1401102002", feeders: ["F3"] },
+      ],
+    },
+  ],
+  aliases: {},
+};
+
+const task: AreaTask = {
+  key: "u-1",
+  kind: "unscheduled",
+  outageId: 1,
+  text: "Baguio City: Asin Road",
+  feeder: "F3",
+};
+
+const answer = (id: number, mention: string) => ({
+  municipalities: [
+    {
+      id: 1401102,
+      name: "Baguio City",
+      confidence: "high",
+      scope: {
+        kind: "included",
+        barangays: [
+          {
+            id,
+            name: "Asin Road",
+            mention,
+            confidence: "high",
+            scope: { kind: "whole" },
+          },
+        ],
+      },
+    },
+  ],
+  unresolved: [],
+});
+
+const prompts = () =>
+  chat.mock.calls.map(([options]) => options.messages[0].content as string);
+
+describe("resolveArea", () => {
+  beforeEach(() => chat.mockReset());
+
+  it("resends with the failed checks and keeps the corrected answer", async () => {
+    chat
+      .mockResolvedValueOnce(answer(777, "Asin Road"))
+      .mockResolvedValueOnce(answer(14, "Asin Road"));
+
+    const { resolution, metrics } = await resolveArea(task, gazetteer);
+
+    expect(metrics.attempts).toBe(2);
+    expect(prompts()[1]).toContain("Asin Road: is not in the gazetteer");
+    expect(resolution.unresolved).toEqual([]);
+    expect(resolution.municipalities[0].scope).toMatchObject({
+      barangays: [{ id: 14 }],
+    });
+  });
+
+  it("gives up as unresolved once the retries run out", async () => {
+    chat.mockResolvedValue(answer(14, "Session Road"));
+
+    const { resolution, metrics } = await resolveArea(task, gazetteer);
+
+    // LLM_MAX_VALIDATION_RETRIES defaults to 2: one try plus two retries.
+    expect(metrics.attempts).toBe(3);
+    expect(resolution.municipalities).toEqual([]);
+    expect(resolution.unresolved).toEqual(["Asin Road"]);
+  });
+});

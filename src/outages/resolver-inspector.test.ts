@@ -130,15 +130,8 @@ describe("ResolverInspector", () => {
     let usedModel: string | undefined;
     const answer: ResolveSingleResult = {
       resolution: {
-        municipalities: [
-          {
-            id: 999,
-            name: "Atlantis",
-            confidence: "high",
-            scope: { kind: "whole" },
-          },
-        ],
-        unresolved: [],
+        municipalities: [],
+        unresolved: ["Atlantis"],
       },
       metrics: { attempts: 1, tokens: 10, reasoningTokens: 0, cost: 0 },
       durationMs: 5,

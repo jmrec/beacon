@@ -24,12 +24,30 @@ const gazetteer: Gazetteer = {
         },
       ],
     },
+    {
+      id: 1401103,
+      name: "La Trinidad",
+      pcode: "PH1401103",
+      barangays: [
+        {
+          id: 20,
+          name: "Poblacion",
+          pcode: "PH1401103001",
+          feeders: ["FEEDER_03"],
+        },
+      ],
+    },
   ],
   aliases: {},
 };
 
 const baguio = (
-  barangays: Array<{ id: number; name: string; pcode?: string }>,
+  barangays: Array<{
+    id: number;
+    name: string;
+    mention?: string;
+    pcode?: string;
+  }>,
   kind: "included" | "excluded" = "included",
 ): AreaResolution => ({
   municipalities: [
@@ -51,24 +69,100 @@ const baguio = (
   unresolved: [],
 });
 
+const task = { text: "Baguio City: Asin Road, Irisan", feeder: "FEEDER_03" };
+const asin = {
+  id: 14,
+  name: "asin",
+  mention: "Asin Road",
+  pcode: "PH1401102002",
+};
+
 describe("checkResolution", () => {
-  it("uses the gazetteer's names and keeps known barangays", () => {
-    const checked = checkResolution(
-      baguio([{ id: 14, name: "asin", pcode: "PH1401102002" }]),
+  it("keeps a correct answer and uses the gazetteer's names", () => {
+    const { resolution, failures } = checkResolution(
+      baguio([asin]),
       gazetteer,
-      "FEEDER_03",
+      task,
     );
-    const [city] = checked.municipalities;
-    expect(city.name).toBe("Baguio City");
-    expect(city.scope).toMatchObject({
+    expect(failures).toEqual([]);
+    expect(resolution.municipalities[0].name).toBe("Baguio City");
+    expect(resolution.municipalities[0].scope).toMatchObject({
       kind: "included",
       barangays: [{ name: "Asin Road", confidence: "high" }],
     });
-    expect(checked.unresolved).toEqual([]);
+    expect(resolution.unresolved).toEqual([]);
   });
 
-  it("moves places the gazetteer does not list to unresolved", () => {
-    const checked = checkResolution(
+  it("rejects a barangay that is not in the gazetteer", () => {
+    const { resolution, failures } = checkResolution(
+      baguio([
+        { id: 777, name: "Made Up", mention: "Asin Road", pcode: "PH0" },
+      ]),
+      gazetteer,
+      task,
+    );
+    expect(failures).toEqual([
+      { name: "Made Up", reason: "is not in the gazetteer" },
+    ]);
+    expect(resolution.municipalities).toEqual([]);
+    expect(resolution.unresolved).toEqual(["Made Up"]);
+  });
+
+  it("rejects a barangay named under the wrong municipality", () => {
+    const { failures } = checkResolution(
+      baguio([{ id: 20, name: "Poblacion", mention: "Asin Road" }]),
+      gazetteer,
+      task,
+    );
+    expect(failures).toEqual([
+      { name: "Poblacion", reason: "is not in Baguio City" },
+    ]);
+  });
+
+  it("rejects a barangay the feeder does not serve", () => {
+    const { resolution, failures } = checkResolution(
+      baguio([{ id: 15, name: "Irisan", mention: "Irisan" }]),
+      gazetteer,
+      task,
+    );
+    expect(failures).toEqual([
+      { name: "Irisan", reason: "is not served by feeder FEEDER_03" },
+    ]);
+    expect(resolution.unresolved).toEqual(["Irisan"]);
+  });
+
+  it("skips the feeder check when the feeder is unmapped", () => {
+    const { failures } = checkResolution(
+      baguio([{ id: 15, name: "Irisan", mention: "Irisan" }]),
+      gazetteer,
+      { ...task, feeder: "FEEDER_99" },
+    );
+    expect(failures).toEqual([]);
+  });
+
+  it("rejects a mention that is not in the text, ignoring case and punctuation", () => {
+    const loose = checkResolution(
+      baguio([{ ...asin, mention: "ASIN-road" }]),
+      gazetteer,
+      task,
+    );
+    expect(loose.failures).toEqual([]);
+
+    const { failures } = checkResolution(
+      baguio([{ ...asin, mention: "Session Road" }]),
+      gazetteer,
+      task,
+    );
+    expect(failures).toEqual([
+      {
+        name: "asin",
+        reason: '"Session Road" does not appear in the notice text',
+      },
+    ]);
+  });
+
+  it("moves unknown municipalities to unresolved", () => {
+    const { resolution, failures } = checkResolution(
       {
         municipalities: [
           {
@@ -77,33 +171,22 @@ describe("checkResolution", () => {
             confidence: "high",
             scope: { kind: "whole" },
           },
-          ...baguio([{ id: 777, name: "Made Up", pcode: "PH0" }])
-            .municipalities,
         ],
         unresolved: ["Zzyzx"],
       },
       gazetteer,
+      task,
     );
-    expect(checked.municipalities).toEqual([]);
-    expect(checked.unresolved).toEqual(["Zzyzx", "Atlantis", "Made Up"]);
-  });
-
-  it("lowers confidence for barangays off the notice's feeder", () => {
-    const checked = checkResolution(
-      baguio([{ id: 15, name: "Irisan" }]),
-      gazetteer,
-      "FEEDER_03",
-    );
-    expect(checked.municipalities[0].scope).toMatchObject({
-      barangays: [{ name: "Irisan", confidence: "low" }],
-    });
+    expect(failures).toEqual([]);
+    expect(resolution.unresolved).toEqual(["Zzyzx", "Atlantis"]);
   });
 
   it("treats an exclusion list that lost every barangay as the whole city", () => {
-    const checked = checkResolution(
-      baguio([{ id: 777, name: "Made Up" }], "excluded"),
+    const { resolution } = checkResolution(
+      baguio([{ id: 777, name: "Made Up", mention: "Asin" }], "excluded"),
       gazetteer,
+      task,
     );
-    expect(checked.municipalities[0].scope).toEqual({ kind: "whole" });
+    expect(resolution.municipalities[0].scope).toEqual({ kind: "whole" });
   });
 });

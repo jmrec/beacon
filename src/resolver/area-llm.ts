@@ -49,6 +49,9 @@ export type BarangayScopeWire = z.infer<typeof BarangayScopeWireSchema>;
 export const BarangayAffectWireSchema = z.object({
   id: z.number().int().describe("beneco.barangays.id"),
   name: z.string(),
+  mention: z
+    .string()
+    .describe("The words in the notice text that named this barangay"),
   pcode: z.string().optional().describe("Philippine barangay code, if any"),
   confidence,
   scope: BarangayScopeWireSchema,
