@@ -7,7 +7,7 @@ import {
   encodeAdvisory,
   encodeResolution,
 } from "./codec.ts";
-import { indexScore, overlaps } from "./rules.ts";
+import { isOpen } from "./rules.ts";
 import type {
   Gap,
   GapSource,
@@ -22,11 +22,13 @@ CREATE TABLE IF NOT EXISTS advisories (
   kind TEXT NOT NULL,
   id INTEGER NOT NULL,
   state TEXT NOT NULL,
-  starts_at INTEGER NOT NULL,
+  starts_at INTEGER,
+  ends_at INTEGER,
   data TEXT NOT NULL,
   PRIMARY KEY (kind, id)
 );
 CREATE INDEX IF NOT EXISTS advisories_starts_at ON advisories (starts_at);
+CREATE INDEX IF NOT EXISTS advisories_ends_at ON advisories (ends_at);
 CREATE INDEX IF NOT EXISTS advisories_state ON advisories (state);
 CREATE TABLE IF NOT EXISTS pairs (
   feeder TEXT NOT NULL,
@@ -51,7 +53,11 @@ export class SqliteOutageStore implements OutageStore {
   private readonly db: DatabaseSync;
 
   constructor(file: string) {
-    this.db = new DatabaseSync(file);
+    try {
+      this.db = new DatabaseSync(file);
+    } catch (error) {
+      throw new Error(`Cannot open SQLITE_FILE "${file}"`, { cause: error });
+    }
     this.db.exec("PRAGMA journal_mode = WAL");
     this.db.exec(SCHEMA);
   }
@@ -62,27 +68,35 @@ export class SqliteOutageStore implements OutageStore {
 
   async upsertAdvisories(advisories: readonly Advisory[]): Promise<void> {
     const insert = this.db.prepare(
-      `INSERT INTO advisories (kind, id, state, starts_at, data)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO advisories (kind, id, state, starts_at, ends_at, data)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (kind, id) DO UPDATE SET
          state = excluded.state,
          starts_at = excluded.starts_at,
+         ends_at = excluded.ends_at,
          data = excluded.data`,
     );
     this.transaction(() => {
       for (const a of advisories) {
-        insert.run(a.kind, a.id, a.state, indexScore(a), encodeAdvisory(a));
+        // An advisory with no end stays open-ended while ongoing (same rule as rules.ts overlaps).
+        const startsAt = a.startsAt?.getTime() ?? null;
+        const endsAt =
+          a.endsAt?.getTime() ??
+          (isOpen(a) ? Number.MAX_SAFE_INTEGER : startsAt);
+        insert.run(a.kind, a.id, a.state, startsAt, endsAt, encodeAdvisory(a));
       }
     });
   }
 
   async listAdvisories(range: TimeRange): Promise<Advisory[]> {
     const rows = this.db
-      .prepare("SELECT data FROM advisories WHERE starts_at <= ?")
-      .all(range.to.getTime()) as { data: string }[];
-    return rows
-      .map((row) => decodeAdvisory(row.data))
-      .filter((a) => overlaps(a, range));
+      .prepare(
+        `SELECT data FROM advisories
+         WHERE (starts_at IS NULL AND state = 'ongoing')
+            OR (starts_at <= ? AND ends_at >= ?)`,
+      )
+      .all(range.to.getTime(), range.from.getTime()) as { data: string }[];
+    return rows.map((row) => decodeAdvisory(row.data));
   }
 
   async listOpenAdvisories(): Promise<Advisory[]> {
@@ -120,10 +134,14 @@ export class SqliteOutageStore implements OutageStore {
   }
 
   async extendCoverage(from: Date): Promise<void> {
-    const current = await this.loadCoverageStart();
-    if (!current || from < current) {
-      this.setMeta("coverage_start", from.toISOString());
-    }
+    // One statement, so concurrent calls cannot move it later; ISO UTC strings compare in time order.
+    this.db
+      .prepare(
+        `INSERT INTO meta (key, value) VALUES ('coverage_start', ?)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value
+         WHERE excluded.value < meta.value`,
+      )
+      .run(from.toISOString());
   }
 
   async loadCoverageStart(): Promise<Date | null> {

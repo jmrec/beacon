@@ -17,6 +17,7 @@ import { UptimeService } from "./uptime.ts";
 interface Runtime {
   store: OutageStore;
   persistent: boolean;
+  close(): void;
   poller: OutagePoller;
   overlay: OverlayService;
   feed: OutageFeedService;
@@ -26,14 +27,15 @@ interface Runtime {
 
 let runtime: Runtime | undefined;
 
-function createStore(): Pick<Runtime, "store" | "persistent"> {
+function createStore(): Pick<Runtime, "store" | "persistent" | "close"> {
   if (env.SQLITE_FILE) {
-    return { store: new SqliteOutageStore(env.SQLITE_FILE), persistent: true };
+    const store = new SqliteOutageStore(env.SQLITE_FILE);
+    return { store, persistent: true, close: () => store.close() };
   }
   console.warn(
     "[outages] SQLITE_FILE is not set: using an in-memory store, history is lost on restart",
   );
-  return { store: new InMemoryOutageStore(), persistent: false };
+  return { store: new InMemoryOutageStore(), persistent: false, close() {} };
 }
 
 /** The area AI, or nothing when no LLM key is set or it is turned off. */
@@ -57,10 +59,11 @@ function createAreaFallback(store: OutageStore): AreaFallback | undefined {
 
 function getRuntime(): Runtime {
   if (runtime) return runtime;
-  const { store, persistent } = createStore();
+  const { store, persistent, close } = createStore();
   runtime = {
     store,
     persistent,
+    close,
     overlay: new OverlayService({ store }),
     feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
@@ -109,7 +112,7 @@ export function startOutagePoller(): { close(): Promise<void> } {
   return {
     async close() {
       await current.poller.stop();
-      if (current.store instanceof SqliteOutageStore) current.store.close();
+      current.close();
       runtime = undefined;
     },
   };

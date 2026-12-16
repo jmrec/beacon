@@ -63,12 +63,18 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
         endsAt: at("2026-12-01T09:00:00Z"),
       }),
       advisory({ id: 5, startsAt: null, endsAt: null }),
+      advisory({
+        id: 6,
+        startsAt: at("2026-11-22T00:00:00Z"),
+        endsAt: at("2026-11-25T00:00:00Z"),
+      }),
+      advisory({ id: 7, state: "ongoing", startsAt: null, endsAt: null }),
     ]);
     const found = await store.listAdvisories({
       from: at("2026-11-23T00:00:00Z"),
       to: at("2026-11-24T00:00:00Z"),
     });
-    expect(found.map((a) => a.id).sort()).toEqual([1, 3]);
+    expect(found.map((a) => a.id).sort()).toEqual([1, 3, 6, 7]);
   });
 
   it("keeps unscheduled and scheduled ids apart", async () => {
@@ -95,6 +101,29 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     });
     expect(found).toEqual(original);
     expect(found.startsAt).toBeInstanceOf(Date);
+  });
+
+  it("round-trips restoredAheadAt", async () => {
+    const original = advisory({
+      id: 1,
+      restoredAheadAt: at("2026-11-23T02:00:00Z"),
+    });
+    await store.upsertAdvisories([original]);
+    const [found] = await store.listAdvisories({
+      from: at("2026-11-01T00:00:00Z"),
+      to: at("2026-12-01T00:00:00Z"),
+    });
+    expect(found).toEqual(original);
+    expect(found.restoredAheadAt).toBeInstanceOf(Date);
+  });
+
+  it("moves coverage only earlier under concurrent calls", async () => {
+    await Promise.all([
+      store.extendCoverage(at("2026-11-20T00:00:00Z")),
+      store.extendCoverage(at("2026-11-25T00:00:00Z")),
+      store.extendCoverage(at("2026-11-22T00:00:00Z")),
+    ]);
+    expect(await store.loadCoverageStart()).toEqual(at("2026-11-20T00:00:00Z"));
   });
 
   it("tracks open advisories and updates them when restored", async () => {
@@ -218,6 +247,12 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     );
     expect(await store.listGaps(everything)).toHaveLength(1);
   });
+});
+
+it("fails clearly when the file cannot be opened", () => {
+  expect(() => new SqliteOutageStore("/no/such/dir/beacon.db")).toThrow(
+    '"/no/such/dir/beacon.db"',
+  );
 });
 
 it("keeps data in a file across opens, in WAL mode", async () => {

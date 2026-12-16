@@ -127,8 +127,7 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 | Release        | Requirements                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------ |
 | Current        | FR-001 – FR-009, FR-011 – FR-041 (except FR-028, retired), FR-059 – FR-061, all usability and performance requirements except UR-006 and PR-005 |
-| Current        | SQLite store: FR-010, DBR-001 – DBR-009, INT-08 |
-| Next (planned) | Daily off-server copy of the database file: DBR-010 |
+| Next (planned) | SQLite store: FR-010, DBR-001 – DBR-010, INT-08 (the current code uses Valkey and deletes history after 90 days) |
 | Next (planned) | Area resolution: FR-042 – FR-058, UR-006, PR-005, DBR-011, DBR-012, INT-09. Partly built: the overlay already runs the code matcher on each read and shades only the named barangays when it understands the whole text (FR-044, FR-054), else the feeder (FR-055, not yet marked approximate). No storage, no AI yet. |
 | Future         | Multi-cooperative support (out of this document's scope)                                         |
 
@@ -276,13 +275,15 @@ The system shall mark a stored ongoing advisory as `withdrawn` when it is absent
 - **Dependencies:** FR-001, FR-005
 - **Verification Method:** Test
 
-#### FR-010 — History retention
+#### FR-010 — History retention (planned)
 
 The system shall never delete a stored advisory or gap.
 
 - **Priority:** Medium
 - **Dependencies:** DBR-001, DBR-003
 - **Verification Method:** Test
+
+> ⚠️ Quality issue: Correct — the current poller deletes completed advisories and gaps after 90 days; until FR-010 is built, that history is lost.
 
 FR-028 (ongoing advisory protection) is retired: FR-010 now covers every advisory.
 
