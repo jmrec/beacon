@@ -4,6 +4,9 @@ import type { AreaTask } from "./area-types.ts";
 
 const chat = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/ai", () => ({ chat }));
+vi.mock("./env.ts", () => ({
+  llmEnv: { LLM_MAX_VALIDATION_RETRIES: 2 },
+}));
 vi.mock("./llm-client.ts", () => ({
   createLlmAdapter: () => ({}),
   createLlmModelOptions: () => ({}),
@@ -83,9 +86,25 @@ describe("resolveArea", () => {
 
     const { resolution, metrics } = await resolveArea(task, gazetteer);
 
-    // LLM_MAX_VALIDATION_RETRIES defaults to 2: one try plus two retries.
+    // One try plus two retries.
     expect(metrics.attempts).toBe(3);
     expect(resolution.municipalities).toEqual([]);
+    expect(resolution.unresolved).toEqual(["Asin Road"]);
+  });
+
+  it("counts schema failures and check failures against one budget", async () => {
+    chat
+      .mockRejectedValueOnce(
+        new Error("structured-output-validation-failed: bad shape"),
+      )
+      .mockResolvedValueOnce(answer(777, "Asin Road"))
+      .mockResolvedValueOnce(answer(777, "Asin Road"))
+      .mockResolvedValueOnce(answer(14, "Asin Road"));
+
+    const { resolution, metrics } = await resolveArea(task, gazetteer);
+
+    expect(metrics.attempts).toBe(3);
+    expect(chat).toHaveBeenCalledTimes(3);
     expect(resolution.unresolved).toEqual(["Asin Road"]);
   });
 });

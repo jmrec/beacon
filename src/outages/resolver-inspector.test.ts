@@ -126,7 +126,7 @@ describe("ResolverInspector", () => {
     expect(report.ai).toBeNull();
   });
 
-  it("checks the AI answer and passes the model through without saving", async () => {
+  it("passes the model through to the AI and does not save the answer", async () => {
     let usedModel: string | undefined;
     const answer: ResolveSingleResult = {
       resolution: {

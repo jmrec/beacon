@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Gazetteer } from "../outages/areas/matcher.ts";
 import type { AreaResolution } from "./area-types.ts";
 import { checkResolution } from "./check.ts";
+import { mergeResolutions } from "./merge.ts";
 
 const gazetteer: Gazetteer = {
   municipalities: [
@@ -159,6 +160,48 @@ describe("checkResolution", () => {
         reason: '"Session Road" does not appear in the notice text',
       },
     ]);
+  });
+
+  it("rejects a mention that is empty once punctuation is stripped", () => {
+    for (const mention of ["", "-", "()"]) {
+      const { failures } = checkResolution(
+        baguio([{ ...asin, mention }]),
+        gazetteer,
+        task,
+      );
+      expect(failures).toHaveLength(1);
+    }
+  });
+
+  it("matches a decomposed accent against a composed one", () => {
+    const { failures } = checkResolution(
+      baguio([{ ...asin, mention: "Nin\u0303o" }]),
+      gazetteer,
+      { ...task, text: "Baguio City: Ni\u00f1o" },
+    );
+    expect(failures).toEqual([]);
+  });
+
+  it("needs a whole word, not part of another", () => {
+    const { failures } = checkResolution(
+      baguio([{ ...asin, mention: "Asin" }]),
+      gazetteer,
+      { ...task, text: "Baguio City: Pasing" },
+    );
+    expect(failures).toHaveLength(1);
+  });
+
+  it("passes an answer saved before mentions existed, and it still merges", () => {
+    const saved = baguio([
+      { id: 14, name: "Asin Road", pcode: "PH1401102002" },
+    ]);
+    const { resolution, failures } = checkResolution(saved, gazetteer, task);
+    expect(failures).toEqual([]);
+    const merged = mergeResolutions(
+      { municipalities: [], unresolved: ["Zzyzx"] },
+      resolution,
+    );
+    expect(merged.municipalities).toHaveLength(1);
   });
 
   it("moves unknown municipalities to unresolved", () => {

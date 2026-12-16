@@ -128,8 +128,6 @@ export class ResolverInspector {
       return {
         ok: true as const,
         model: active,
-        // Checks now run inside resolve(); the dev page still reads both.
-        raw: checked,
         checked,
         merged: mergeResolutions(rules, checked),
         metrics: answer.metrics,

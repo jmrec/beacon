@@ -51,6 +51,7 @@ export const BarangayAffectWireSchema = z.object({
   name: z.string(),
   mention: z
     .string()
+    .min(1)
     .describe("The words in the notice text that named this barangay"),
   pcode: z.string().optional().describe("Philippine barangay code, if any"),
   confidence,

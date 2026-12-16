@@ -10,6 +10,7 @@ const findIn = <T extends { id: number; pcode?: string }>(
 
 const normalize = (text: string) =>
   text
+    .normalize("NFC")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -33,13 +34,20 @@ export function checkResolution(
   const unresolved = [...resolution.unresolved];
   const failures: CheckFailure[] = [];
   const municipalities: MunicipalityAffect[] = [];
-  const text = normalize(task.text);
+  // Padded so a whole word is needed: "asin" is not in "pasing".
+  const text = ` ${normalize(task.text)} `;
   // An unmapped feeder says nothing about which barangays it serves.
+  const { feeder } = task;
   const feederMapped =
-    !!task.feeder &&
+    !!feeder &&
     gazetteer.municipalities.some((m) =>
-      m.barangays.some((b) => b.feeders.includes(task.feeder as string)),
+      m.barangays.some((b) => b.feeders.includes(feeder)),
     );
+
+  const isInText = (mention: string) => {
+    const words = normalize(mention);
+    return words !== "" && text.includes(` ${words} `);
+  };
 
   for (const affect of resolution.municipalities) {
     const known = findIn(gazetteer.municipalities, affect);
@@ -64,11 +72,10 @@ export function checkResolution(
         ? gazetteer.municipalities.some((m) => findIn(m.barangays, barangay))
           ? `is not in ${known.name}`
           : "is not in the gazetteer"
-        : barangay.mention !== undefined &&
-            !text.includes(normalize(barangay.mention))
+        : barangay.mention !== undefined && !isInText(barangay.mention)
           ? `"${barangay.mention}" does not appear in the notice text`
-          : feederMapped && !match.feeders.includes(task.feeder as string)
-            ? `is not served by feeder ${task.feeder}`
+          : feederMapped && !match.feeders.includes(feeder as string)
+            ? `is not served by feeder ${feeder}`
             : null;
       if (!match || reason) {
         failures.push({ name: barangay.name, reason: reason as string });
