@@ -77,11 +77,9 @@ export class OverlayService {
         };
         const merged = mergeResolutions(rules, ai.resolution);
         if (merged.municipalities.length > 0) {
-          const known = new Set(barangayPcodes(rules));
-          const aiPcodes = barangayPcodes(merged).filter((p) => !known.has(p));
           return {
             ...fromResolution(advisory, merged, flags, "ai"),
-            aiPcodes,
+            aiPcodes: aiAdded(rules, merged),
           };
         }
       }
@@ -95,12 +93,25 @@ export class OverlayService {
   }
 }
 
-function barangayPcodes(resolution: AreaResolution): Pcode[] {
-  return resolution.municipalities.flatMap((m) =>
-    m.scope.kind === "included"
-      ? m.scope.barangays.flatMap((b) => (b.pcode ? [b.pcode] : []))
-      : [],
-  );
+/** Pcodes in `merged` the rules did not read: new barangays, new or widened municipalities. */
+function aiAdded(rules: AreaResolution, merged: AreaResolution): Pcode[] {
+  const before = new Map(rules.municipalities.map((m) => [m.pcode, m]));
+  const known = new Set(rules.municipalities.flatMap((m) => includedPcodes(m)));
+  const added: Pcode[] = [];
+  for (const m of merged.municipalities) {
+    const old = m.pcode ? before.get(m.pcode) : undefined;
+    if (m.pcode && (!old || old.scope.kind !== m.scope.kind)) {
+      added.push(m.pcode);
+    }
+    for (const p of includedPcodes(m)) if (!known.has(p)) added.push(p);
+  }
+  return added;
+}
+
+function includedPcodes(m: MunicipalityAffect): Pcode[] {
+  return m.scope.kind === "included"
+    ? m.scope.barangays.flatMap((b) => (b.pcode ? [b.pcode] : []))
+    : [];
 }
 
 function wasDowntime(advisory: Advisory, now: Date): boolean {
@@ -157,7 +168,6 @@ function fromResolution(
     municipalities,
     unresolved,
     placedBy,
-    aiPcodes: [],
     ...flags,
   };
 }
@@ -215,7 +225,6 @@ function toOutcome(
     municipalities,
     unresolved,
     placedBy: "feeder",
-    aiPcodes: [],
     ...flags,
   };
 }

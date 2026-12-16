@@ -25,6 +25,7 @@ import {
   affectedAreasOf,
   affectedPcodesOf,
   areaLevelOf,
+  areaNote,
   outagesAffecting,
   pushNode,
   type SheetNode,
@@ -67,13 +68,13 @@ interface AffectedAreaRow {
 /** Short tag on an outage row; the outage view says it in full. */
 const PLACED_TAG: Record<PlacedBy, string | null> = {
   rules: null,
-  ai: "Placed by AI",
+  ai: "AI-matched",
   feeder: "Approximate · whole feeder",
 };
 
 const PLACED_NOTE: Record<PlacedBy, string | null> = {
   rules: null,
-  ai: "Areas marked AI-matched were placed by AI from the notice text and may be wrong.",
+  ai: "Areas marked AI-matched were read by AI from the notice and may be wrong.",
   feeder:
     "Approximate: the notice's areas couldn't be read, so every barangay on its feeder is shown.",
 };
@@ -108,7 +109,7 @@ const outageColumns = outageHelper.columns([
           {row.original.area}
         </span>
         {row.original.schedule || PLACED_TAG[row.original.outage.placedBy] ? (
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="break-words text-xs text-muted-foreground">
             {[row.original.schedule, PLACED_TAG[row.original.outage.placedBy]]
               .filter(Boolean)
               .join(" · ")}
@@ -136,7 +137,7 @@ const areaColumns = areaHelper.columns([
       return (
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium">{area.name}</span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="break-words text-[11px] text-muted-foreground">
             {[area.context, area.whole ? "Whole" : "Partial", area.note]
               .filter(Boolean)
               .join(" · ")}
@@ -332,12 +333,7 @@ export default function AreaSheet({
       name: a.name,
       context: a.context,
       whole: a.whole,
-      note:
-        outageFocus.placedBy === "feeder"
-          ? "Approximate"
-          : a.pcode && outageFocus.aiPcodes.includes(a.pcode)
-            ? "AI-matched"
-            : undefined,
+      note: areaNote(outageFocus, a),
     }));
   }, [outageFocus, activeLevel]);
 

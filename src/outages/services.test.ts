@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { MunicipalityAffect } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import mappingFixture from "./adms/fixtures/barangay-mapping.json";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
@@ -108,6 +109,13 @@ describe("OverlayService", () => {
               kind: "included",
               barangays: [
                 {
+                  id: 2,
+                  name: "Asin",
+                  pcode: "PH1401102002",
+                  confidence: "high",
+                  scope: { kind: "whole" },
+                },
+                {
                   id: 61,
                   name: "Irisan",
                   pcode: "PH1401102050",
@@ -137,6 +145,42 @@ describe("OverlayService", () => {
     expect(outage.aiPcodes).toEqual(["PH1401102050"]);
   });
 
+  it("marks municipalities the AI added or widened, and not names both read", async () => {
+    const area = "Baguio City: Asin, Zzyzx Heights";
+    await store.upsertAdvisories([advisory({ id: 18, area })]);
+    const aiMun = (
+      id: number,
+      pcode: string,
+      scope: MunicipalityAffect["scope"],
+    ): MunicipalityAffect => ({
+      id,
+      name: "AI town",
+      pcode,
+      confidence: "high",
+      scope,
+    });
+    await store.saveResolution({
+      key: resolutionKey(area, "FEEDER_03"),
+      resolution: {
+        municipalities: [
+          aiMun(1401102, "PH1401102", { kind: "whole" }),
+          aiMun(1401199, "PH1401199", { kind: "whole" }),
+        ],
+        unresolved: [],
+      },
+      provider: "openrouter",
+      model: "openai/gpt-6-luna",
+      attempts: 1,
+      tokens: 1000,
+      cost: 0,
+      durationMs: 1000,
+      resolvedAt: NOW,
+    });
+    const [outage] = await overlay.getOverlay("today");
+    expect(outage.placedBy).toBe("ai");
+    expect(outage.aiPcodes).toEqual(["PH1401102", "PH1401199"]);
+  });
+
   it("marks how each outage was placed", async () => {
     await store.upsertAdvisories([
       advisory({ id: 16, area: "Baguio City: Asin" }),
@@ -154,7 +198,7 @@ describe("OverlayService", () => {
       advisory({ id: 17, area: "Baguio City: Asin, Zzyzx Heights" }),
     ]);
     const overlays = await overlay.getOverlay("today");
-    expect(overlays.map((o) => o.aiPcodes)).toEqual([[], []]);
+    expect(overlays.map((o) => o.aiPcodes)).toEqual([undefined, undefined]);
   });
 
   it("shades only the barangays named in the area text", async () => {
