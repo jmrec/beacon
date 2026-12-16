@@ -1,42 +1,4 @@
 model {
-  extend beacon {
-    sqlite = database "SQLite" {
-      #planned
-      technology "SQLite · WAL · one file on a volume"
-      description '''
-        Replaces Valkey. Tables for advisories (indexed by start time and
-        status), feeder–barangay pairs, gaps, and coverage. History is never
-        deleted. Single server copy only; a daily copy of the file is saved
-        off the server.
-      '''
-    }
-  }
-
-  beacon.server.poller -> beacon.sqlite "upsert advisories, pairs, gaps, coverage" {
-    style {
-      line dashed
-      color muted
-    }
-  }
-  beacon.server.feed -> beacon.sqlite "read advisories" {
-    style {
-      line dashed
-      color muted
-    }
-  }
-  beacon.server.overlayFn -> beacon.sqlite "read advisories, pairs" {
-    style {
-      line dashed
-      color muted
-    }
-  }
-  beacon.server.uptimeFn -> beacon.sqlite "read advisories, pairs, gaps, coverage" {
-    style {
-      line dashed
-      color muted
-    }
-  }
-
   extend beacon.server {
     coopSource = component "Cooperative source" {
       #planned
@@ -119,15 +81,6 @@ model {
 }
 
 views "Target" {
-  view sqlite-store {
-    title "Planned: SQLite store"
-    description "One SQLite file replaces Valkey; history is kept instead of trimmed."
-    include beacon.server.poller, beacon.server.feed, beacon.server.overlayFn, beacon.server.uptimeFn
-    include beacon.sqlite
-    exclude * -> * where tag is #overview
-    autoLayout LeftRight
-  }
-
   view area-resolution {
     title "Planned: area resolution"
     description "Code matcher first; the LLM only sees names the code cannot match, and every answer is checked in code."

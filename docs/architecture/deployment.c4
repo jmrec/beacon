@@ -2,15 +2,12 @@ deployment {
   environment production {
     zone app {
       host dockerHost {
-        description "Node 24 container built from the Dockerfile and run by Compose. It serves the built client and the server functions."
+        description "Node 24 container built from the Dockerfile and run by Compose. It serves the built client and the server functions, and keeps the SQLite file on a named volume."
         web = instanceOf beacon.web
         server = instanceOf beacon.server
+        db = instanceOf beacon.sqlite
       }
 
-      host valkeyHost {
-        description "Valkey container from Compose, AOF on, with a data volume."
-        cache = instanceOf beacon.valkey
-      }
     }
 
     zone external {
@@ -26,7 +23,7 @@ deployment {
 views {
   deployment view deployment-production {
     title "Production deployment (current)"
-    description "One Node container with the poller, a Valkey container, and external APIs. Boundary tiles are a static PMTiles file read by the browser."
+    description "One Node container with the poller and the SQLite file on a volume, and external APIs. Boundary tiles are a static PMTiles file read by the browser."
     include production.**
     autoLayout LeftRight
   }

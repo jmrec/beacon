@@ -16,12 +16,12 @@ model {
       places each advisory on the barangays named in its area text (read by
       the code matcher, with saved AI answers for the names it cannot read,
       or else every barangay on its feeder),
-      keeps the history in Valkey, and renders it on a MapLibre map and an
+      keeps the history in SQLite, and renders it on a MapLibre map and an
       AG Grid list.
 
       After each poll, the LLM resolver is asked in the background about the
       names the code matcher cannot read; its checked answers are saved in
-      Valkey, and the map adds them to the matcher's reading.
+      SQLite, and the map adds them to the matcher's reading.
     '''
 
     web = container "Web app" {
@@ -172,9 +172,9 @@ model {
       }
 
       poller = component "Poller" {
-        technology "interval · Valkey lock"
+        technology "interval · one poll at a time"
         description '''
-          Every 5 minutes, once across instances: fetch the this_week and
+          Every 5 minutes, fetch the this_week and
           last_week advisories, refresh the feeder–barangay pairs daily,
           withdraw ongoing advisories that vanished from
           the feeds, record gaps on failures, and trim past 90 days. Then,
@@ -268,15 +268,15 @@ model {
       }
     }
 
-    valkey = database "Valkey" {
-      technology "Valkey · AOF persistence"
+    sqlite = database "SQLite" {
+      technology "SQLite (node:sqlite) · WAL · one file on a volume"
       description '''
-        `advisory:{kind}:{id}` with an `advisories:index` sorted set by start
-        and an `advisories:open` set, plus `pairs`, `gaps`,
-        `coverage:start`, a `lock`, and a `resolutions` hash of saved AI
-        answers keyed by a hash of feeder and area text (never trimmed).
-        Without `VALKEY_URL` the server falls
-        back to an in-memory store and loses history on restart.
+        Tables `advisories` (keyed by kind and id, indexed by start time and
+        state), `pairs`, `gaps` (indexed by time), `area_resolutions` (saved
+        AI answers keyed by a hash of feeder and area text), and `meta` (pairs
+        refresh time, coverage start). History is never deleted. One server
+        copy only. Without `SQLITE_FILE` the server falls back to an
+        in-memory store and loses history on restart.
       '''
     }
   }
@@ -387,7 +387,7 @@ model {
   // Server-side flow
   //
 
-  beacon.server.feed -> beacon.valkey "read advisories"
+  beacon.server.feed -> beacon.sqlite "read advisories"
   beacon.server.providers.beneco -> benecoPublicApi "GET ?period=..." {
     #dormant
     technology "HTTPS/JSON"
@@ -401,19 +401,19 @@ model {
   beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php" {
     technology "HTTPS/JSON"
   }
-  beacon.server.poller -> beacon.valkey "lock, upsert advisories, pairs, gaps, coverage"
+  beacon.server.poller -> beacon.sqlite "upsert advisories, pairs, gaps, coverage"
 
   beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
-  beacon.server.overlayFn -> beacon.valkey "read advisories, pairs, saved AI answers"
-  beacon.server.uptimeFn -> beacon.valkey "read advisories, pairs, gaps, coverage"
+  beacon.server.overlayFn -> beacon.sqlite "read advisories, pairs, saved AI answers"
+  beacon.server.uptimeFn -> beacon.sqlite "read advisories, pairs, gaps, coverage"
 
   beacon.server.poller -> beacon.server.resolver "notices the code matcher could not fully read"
-  beacon.server.poller -> beacon.valkey "save checked AI answers"
+  beacon.server.poller -> beacon.sqlite "save checked AI answers"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
 
   beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"
-  beacon.server.resolverInspector -> beacon.valkey "read advisories, pairs, saved AI answers"
+  beacon.server.resolverInspector -> beacon.sqlite "read advisories, pairs, saved AI answers"
   beacon.server.resolverInspector -> beacon.server.resolver "playground: ask with a chosen model"
 
   //
@@ -430,7 +430,7 @@ model {
   beacon.web -> beacon.server "calls server functions" { #overview }
   beacon.server -> benecoPublicApi "fetches advisories" { #overview }
   beacon.server -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
-  beacon.server -> beacon.valkey "reads and writes advisories" { #overview }
+  beacon.server -> beacon.sqlite "reads and writes advisories" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }
 }

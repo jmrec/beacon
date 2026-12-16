@@ -5,22 +5,14 @@ services:
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production
-      VALKEY_URL: redis://valkey:6379
+      SQLITE_FILE: /data/beacon.db
     env_file:
       - .env.production
     ports:
       - "3000:3000"
-    depends_on:
-      - valkey
-
-  valkey:
-    image: valkey/valkey:8
-    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "everysec"]
-    ports:
-      - "127.0.0.1:6379:6379"
     volumes:
-      - valkey-data:/data
+      - beacon-data:/data
     restart: unless-stopped
 
 volumes:
-  valkey-data:
+  beacon-data:

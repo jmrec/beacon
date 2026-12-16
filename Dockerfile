@@ -10,5 +10,7 @@ FROM node:24-trixie-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
+RUN mkdir /data && chown node:node /data
+USER node
 EXPOSE 3000
 CMD ["node", "dist/server/index.mjs"]

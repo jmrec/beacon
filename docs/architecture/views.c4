@@ -8,8 +8,8 @@ views {
 
   view containers {
     title "Containers"
-    description "The web app, the TanStack Start server, and Valkey."
-    include user, beacon.web, beacon.server, beacon.valkey
+    description "The web app, the TanStack Start server, and SQLite."
+    include user, beacon.web, beacon.server, beacon.sqlite
     include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
     autoLayout TopBottom
   }
@@ -19,7 +19,7 @@ views {
     description "Client components, server services, and the store. Provider parts are left out."
     include beacon.web.*
     include beacon.server.*
-    include beacon.valkey
+    include beacon.sqlite
     include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
 
     exclude beacon.server.providers
@@ -32,8 +32,8 @@ views {
 
   view resolver {
     title "LLM area resolution"
-    description "After each poll, notices the code matcher could not fully read go to the resolver. It gets the gazetteer in its prompt and has no tools; checked answers are saved in Valkey."
-    include beacon.server.poller, beacon.server.resolver, beacon.server.llmClient, beacon.valkey
+    description "After each poll, notices the code matcher could not fully read go to the resolver. It gets the gazetteer in its prompt and has no tools; checked answers are saved in SQLite."
+    include beacon.server.poller, beacon.server.resolver, beacon.server.llmClient, beacon.sqlite
     include beacon.web.resolverDevPage, beacon.server.resolverInspector
     include llmProvider
     exclude * -> * where tag is #overview
@@ -42,48 +42,47 @@ views {
 
   view map-data {
     title "Map data path"
-    description "How the map gets its shading: advisories from Valkey, the code area matcher inside the overlay, the crosswalk to pcodes, and the boundary tiles."
+    description "How the map gets its shading: advisories from SQLite, the code area matcher inside the overlay, the crosswalk to pcodes, and the boundary tiles."
     include beacon.web.map, beacon.web.areaSheet
     include beacon.server.overlayFn, beacon.server.crosswalk, beacon.server.feed
-    include beacon.valkey, benecoPublicApi, boundaryTiles, basemap
+    include beacon.sqlite, benecoPublicApi, boundaryTiles, basemap
     exclude * -> * where tag is #overview
     autoLayout LeftRight
   }
 
   dynamic view poll-cycle {
     title "One poll cycle"
-    description "What the poller does every five minutes, under the Valkey lock."
+    description "What the poller does every five minutes, one at a time."
     variant sequence
 
-    beacon.server.poller -> beacon.valkey "acquire lock"
-    beacon.server.poller -> beacon.server.advisoryClient "fetch this_week + last_week"
+    beacon.server.poller ->     beacon.server.poller -> beacon.server.advisoryClient "fetch this_week + last_week"
     beacon.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php"
     beacon.server.advisoryClient <- benecoPublicApi "advisories with feeder, timeoff, timerestored"
     beacon.server.poller <- beacon.server.advisoryClient "normalized advisories"
-    beacon.server.poller -> beacon.valkey "upsert advisories, extend coverage"
+    beacon.server.poller -> beacon.sqlite "upsert advisories, extend coverage"
     beacon.server.poller -> beacon.server.mappingClient "refresh pairs if older than a day"
     beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php"
     beacon.server.mappingClient <- benecoBarangayApi "barangays with feeder lists"
-    beacon.server.poller -> beacon.valkey "save pairs, trim, release lock"
+    beacon.server.poller -> beacon.sqlite "save pairs"
     beacon.server.poller -> beacon.server.resolver "in the background: unread names of new area keys (when LLM_API_KEY is set)"
     beacon.server.resolver -> beacon.server.llmClient "chat() with the gazetteer"
     beacon.server.llmClient -> llmProvider "structured output"
     beacon.server.poller <- beacon.server.resolver "answer, checked against the gazetteer"
-    beacon.server.poller -> beacon.valkey "save AI answers"
+    beacon.server.poller -> beacon.sqlite "save AI answers"
   }
 
   dynamic view read-map {
     title "Open the map"
-    description "The map reads advisories from Valkey and shades the barangays named in each advisory's area text, read by the code matcher plus saved AI answers, or its feeder's barangays when neither can place it."
+    description "The map reads advisories from SQLite and shades the barangays named in each advisory's area text, read by the code matcher plus saved AI answers, or its feeder's barangays when neither can place it."
     variant sequence
 
     user -> beacon.web.map "opens /"
     beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })"
-    beacon.server.overlayFn -> beacon.valkey "advisories overlapping the period, pairs"
-    beacon.server.overlayFn <- beacon.valkey "advisories, pairs"
+    beacon.server.overlayFn -> beacon.sqlite "advisories overlapping the period, pairs"
+    beacon.server.overlayFn <- beacon.sqlite "advisories, pairs"
     beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
-    beacon.server.overlayFn -> beacon.valkey "saved AI answers for texts the matcher cannot fully read"
-    beacon.server.overlayFn <- beacon.valkey "AI answers"
+    beacon.server.overlayFn -> beacon.sqlite "saved AI answers for texts the matcher cannot fully read"
+    beacon.server.overlayFn <- beacon.sqlite "AI answers"
     beacon.server.overlayFn -> beacon.server.overlayFn "matcher reading + AI answer, else feeder"
     beacon.web.map <- beacon.server.overlayFn "AreaOverlayOutage[]"
     beacon.web.map -> boundaryTiles "load ADM2–4 vector tiles"

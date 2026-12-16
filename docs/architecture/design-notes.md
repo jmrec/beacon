@@ -210,9 +210,9 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
 ## Poller
 
 `OutagePoller` runs inside the Nitro server (`src/server/poller-plugin.ts`) and
-starts at boot. With `VALKEY_URL` it uses Valkey; without it, an in-memory
-store and a logged warning, so history is lost on restart. Each run, under the
-lock:
+starts at boot. With `SQLITE_FILE` it uses SQLite; without it, an in-memory
+store and a logged warning, so history is lost on restart. Each run, one at a
+time:
 
 1. Fetch the `this_week` and `last_week` advisories (`today` is a subset) and
    upsert them. A failed period records an `advisories` gap and the other
