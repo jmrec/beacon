@@ -5,6 +5,7 @@ import { resolveArea } from "../resolver/resolver.ts";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { AdvisoryClient } from "./advisory/advisory-client.ts";
 import { AreaFallback } from "./area-fallback.ts";
+import { startNightlyBackup } from "./backup.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
@@ -109,8 +110,10 @@ export async function getResolverInspector(): Promise<ResolverInspector> {
 export function startOutagePoller(): { close(): Promise<void> } {
   const current = getRuntime();
   void current.poller.start();
+  const stopBackup = startNightlyBackup(env);
   return {
     async close() {
+      await stopBackup();
       await current.poller.stop();
       current.close();
       runtime = undefined;

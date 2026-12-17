@@ -2,7 +2,7 @@ views {
   view index {
     title "System context"
     description "Beacon, its users, and the external systems it depends on."
-    include user, beacon, benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
+    include user, beacon, benecoPublicApi, benecoBarangayApi, backupBucket, boundaryTiles, basemap
     autoLayout TopBottom
   }
 
@@ -10,7 +10,7 @@ views {
     title "Containers"
     description "The web app, the TanStack Start server, and SQLite."
     include user, beacon.web, beacon.server, beacon.sqlite
-    include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
+    include benecoPublicApi, benecoBarangayApi, backupBucket, boundaryTiles, basemap
     autoLayout TopBottom
   }
 
@@ -20,7 +20,7 @@ views {
     include beacon.web.*
     include beacon.server.*
     include beacon.sqlite
-    include benecoPublicApi, benecoBarangayApi, boundaryTiles, basemap
+    include benecoPublicApi, benecoBarangayApi, backupBucket, boundaryTiles, basemap
 
     exclude beacon.server.providers
 
