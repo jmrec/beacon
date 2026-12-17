@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "key": "dfb7a93a272675d718350544fe5bf3f3f3b556df2a4e04317b6825d2839f287c",
+  "kind": "scheduled",
+  "outageId": 55424,
+  "feeder": "FEEDER_10",
+  "text": "La Trinidad: Bayabas, Pico (along Pico Road), Shamolog, Chinese Village, Puguis (along Puguis Road, Longlong, Timoy, Talingguroy, Kibungan Village, Pul-og, Parts of Guadayan), Wangal, Sablan: Bagong, Parts of Banengbeng (Botot, Bayuga)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Bayabas",
+                  "Pico Road",
+                  "Shamolog",
+                  "Chinese Village"
+                ]
+              }
+            },
+            {
+              "id": 223,
+              "name": "Puguis",
+              "pcode": "PH1401110013",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Puguis Road",
+                  "Longlong",
+                  "Timoy",
+                  "Talingguroy",
+                  "Kibungan Village",
+                  "Pul-og",
+                  "Parts of Guadayan"
+                ]
+              }
+            },
+            {
+              "id": 226,
+              "name": "Wangal",
+              "pcode": "PH1401110016",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 239,
+              "name": "Bagong",
+              "pcode": "PH1401112002",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 242,
+              "name": "Banengbeng",
+              "pcode": "PH1401112005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Botot",
+                  "Bayuga"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Bayabas, Shamolog, and Chinese Village are located inside Barangay Pico in La Trinidad, Benguet.",
+  "savedAt": "2026-12-17T02:43:36.373Z"
+}

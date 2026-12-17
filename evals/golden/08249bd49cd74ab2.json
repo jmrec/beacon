@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "08249bd49cd74ab2fcd51283ff20ca54003dc02403cfaa1cfe6b8d8f4d149708",
+  "kind": "unscheduled",
+  "outageId": 69468,
+  "feeder": "FEEDER_07",
+  "text": "Camia St. Purok 2 Sunnyside Fairview - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 43,
+              "name": "Fairview Village",
+              "pcode": "PH1401102036",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Camia St. Purok 2 Sunnyside"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:36:04.936Z"
+}

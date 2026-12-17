@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "1fdfa51d7ef10e8df6bbd7de88e0b7282a46ea9c220644fa98097cf7e93d3e36",
+  "kind": "unscheduled",
+  "outageId": 69449,
+  "feeder": "CIRCUIT_04",
+  "text": "Upper Cotcot Bangao - Buguias",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 159,
+              "name": "Bangao",
+              "pcode": "PH1401105006",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper Cotcot"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:58:54.407Z"
+}

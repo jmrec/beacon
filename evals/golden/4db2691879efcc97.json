@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "key": "4db2691879efcc973558c8e7cb3ccb3c875ed2d2d93df76c8ec71f835c4cfa97",
+  "kind": "unscheduled",
+  "outageId": 69425,
+  "feeder": "FEEDER_10",
+  "text": "La Trinidad: Parts of Pico-Lamtang Rd. (from Annreys&#039;s Iron Works to Lucky Rice Trading), Nazarene Compound, Wayside, Balangabang St.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Balangabang",
+                  "Toyong"
+                ]
+              }
+            },
+            {
+              "id": 223,
+              "name": "Puguis",
+              "pcode": "PH1401110013",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Balangabang",
+                  "Wayside"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:24:22.345Z"
+}

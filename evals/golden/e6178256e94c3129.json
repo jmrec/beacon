@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "e6178256e94c31298315e6c2692a5936e5e70537a23d3ea51e3b6755dfc35439",
+  "kind": "unscheduled",
+  "outageId": 69424,
+  "feeder": "FEEDER_DALICNO",
+  "text": "Tollgate Camp 1 - Tuba",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401113,
+        "name": "Tuba",
+        "pcode": "PH1401113",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 248,
+              "name": "Camp One",
+              "pcode": "PH1401113002",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Tollgate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:03:40.717Z"
+}

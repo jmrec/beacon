@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "key": "cf6376a1878faf635a21c8660f7354e853b6e8f65b60c34f6e7a803bb3fd8ebb",
+  "kind": "unscheduled",
+  "outageId": 69492,
+  "feeder": "FEEDER_10",
+  "text": "La Triinidad: parts of Poblacion LT (near Valley Bread Grocery, Buyagan Cemetery, Central Buyagan), parts of Wangal (near Barangay Hall, Taroy, Gayasi), Major Parts of Bineng., Tublay: Tuel (Sitio Nayono)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401114,
+        "name": "Tublay",
+        "pcode": "PH1401114",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 267,
+              "name": "Tuel",
+              "pcode": "PH1401114008",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Nayono"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 222,
+              "name": "Poblacion",
+              "pcode": "PH1401110012",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "near Valley Bread Grocery",
+                  "Buyagan Cemetery",
+                  "Central Buyagan"
+                ]
+              }
+            },
+            {
+              "id": 226,
+              "name": "Wangal",
+              "pcode": "PH1401110016",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "near Barangay Hall",
+                  "Taroy",
+                  "Gayasi"
+                ]
+              }
+            },
+            {
+              "id": 218,
+              "name": "Bineng",
+              "pcode": "PH1401110007",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:11:38.361Z"
+}

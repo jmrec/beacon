@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "key": "99838dfdbb20b9d0739d07fae9d9656254cbc2296c209dcbea6aee303a73ad5d",
+  "kind": "scheduled",
+  "outageId": 55417,
+  "feeder": "CIRCUIT_03",
+  "text": "Tublay: Parts of Caponga (Suyoc, Palew, Duban, Dimensional, KM14).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401114,
+        "name": "Tublay",
+        "pcode": "PH1401114",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 264,
+              "name": "Caponga (Pob.)",
+              "pcode": "PH1401114006",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Suyoc",
+                  "Palew",
+                  "Duban",
+                  "Dimensional",
+                  "KM14"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:00:59.105Z"
+}

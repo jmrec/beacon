@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "key": "025a4eedc01e3dfb79a596affbb9d06bea8c51d62f1ebad8d588d37c95cd10c9",
+  "kind": "unscheduled",
+  "outageId": 69427,
+  "feeder": "CIRCUIT_02",
+  "text": "Kibungan: Whole of Madaymen (except Napsong)., Bakun: Parts of Ampusongan (Namagtey, Cabutotan).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401109,
+        "name": "Kibungan",
+        "pcode": "PH1401109",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 207,
+              "name": "Madaymen",
+              "pcode": "PH1401109003",
+              "confidence": "high",
+              "scope": {
+                "kind": "excluded",
+                "areas": [
+                  "Napsong"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401103,
+        "name": "Bakun",
+        "pcode": "PH1401103",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 138,
+              "name": "Ampusongan",
+              "pcode": "PH1401103001",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Namagtey",
+                  "Cabutotan"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:01:10.518Z"
+}

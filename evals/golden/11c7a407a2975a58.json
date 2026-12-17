@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "key": "11c7a407a2975a58c511e4d3f9d598be3347429886517a5369397e572ef112eb",
+  "kind": "unscheduled",
+  "outageId": 69409,
+  "feeder": "FEEDER_DALICNO",
+  "text": "Dungon Sison - Pangasinan",
+  "expected": {
+    "municipalities": [],
+    "unresolved": [
+      "Dungon Sison - Pangasinan"
+    ]
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:08:01.198Z"
+}

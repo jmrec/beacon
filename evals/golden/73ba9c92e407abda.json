@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "73ba9c92e407abda5276b31d1f757e4ee3727b2e444cc3b329375e28b6a4e2fe",
+  "kind": "unscheduled",
+  "outageId": 69474,
+  "feeder": "FEEDER_03",
+  "text": "Realeza Taloy Sur - Tuba",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401113,
+        "name": "Tuba",
+        "pcode": "PH1401113",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 258,
+              "name": "Taloy Sur",
+              "pcode": "PH1401113013",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Realeza"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:24:53.186Z"
+}

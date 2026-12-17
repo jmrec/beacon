@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "key": "c2aff9a8f2757a88df060a4d084e8c8bb26f7813b7c0b84e1f710fcd25f7ead3",
+  "kind": "unscheduled",
+  "outageId": 69406,
+  "feeder": "FEEDER_14",
+  "text": "Baguio City: Parts of Loakan Proper (Purok Cudirao, Cuilan Compound, Mary Hills, including Heaven&#039;s Garden and Air Transportation Office)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 70,
+              "name": "Loakan Proper",
+              "pcode": "PH1401102054",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Purok Cudirao",
+                  "Cuilan Compound",
+                  "Mary Hills",
+                  "including Heaven",
+                  "#039",
+                  "s Garden",
+                  "Air Transportation Office"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:17:12.226Z"
+}

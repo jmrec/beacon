@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "key": "86387f803c4fbe19f938d6e697a9b4a06eaabb7435a8c43cee8dbb1494a9cf53",
+  "kind": "scheduled",
+  "outageId": 55407,
+  "feeder": "FEEDER_05",
+  "text": "Baguio City: Parts of Navy Base Road, C.M. Recto Road (including SLU-LHS Boys High, SLU Navy Base Campus), St. Joseph Village.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 119,
+              "name": "Saint Joseph Village",
+              "pcode": "PH1401102110",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Parts of Navy Base Road",
+                  "C.M. Recto Road (including SLU-LHS Boys High",
+                  "SLU Navy Base Campus)"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:10:57.804Z"
+}

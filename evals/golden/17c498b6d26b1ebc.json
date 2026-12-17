@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "17c498b6d26b1ebc9a58b9b3d5e58d1fa4825fc11d9d0278b28a07b83caac3c0",
+  "kind": "scheduled",
+  "outageId": 55419,
+  "feeder": "FEEDER_02",
+  "text": "La Trinidad: Parts of Shilan (areas along Pagal-Talingting Rd. near Pagal Elementary School).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 224,
+              "name": "Shilan",
+              "pcode": "PH1401110014",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "areas along Pagal-Talingting Rd. near Pagal Elementary School"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:55:55.060Z"
+}

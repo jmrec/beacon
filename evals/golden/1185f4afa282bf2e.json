@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "key": "1185f4afa282bf2e8f59012f811ed09d0093af7a35427bcc7975c536652226f5",
+  "kind": "unscheduled",
+  "outageId": 69487,
+  "feeder": "FEEDER_11",
+  "text": "Itogon: Parts of Tram Ucab",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 175,
+              "name": "Ucab",
+              "pcode": "PH1401106008",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Tram"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Tram is a sitio within Barangay Ucab",
+  "savedAt": "2026-12-17T02:20:25.025Z"
+}

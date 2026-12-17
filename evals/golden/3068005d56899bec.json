@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "key": "3068005d56899bec14408736b0d372d6fb72e70d74c9b84b005daaa6432b0ff4",
+  "kind": "unscheduled",
+  "outageId": 69477,
+  "feeder": "FEEDER_05",
+  "text": "Baguio City: Parts of Prk 3, Imelda Village (Orchid Alley, Petoria Alley, Rosal Alley), parts of Brookside and M. Roxas St.(near Imelda Village Brgy Hall), parts of Holy Ghost Extension, Holy Ghost Proper, Honeymoon-Holy Ghost, Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 60,
+              "name": "Imelda Village",
+              "pcode": "PH1401102049",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Prk 3 (Orchid Alley",
+                  "Petoria Alley",
+                  "Rosal Alley)",
+                  "M. Roxas St. (near Imelda Village Brgy Hall)"
+                ]
+              }
+            },
+            {
+              "id": 23,
+              "name": "Brookside",
+              "pcode": "PH1401102012",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 56,
+              "name": "Holy Ghost Extension",
+              "pcode": "PH1401102046",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 57,
+              "name": "Holy Ghost Proper",
+              "pcode": "PH1401102047",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 58,
+              "name": "Honeymoon (Honeymoon-Holy Ghost)",
+              "pcode": "PH1401102141",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:52:07.513Z"
+}

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "key": "34fda825299d5339ea8f6c86e5d262f17a8f7f3aead462ad5497efb1ce2e99e1",
+  "kind": "scheduled",
+  "outageId": 55434,
+  "feeder": "FEEDER_09",
+  "text": "La Trinidad: Parts of Betag (areas along Laoyan I & II Streets, and along Km.6, areas from Jac-Seven Enterprises to BSU Alumni Center)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 217,
+              "name": "Betag",
+              "pcode": "PH1401110008",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "areas along Laoyan I",
+                  "II Streets",
+                  "along Km.6",
+                  "areas from Jac-Seven Enterprises to BSU Alumni Center"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:03:53.233Z"
+}

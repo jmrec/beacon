@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "key": "1c8db51701b20cce86c5aad05276a8d4bdfd6dfb1cf7e5e8f56cf02e09721367",
+  "kind": "unscheduled",
+  "outageId": 69416,
+  "feeder": "FEEDER_11",
+  "text": "Itogon: Parts of Tuding (parts of Bua East Trail), Parts of Ucab (Upper Tram).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 174,
+              "name": "Tuding",
+              "pcode": "PH1401106007",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "parts of Bua East Trail"
+                ]
+              }
+            },
+            {
+              "id": 175,
+              "name": "Ucab",
+              "pcode": "PH1401106008",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper Tram"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:05:28.281Z"
+}

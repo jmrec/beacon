@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "key": "92de4576c480e92a55f1a89d8fc93a8f94b1ece93803248345092a55bab75631",
+  "kind": "unscheduled",
+  "outageId": 69413,
+  "feeder": "FEEDER_09",
+  "text": "Safid, Cavanao Shilan - La Trinidad",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 224,
+              "name": "Shilan",
+              "pcode": "PH1401110014",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Safid",
+                  "Cavanao"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:11:13.603Z"
+}

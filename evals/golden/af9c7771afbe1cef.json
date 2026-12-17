@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "af9c7771afbe1cef18616b10784e54f76fbdbbc551c944e1dd8089483bcb3973",
+  "kind": "unscheduled",
+  "outageId": 69466,
+  "feeder": "FEEDER_DALICNO",
+  "text": "Upper Camp 1 - Tuba",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401113,
+        "name": "Tuba",
+        "pcode": "PH1401113",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 248,
+              "name": "Camp One",
+              "pcode": "PH1401113002",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:25:48.788Z"
+}

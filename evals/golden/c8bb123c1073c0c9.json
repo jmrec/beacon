@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "key": "c8bb123c1073c0c99ec27841fe9e8408abe683736543e187b2dc46027d361239",
+  "kind": "unscheduled",
+  "outageId": 69490,
+  "feeder": "FEEDER_14",
+  "text": "Baguio City: parts of Scout Barrio, Loakan Proper, Liwanag-Loakan (including Lower Liwanag and areas tapped along Kennon Rd Backbone Line), Loakan-Apugan, parts of Happy Hallow, Atok Trail, Camp 7 (from Satellite Market until Lions Head and Camp 6), Tuba: Camp 6 (parts of Basa, Hydro 1, Millsite, Power Hilltop and Laaw, BWD Stage 1), Camp 4",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 114,
+              "name": "Scout Barrio",
+              "pcode": "PH1401102105",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 70,
+              "name": "Loakan Proper",
+              "pcode": "PH1401102054",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 68,
+              "name": "Liwanag-Loakan",
+              "pcode": "PH1401102145",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Lower Liwanag",
+                  "areas tapped along Kennon Rd Backbone Line"
+                ]
+              }
+            },
+            {
+              "id": 69,
+              "name": "Apugan-Loakan",
+              "pcode": "PH1401102001",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 52,
+              "name": "Happy Hollow",
+              "pcode": "PH1401102006",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 15,
+              "name": "Atok Trail",
+              "pcode": "PH1401102003",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 27,
+              "name": "Camp 7",
+              "pcode": "PH1401102017",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "from Satellite Market until Lions Head",
+                  "Camp 6"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401113,
+        "name": "Tuba",
+        "pcode": "PH1401113",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 250,
+              "name": "Camp 4",
+              "pcode": "PH1401113004",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Camp 6 (parts of Basa",
+                  "Hydro 1",
+                  "Millsite",
+                  "Power Hilltop and Laaw",
+                  "BWD Stage 1)"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Camp 6 is a sitio administratively within Barangay Camp Four",
+  "savedAt": "2026-12-17T02:16:56.526Z"
+}

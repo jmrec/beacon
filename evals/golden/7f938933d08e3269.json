@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "7f938933d08e326991444a302a1568f2f3ffa2b83e42b22f602bd85bca5bd2e6",
+  "kind": "unscheduled",
+  "outageId": 69419,
+  "feeder": "CIRCUIT_03",
+  "text": "Upper Puspusok, Sagubo, Kapangan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401108,
+        "name": "Kapangan",
+        "pcode": "PH1401108",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 203,
+              "name": "Sagubo",
+              "pcode": "PH1401108017",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper Puspusok"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:05:18.733Z"
+}

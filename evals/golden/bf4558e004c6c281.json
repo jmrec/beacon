@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "key": "bf4558e004c6c281afaf88f0a2bd74e3440c6e5292ed538693e7aa5a81bcf779",
+  "kind": "unscheduled",
+  "outageId": 69484,
+  "feeder": "FEEDER_14",
+  "text": "Baguio City: Country Club Village, Camp John Hay, and Happy Hallow",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 33,
+              "name": "Country Club Village",
+              "pcode": "PH1401102025",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 52,
+              "name": "Happy Hollow",
+              "pcode": "PH1401102006",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": [
+      "Camp John Hay"
+    ]
+  },
+  "edited": true,
+  "note": "Camp John Hay is not in a single barangay — it contains 14 barangays within its 625-hectare reservation.",
+  "savedAt": "2026-12-17T02:22:27.726Z"
+}

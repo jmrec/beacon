@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "key": "0d59b74ad2f05c281eac2d830b8e651ffa66d31c89beb1a3403b51dd7bbca80d",
+  "kind": "unscheduled",
+  "outageId": 69489,
+  "feeder": "FEEDER_04",
+  "text": "Baguio City: Purok 27 San Carlos Heights Irisan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 61,
+              "name": "Irisan",
+              "pcode": "PH1401102050",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Purok 27 San Carlos Heights"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "San Carlos Heights sits on the hills of Irisan, divided into Lower and Upper San Carlos Heights, with multiple puroks (including Purok 20, 25, 26, and 27).",
+  "savedAt": "2026-12-17T02:19:16.142Z"
+}

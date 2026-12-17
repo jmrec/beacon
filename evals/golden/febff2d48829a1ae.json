@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "febff2d48829a1aeb059ff7d27286993a6c21d444041d96324a0dbddfd507489",
+  "kind": "unscheduled",
+  "outageId": 69439,
+  "feeder": "CIRCUIT_03",
+  "text": "Wagangan Paoay - Atok",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401101,
+        "name": "Atok",
+        "pcode": "PH1401101",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 5,
+              "name": "Paoay",
+              "pcode": "PH1401101005",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Wagangan"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:59:39.804Z"
+}

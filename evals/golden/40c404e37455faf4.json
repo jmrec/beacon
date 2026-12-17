@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "40c404e37455faf4e7149c1e33b763b84789ae373ca8bc4be096d8e608ad9525",
+  "kind": "unscheduled",
+  "outageId": 69418,
+  "feeder": "FEEDER_03",
+  "text": "Parts of Lumecneng, Nangalisan, Tuba",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401113,
+        "name": "Tuba",
+        "pcode": "PH1401113",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 251,
+              "name": "Nangalisan",
+              "pcode": "PH1401113006",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Parts of Lumecneng"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:17:03.039Z"
+}

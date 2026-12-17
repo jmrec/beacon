@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "key": "bdf18d3f5f4eb4898baa688186bee998b19d66efdc960f6b7892191cd3ac4531",
+  "kind": "unscheduled",
+  "outageId": 69471,
+  "feeder": "CIRCUIT_01",
+  "text": "Atok: Parts of Caliking (areas along Km29-Km21) and Topdac (near Camp 30);, Tublay: Whole of Ambassador, parts of Caponga (parts of Km 14, Palew, Duban, Suyoc, Dimensional), parts of Daclan (Suyoc), Bokod: Parts of Labey, Ambuclao.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401101,
+        "name": "Atok",
+        "pcode": "PH1401101",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 2,
+              "name": "Caliking",
+              "pcode": "PH1401101002",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "areas along Km29-Km21"
+                ]
+              }
+            },
+            {
+              "id": 8,
+              "name": "Topdac",
+              "pcode": "PH1401101008",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "near Camp 30"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401114,
+        "name": "Tublay",
+        "pcode": "PH1401114",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 260,
+              "name": "Ambassador",
+              "pcode": "PH1401114001",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 264,
+              "name": "Caponga (Pob.)",
+              "pcode": "PH1401114006",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "parts of Km 14",
+                  "Palew",
+                  "Duban",
+                  "Suyoc",
+                  "Dimensional"
+                ]
+              }
+            },
+            {
+              "id": 265,
+              "name": "Daclan",
+              "pcode": "PH1401114005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Suyoc"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401104,
+        "name": "Bokod",
+        "pcode": "PH1401104",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 144,
+              "name": "Ambuclao",
+              "pcode": "PH1401104001",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Labey"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Labey is a sitio within Barangay Ambuclao",
+  "savedAt": "2026-12-17T02:40:09.943Z"
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "e31ff695bdf5a3b33b6d410cfbbddc912f6bcfe6609a762ff7d5ab07dbca5c75",
+  "kind": "unscheduled",
+  "outageId": 69442,
+  "feeder": "FEEDER_10",
+  "text": "MD 137 Lower Bato Longlong, Puguis - La Trinidad",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 223,
+              "name": "Puguis",
+              "pcode": "PH1401110013",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "MD 137 Lower Bato Longlong"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:59:03.242Z"
+}

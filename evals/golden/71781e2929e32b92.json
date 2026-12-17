@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "71781e2929e32b9212e3c7d5419d330969fbe02f59422fdf4cbda0ffdfa76c67",
+  "kind": "unscheduled",
+  "outageId": 69461,
+  "feeder": "FEEDER_10",
+  "text": "Parts of Km 5, Pico",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Km 5"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:53:59.230Z"
+}

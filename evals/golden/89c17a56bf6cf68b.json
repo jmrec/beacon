@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "89c17a56bf6cf68b07252996a149275106b5ed0e0103514a02e87fc2380b2780",
+  "kind": "unscheduled",
+  "outageId": 69453,
+  "feeder": "FEEDER_02",
+  "text": "La Trinidad: Parts of Balukas, Shilan.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 224,
+              "name": "Shilan",
+              "pcode": "PH1401110014",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Balukas"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:55:25.197Z"
+}

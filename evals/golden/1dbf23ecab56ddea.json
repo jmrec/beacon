@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "1dbf23ecab56ddeaa05c1b70c7216d80cbde567ca26e4c533fb858a6ac4dfcef",
+  "kind": "unscheduled",
+  "outageId": 69443,
+  "feeder": "FEEDER_12",
+  "text": "Parts of Lower East Pias, Camp 7, Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 27,
+              "name": "Camp 7",
+              "pcode": "PH1401102017",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Parts of Lower East Pias"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:17:27.170Z"
+}

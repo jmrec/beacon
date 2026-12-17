@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "15dccd2518be084d50564c768ce08f82876d2df2c39c4269c804fb2d173c02ce",
+  "kind": "unscheduled",
+  "outageId": 69472,
+  "feeder": "FEEDER_11",
+  "text": "Sitio Inidian Ambuclao - Bokod",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401104,
+        "name": "Bokod",
+        "pcode": "PH1401104",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 144,
+              "name": "Ambuclao",
+              "pcode": "PH1401104001",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Inidian"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:25:33.697Z"
+}

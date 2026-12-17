@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "key": "b23edecb2e7d9021d7331cab819d79aa4b908555bda9144335303918b788c5a4",
+  "kind": "unscheduled",
+  "outageId": 69446,
+  "feeder": "FEEDER_06",
+  "text": "Baguio City: Upper Session Road (Gov Pack Rd., including SM), Sunshine Park, UP Drive, BGH Rotunda, BGH Compound, Phil-am Compound, Parts of Legarda-Burnham-Kisad.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 17,
+              "name": "BGH Compound",
+              "pcode": "PH1401102131",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "BGH Rotunda"
+                ]
+              }
+            },
+            {
+              "id": 100,
+              "name": "Phil-Am",
+              "pcode": "PH1401102152",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 67,
+              "name": "Legarda-Burnham-Kisad",
+              "pcode": "PH1401102119",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sunshine Park"
+                ]
+              }
+            },
+            {
+              "id": 115,
+              "name": "Session Road Area",
+              "pcode": "PH1401102106",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper Session Road (Gov Pack Rd.",
+                  "including SM)"
+                ]
+              }
+            },
+            {
+              "id": 90,
+              "name": "Military Cut-off",
+              "pcode": "PH1401102071",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "UP Drive"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:32:14.904Z"
+}

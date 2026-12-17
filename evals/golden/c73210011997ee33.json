@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "key": "c73210011997ee3313919ba62428d9ac53707b32836e300adaf55c2fe898093e",
+  "kind": "unscheduled",
+  "outageId": 69488,
+  "feeder": "FEEDER_01",
+  "text": "Itogon: Parts of Loacan (Tobob, parts of Lower Beda, Saldine, Coral, Dampingan, Clay creek)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 171,
+              "name": "Loacan",
+              "pcode": "PH1401106004",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Tobob",
+                  "parts of Lower Beda",
+                  "Saldine",
+                  "Coral",
+                  "Dampingan",
+                  "Clay creek"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:35:09.964Z"
+}

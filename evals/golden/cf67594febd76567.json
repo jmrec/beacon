@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "key": "cf67594febd76567b10167dcb50f52fba481e94ef18efd6a81ae01cf96c94756",
+  "kind": "scheduled",
+  "outageId": 55431,
+  "feeder": "FEEDER_11",
+  "text": "Itogon: Ucab (First Gate, Keystone, Malasin, Ducot, Midas, Garrison, Macaag, Aleb, Pigeng, Baayan, Amte, Gold Creek), Poblacion (Ayosip and Maligaya)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 175,
+              "name": "Ucab",
+              "pcode": "PH1401106008",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "First Gate",
+                  "Keystone",
+                  "Malasin",
+                  "Ducot",
+                  "Midas",
+                  "Garrison",
+                  "Macaag",
+                  "Aleb",
+                  "Pigeng",
+                  "Baayan",
+                  "Amte",
+                  "Gold Creek"
+                ]
+              }
+            },
+            {
+              "id": 172,
+              "name": "Poblacion (Central)",
+              "pcode": "PH1401106005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Ayosip",
+                  "Maligaya"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T01:54:19.405Z"
+}

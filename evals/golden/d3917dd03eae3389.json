@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "key": "d3917dd03eae338940eb0c0ff9e0f0420e0a7ea2b9ee8ea863ba1871f51edc41",
+  "kind": "unscheduled",
+  "outageId": 69458,
+  "feeder": "CIRCUIT_02",
+  "text": "Sitio Iletbek, Owak, Karao - Bokod",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401104,
+        "name": "Bokod",
+        "pcode": "PH1401104",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 149,
+              "name": "Karao",
+              "pcode": "PH1401104006",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Iletbek",
+                  "Owak"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:54:20.482Z"
+}

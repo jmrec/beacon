@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "key": "de319015a402a99071bf745d4ce9d4dbba2f16c23cf8c6d96143a28aa0aa4487",
+  "kind": "unscheduled",
+  "outageId": 69407,
+  "feeder": "FEEDER_DALICNO",
+  "text": "3J Natures Resort, Tili, Mambolo Tinongdan - Itogon",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 173,
+              "name": "Tinongdan",
+              "pcode": "PH1401106006",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "3J Natures Resort",
+                  "Tili",
+                  "Mambolo"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:08:26.638Z"
+}

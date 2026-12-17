@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "07a148e1647d0cc7d78433cf71b38fe59be8424b09b12c6946d41152129f231c",
+  "kind": "unscheduled",
+  "outageId": 69433,
+  "feeder": "CIRCUIT_07",
+  "text": "Proper Bagtangan Gambang - Bakun",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401103,
+        "name": "Bakun",
+        "pcode": "PH1401103",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 141,
+              "name": "Gambang",
+              "pcode": "PH1401103005",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Proper Bagtangan"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:00:51.892Z"
+}

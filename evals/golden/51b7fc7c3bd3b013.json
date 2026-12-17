@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "51b7fc7c3bd3b01312efd4bafd86ce2e4a6b592afc98565e120a446bb9f75709",
+  "kind": "unscheduled",
+  "outageId": 69481,
+  "feeder": "FEEDER_03",
+  "text": "L14 B14 puyat ave pinewood, asin Asin - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 14,
+              "name": "Asin Road",
+              "pcode": "PH1401102002",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "L14 B14 puyat ave pinewood"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:38:32.008Z"
+}

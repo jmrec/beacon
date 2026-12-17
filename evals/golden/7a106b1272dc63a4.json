@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "7a106b1272dc63a4842fa170ce947699df7940649b38afbe29e2ed66f3850d7f",
+  "kind": "unscheduled",
+  "outageId": 69465,
+  "feeder": "FEEDER_11",
+  "text": "Luneta Loacan - Itogon",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 171,
+              "name": "Loacan",
+              "pcode": "PH1401106004",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Luneta"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:25:09.539Z"
+}

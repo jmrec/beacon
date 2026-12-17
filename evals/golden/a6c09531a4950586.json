@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "key": "a6c09531a495058699e1be8b4b72f5a4cc286578ae88e04e0d0bcc467067e307",
+  "kind": "unscheduled",
+  "outageId": 69441,
+  "feeder": "FEEDER_08",
+  "text": "380 Pinewood Sreet, Crystal Cave Bakakeng Central - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 19,
+              "name": "Bakakeng Central",
+              "pcode": "PH1401102004",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "380 Pinewood Sreet",
+                  "Crystal Cave"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:04:01.416Z"
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "af10fbc4854daec35ac0bfbc6741e0c854e0fb32fea8bcf88aa723445d994976",
+  "kind": "unscheduled",
+  "outageId": 69414,
+  "feeder": "FEEDER_03A",
+  "text": "92 SLU Centennial Village Kamog - Sablan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 244,
+              "name": "Kamog",
+              "pcode": "PH1401112007",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "92 SLU Centennial Village"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:07:44.362Z"
+}

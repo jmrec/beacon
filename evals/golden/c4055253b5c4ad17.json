@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "c4055253b5c4ad17a5d5f5c12b99e833a36ca33b8276d7c74e25ef60dc8e2880",
+  "kind": "unscheduled",
+  "outageId": 69445,
+  "feeder": "CIRCUIT_03",
+  "text": "Sitio Cadtay Paykek - Kapangan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401108,
+        "name": "Kapangan",
+        "pcode": "PH1401108",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 199,
+              "name": "Paykek",
+              "pcode": "PH1401108013",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Cadtay"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:58:27.116Z"
+}

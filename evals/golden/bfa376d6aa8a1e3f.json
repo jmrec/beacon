@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "key": "bfa376d6aa8a1e3fbee3c1931fb87ef434ddbeda7b008cffb6d0c88d880775a5",
+  "kind": "scheduled",
+  "outageId": 55425,
+  "feeder": "FEEDER_04",
+  "text": "Baguio City: Parts of Pinsao Proper (Tacay Road, Zarate Village, Maria Pucay Road Extension), Parts of Guisad Surong (Daroan Pucay Road), Parts of Central Guisad (Kiltepan Drive, Monday Drive, Tuesday Alley, Friday Alley), and Pinsao Pilot Project",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 103,
+              "name": "Pinsao Proper",
+              "pcode": "PH1401102088",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Tacay Road",
+                  "Zarate Village",
+                  "Maria Pucay Road Extension"
+                ]
+              }
+            },
+            {
+              "id": 51,
+              "name": "Guisad Sorong",
+              "pcode": "PH1401102043",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Daroan Pucay Road"
+                ]
+              }
+            },
+            {
+              "id": 102,
+              "name": "Pinsao Pilot Project",
+              "pcode": "PH1401102087",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 50,
+              "name": "Guisad Central",
+              "pcode": "PH1401102042",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Kiltepan Drive",
+                  "Monday Drive",
+                  "Tuesday Alley",
+                  "Friday Alley"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Central Guisad is the same as Guisad Central",
+  "savedAt": "2026-12-17T02:37:18.560Z"
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "d13f337d8c8086ec1c06d7fb2f6fa6ced26e891247f15bd1aad7e60a7663efe9",
+  "kind": "unscheduled",
+  "outageId": 69417,
+  "feeder": "CIRCUIT_07",
+  "text": "Buguias: Man-asok line",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 167,
+              "name": "Sebang",
+              "pcode": "PH1401105016",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Man-asok line"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:07:31.745Z"
+}

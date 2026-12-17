@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "1e653370d43ee92f18b1d6f807b798ab4f59c4e1303020f07a0aa954eb13cb49",
+  "kind": "unscheduled",
+  "outageId": 69444,
+  "feeder": "FEEDER_04",
+  "text": "21 Sector 3 San Juan St. Dominican Hill - Mirador - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 37,
+              "name": "Dominican Hill-Mirador",
+              "pcode": "PH1401102135",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "21 Sector 3 San Juan St."
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:17:33.954Z"
+}

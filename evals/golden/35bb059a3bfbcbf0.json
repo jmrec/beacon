@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "35bb059a3bfbcbf0c38cfa1d5c090fa2e2dbbf457e9ef7bba05821893122dcb0",
+  "kind": "unscheduled",
+  "outageId": 69429,
+  "feeder": "FEEDER_05",
+  "text": "Baguio City: Parts of Holy Ghost Proper (near Barangay Hall).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 57,
+              "name": "Holy Ghost Proper",
+              "pcode": "PH1401102047",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "near Barangay Hall"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:02:19.469Z"
+}

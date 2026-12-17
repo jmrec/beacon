@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "key": "64a3d014ad9209e13065d53d4d38e42e6815ecd1e1cd2118b62c3be7907da9d1",
+  "kind": "unscheduled",
+  "outageId": 69421,
+  "feeder": "CIRCUIT_04",
+  "text": "Parts of Bangao, Buguias",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 159,
+              "name": "Bangao",
+              "pcode": "PH1401105006",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:07:37.469Z"
+}

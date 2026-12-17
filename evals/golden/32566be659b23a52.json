@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "key": "32566be659b23a52daeea77cb2ddb82fa888412064b21f38c322632e50ae541b",
+  "kind": "scheduled",
+  "outageId": 55411,
+  "feeder": "FEEDER_07",
+  "text": "Baguio City: Maya St., parts of Loro St., Dizon Manzanillo",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 36,
+              "name": "Dizon Subdivision",
+              "pcode": "PH1401102030",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Maya St.",
+                  "parts of Loro St.",
+                  "Dizon Manzanillo"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:03:33.195Z"
+}

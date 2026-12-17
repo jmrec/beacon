@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "d96f296840fd59b0fd61adb1e8cb01421256d4db79bfb5b2f1135dc3294f8092",
+  "kind": "unscheduled",
+  "outageId": 69473,
+  "feeder": "CIRCUIT_02",
+  "text": "Sitio Peday Ekip - Bokod",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401104,
+        "name": "Bokod",
+        "pcode": "PH1401104",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 148,
+              "name": "Ekip",
+              "pcode": "PH1401104005",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Peday"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:26:00.353Z"
+}

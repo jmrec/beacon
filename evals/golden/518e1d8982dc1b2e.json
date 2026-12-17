@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "518e1d8982dc1b2e22fa3fd3ae605269faef38dfbc849327d5f4f254dc22e6b1",
+  "kind": "unscheduled",
+  "outageId": 69435,
+  "feeder": "FEEDER_12",
+  "text": "Parts of Pias, Camp 7, Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 27,
+              "name": "Camp 7",
+              "pcode": "PH1401102017",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Parts of Pias"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:59:32.241Z"
+}

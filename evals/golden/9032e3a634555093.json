@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "key": "9032e3a63455509352157b339e310a16cc5bca5e4fead7a875683eb62d1976c7",
+  "kind": "unscheduled",
+  "outageId": 69495,
+  "feeder": "FEEDER_12",
+  "text": "Baguio City: Parts of Military Cut-Off (including parts of BGH Cmpd . near BMC), Camp 8, Poliwes, San Vicente, Parts of Camp 7 (from Montibello Rd., Richgate Square Phase 1 2 3, Lexber Heights, Parts of Sarok, Amparo Heights, Petersville, Parts of Pias, Parisas, parts of Woodsgate tapped at Pelota Court, Carantes Cmpd.) Parts of Bakakeng Norte/Sur (Tetep-an Village, Crestwood Court, Monticello Subd, Bareng Drive, SLU Bakakeng Campus, Eagle Crest, Ciudad Grande Phase 1 and 2, Goshen Land, Forest Gold up to Bakakeng New Site)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 90,
+              "name": "Military Cut-off",
+              "pcode": "PH1401102071",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "parts of BGH Cmpd . near BMC"
+                ]
+              }
+            },
+            {
+              "id": 28,
+              "name": "Camp 8",
+              "pcode": "PH1401102018",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 104,
+              "name": "Poliwes",
+              "pcode": "PH1401102089",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 113,
+              "name": "San Vicente",
+              "pcode": "PH1401102099",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 27,
+              "name": "Camp 7",
+              "pcode": "PH1401102017",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "from Montibello Rd",
+                  "Richgate Square Phase 1 2 3",
+                  "Lexber Heights",
+                  "Parts of Sarok",
+                  "Amparo Heights",
+                  "Petersville",
+                  "Parts of Pias",
+                  "Parisas",
+                  "parts of Woodsgate tapped at Pelota Court",
+                  "Carantes Cmpd"
+                ]
+              }
+            },
+            {
+              "id": 20,
+              "name": "Bakakeng North",
+              "pcode": "PH1401102005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Tetep-an Village",
+                  "Crestwood Court",
+                  "Monticello Subd",
+                  "Bareng Drive",
+                  "SLU Bakakeng Campus",
+                  "Eagle Crest",
+                  "Ciudad Grande Phase 1 and 2",
+                  "Goshen Land",
+                  "Forest Gold up to Bakakeng New Site"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T01:53:43.572Z"
+}

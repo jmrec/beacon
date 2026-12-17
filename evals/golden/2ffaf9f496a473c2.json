@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "key": "2ffaf9f496a473c2e1d6955c545bd2d6855754543297c9d90fb0f36603351c14",
+  "kind": "unscheduled",
+  "outageId": 69475,
+  "feeder": "FEEDER_04",
+  "text": "Parts of Pinsao Pilot Project, Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 102,
+              "name": "Pinsao Pilot Project",
+              "pcode": "PH1401102087",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T01:54:03.812Z"
+}

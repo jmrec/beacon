@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "key": "36a0a481e1ceeaedda648dbf5bde490b715ce318ed746de8cb87aabf82fa7fa2",
+  "kind": "unscheduled",
+  "outageId": 69450,
+  "feeder": "CIRCUIT_07",
+  "text": "Whole of Bakun (except parts of Kayapa, Lamew, Namagtey, Cabutotan and Gambang);, Kibungan: Palina, Beyeng",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401109,
+        "name": "Kibungan",
+        "pcode": "PH1401109",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 208,
+              "name": "Palina",
+              "pcode": "PH1401109004",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Palina"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401103,
+        "name": "Bakun",
+        "pcode": "PH1401103",
+        "confidence": "high",
+        "scope": {
+          "kind": "excluded",
+          "barangays": [
+            {
+              "id": 1401103007,
+              "name": "Kayapa",
+              "pcode": "PH1401103007",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 141,
+              "name": "Gambang",
+              "pcode": "PH1401103005",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 138,
+              "name": "Ampusongan",
+              "pcode": "PH1401103001",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Namagtey",
+                  "Cabutotan"
+                ]
+              }
+            },
+            {
+              "id": 143,
+              "name": "Sinacbat",
+              "pcode": "PH1401103010",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Lamew"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:16:44.360Z"
+}

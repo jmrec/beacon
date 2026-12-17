@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "key": "b65d58fab551a99e75e2984fa6d24936381622ccb7ab4ce1afa5d96f32728646",
+  "kind": "unscheduled",
+  "outageId": 69494,
+  "feeder": "CIRCUIT_06",
+  "text": "Lengaoan - Buguias",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 163,
+              "name": "Lengaoan",
+              "pcode": "PH1401105015",
+              "confidence": "medium",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:24:00.366Z"
+}

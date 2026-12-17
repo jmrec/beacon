@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "473a6f937cd97e3ec15c9843140a32caa1c0c498e3b563df45cbcfd0a9d47cfc",
+  "kind": "unscheduled",
+  "outageId": 69479,
+  "feeder": "FEEDER_08",
+  "text": "Blk 8 l4A Eagles Crest ph2 Bakakeng Norte/Sur - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 20,
+              "name": "Bakakeng North",
+              "pcode": "PH1401102005",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Blk 8 l4A Eagles Crest ph2"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:24:14.174Z"
+}

@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "key": "c18435effd5c3d923203563927d29f99cbe95ff05b55b56d861283fe0bb3586c",
+  "kind": "unscheduled",
+  "outageId": 69423,
+  "feeder": "FEEDER_10",
+  "text": "La Trinidad: Balili LT (Bell Church, Mamaga, Km. 3, Km. 4, Km. 5, Pines Park), Pico (Cogcoga, Bayabas, Shamolog, Chinese Village), Trading Post, Km. 5 Public Market, Puguis (Proper, Wayside, Five Star, Buhao, Pul-og, Guadayan, Palmaville, parts of Longlong), Wangal (Upper and Lower Wangal), Parts of Lubas , Portion of Tawang, Poblacion LT (Western Buyagan), parts of Bineng (Japos)., Sablan: Banengbeng and Bagong, Baguio City: Parts of Pinsao Proper (along Longlong Road, Tam-awan)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 215,
+              "name": "Balili",
+              "pcode": "PH1401110005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Bell Church",
+                  "Mamaga",
+                  "Km. 3",
+                  "Km. 4",
+                  "Km. 5",
+                  "Pines Park"
+                ]
+              }
+            },
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Cogcoga",
+                  "Bayabas",
+                  "Shamolog",
+                  "Chinese Village"
+                ]
+              }
+            },
+            {
+              "id": 223,
+              "name": "Puguis",
+              "pcode": "PH1401110013",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Trading Post",
+                  "Km. 5 (Proper",
+                  "Wayside",
+                  "Five Star",
+                  "Buhao",
+                  "Pul-og",
+                  "Guadayan",
+                  "Palmaville",
+                  "parts of Longlong)"
+                ]
+              }
+            },
+            {
+              "id": 226,
+              "name": "Wangal",
+              "pcode": "PH1401110016",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper",
+                  "Lower Wangal"
+                ]
+              }
+            },
+            {
+              "id": 220,
+              "name": "Lubas",
+              "pcode": "PH1401110010",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 225,
+              "name": "Tawang",
+              "pcode": "PH1401110015",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 222,
+              "name": "Poblacion",
+              "pcode": "PH1401110012",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Western Buyagan"
+                ]
+              }
+            },
+            {
+              "id": 218,
+              "name": "Bineng",
+              "pcode": "PH1401110007",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Japos"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 242,
+              "name": "Banengbeng",
+              "pcode": "PH1401112005",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 239,
+              "name": "Bagong",
+              "pcode": "PH1401112002",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 103,
+              "name": "Pinsao Proper",
+              "pcode": "PH1401102088",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Longlong Road",
+                  "Tam-awan"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:29:03.484Z"
+}

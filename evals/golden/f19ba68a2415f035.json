@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "f19ba68a2415f035eabf091e2841d84f5e7ebdf066807e8a74cb3ee1a8f9e282",
+  "kind": "unscheduled",
+  "outageId": 69408,
+  "feeder": "CIRCUIT_07",
+  "text": "Cabutotan Ampusongan - Bakun",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401103,
+        "name": "Bakun",
+        "pcode": "PH1401103",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 138,
+              "name": "Ampusongan",
+              "pcode": "PH1401103001",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Cabutotan"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:08:09.133Z"
+}

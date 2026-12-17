@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "e33b496dd1ff200d324a54492f793c96eca203626f7fc61836f37a84fcee814a",
+  "kind": "unscheduled",
+  "outageId": 69469,
+  "feeder": "FEEDER_08",
+  "text": "Crystal Dale Subd Bakakeng Central - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 19,
+              "name": "Bakakeng Central",
+              "pcode": "PH1401102004",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Crystal Dale Subd"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:35:49.042Z"
+}

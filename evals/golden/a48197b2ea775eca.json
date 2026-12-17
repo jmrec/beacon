@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "a48197b2ea775eca50465c7ff2c56f18ed640d33324a5f436c40cf2d97fcd55a",
+  "kind": "unscheduled",
+  "outageId": 69493,
+  "feeder": "CIRCUIT_06",
+  "text": "Naytokyab Poblacion BS - Buguias",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 166,
+              "name": "Poblacion (Central)",
+              "pcode": "PH1401105013",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Naytokyab"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:23:43.218Z"
+}

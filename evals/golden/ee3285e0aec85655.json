@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "key": "ee3285e0aec85655d6494a9107edaa07e2415c0d277346bc942fe543eb8bd2c9",
+  "kind": "unscheduled",
+  "outageId": 69436,
+  "feeder": "FEEDER_07",
+  "text": "Baguio City: Whole of Dominican Hill - Mirador, Lourdes Subdivision Proper, parts of San Roque Village (areas along San Roque Extension Rd.), parts of Middle Rock Quarry (Purok 4 and areas tapped along Dominican Hill Road), parts of Upper Rock Quarry (areas tapped at Urdhi Compound).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 37,
+              "name": "Dominican Hill-Mirador",
+              "pcode": "PH1401102135",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 73,
+              "name": "Lourdes Subdivision, Proper",
+              "pcode": "PH1401102122",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 112,
+              "name": "San Roque Village",
+              "pcode": "PH1401102098",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "areas along San Roque Extension Rd"
+                ]
+              }
+            },
+            {
+              "id": 89,
+              "name": "Rock Quarry, Middle",
+              "pcode": "PH1401102151",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Purok 4",
+                  "areas tapped along Dominican Hill Road"
+                ]
+              }
+            },
+            {
+              "id": 133,
+              "name": "Rock Quarry, Upper",
+              "pcode": "PH1401102114",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "areas tapped at Urdhi Compound"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:24:54.750Z"
+}

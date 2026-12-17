@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "0ea0568f68e669efd1f5e19ff8efe76d5c9880945b2f12ae8d178ab1ebded51a",
+  "kind": "unscheduled",
+  "outageId": 69482,
+  "feeder": "CIRCUIT_02",
+  "text": "Bangao Gusaran - Kabayan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401107,
+        "name": "Kabayan",
+        "pcode": "PH1401107",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 184,
+              "name": "Gusaran",
+              "pcode": "PH1401107012",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Bangao"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:36:15.448Z"
+}

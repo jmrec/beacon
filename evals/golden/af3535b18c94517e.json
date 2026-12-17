@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "af3535b18c94517e8507ef5b90943f6ac75eb59dbaacb2a2463a180b864864cb",
+  "kind": "unscheduled",
+  "outageId": 69411,
+  "feeder": "FEEDER_03A",
+  "text": "Upper Poblacion SB - Sablan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 246,
+              "name": "Poblacion",
+              "pcode": "PH1401112011",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:08:49.565Z"
+}

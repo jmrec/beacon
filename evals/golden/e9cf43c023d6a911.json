@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "key": "e9cf43c023d6a91159d7bddc951eeedd02aeb82cc229cebee2b213ce037d8954",
+  "kind": "unscheduled",
+  "outageId": 69430,
+  "feeder": "FEEDER_12",
+  "text": "Baguio City: Parts of Military Cut-Off (BWD MCO), Parts of Camp 7 (Sarok and Amparo Hts)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 90,
+              "name": "Military Cut-off",
+              "pcode": "PH1401102071",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "BWD MCO"
+                ]
+              }
+            },
+            {
+              "id": 27,
+              "name": "Camp 7",
+              "pcode": "PH1401102017",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sarok",
+                  "Amparo Hts"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:00:13.930Z"
+}

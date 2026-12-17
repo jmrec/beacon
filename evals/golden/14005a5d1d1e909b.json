@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "key": "14005a5d1d1e909b4cc43dabfef5a2d712474121bfa0e88870c461eba528301c",
+  "kind": "unscheduled",
+  "outageId": 69476,
+  "feeder": "FEEDER_10",
+  "text": "La Trinidad: Pico (along Pico Road, Bayabas, Shamolog, Toyong, Laoyan St., Chinese Village), Puguis (Proper, Wayside, Five Star, Buhao, Guadayan, Palmaville), Wangal (Upper and Lower Wangal), Poblacion LT (Western Buyagan), parts of Bineng (Japos)., Sablan: Banengbeng and Bagong.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Pico Road",
+                  "Bayabas",
+                  "Shamolog",
+                  "Toyong",
+                  "Laoyan St",
+                  "Chinese Village"
+                ]
+              }
+            },
+            {
+              "id": 223,
+              "name": "Puguis",
+              "pcode": "PH1401110013",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Proper",
+                  "Wayside",
+                  "Five Star",
+                  "Buhao",
+                  "Guadayan",
+                  "Palmaville"
+                ]
+              }
+            },
+            {
+              "id": 226,
+              "name": "Wangal",
+              "pcode": "PH1401110016",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper",
+                  "Lower Wangal"
+                ]
+              }
+            },
+            {
+              "id": 222,
+              "name": "Poblacion",
+              "pcode": "PH1401110012",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Western Buyagan"
+                ]
+              }
+            },
+            {
+              "id": 218,
+              "name": "Bineng",
+              "pcode": "PH1401110007",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Japos"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 242,
+              "name": "Banengbeng",
+              "pcode": "PH1401112005",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 239,
+              "name": "Bagong",
+              "pcode": "PH1401112002",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:39:01.987Z"
+}

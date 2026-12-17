@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "1f2d0d106617c35bd0d2d61d52ad7e57babd079d1b1b820654e5c1cad0548106",
+  "kind": "unscheduled",
+  "outageId": 69463,
+  "feeder": "FEEDER_11",
+  "text": "Parts of Mines view (near viewdeck), Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 91,
+              "name": "Mines View Park",
+              "pcode": "PH1401102072",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "near viewdeck"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:53:43.703Z"
+}

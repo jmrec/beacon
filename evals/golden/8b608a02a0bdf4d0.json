@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "8b608a02a0bdf4d0190d29611e49624fb860b30c73a3430ff0dd5432fd1b1057",
+  "kind": "unscheduled",
+  "outageId": 69455,
+  "feeder": "FEEDER_03",
+  "text": "Sitio Patnay Tabaan Norte - Tuba",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401113,
+        "name": "Tuba",
+        "pcode": "PH1401113",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 254,
+              "name": "Tabaan Norte",
+              "pcode": "PH1401113009",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Patnay"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:55:42.766Z"
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "dd2f1c8cb440c0bb3b9e6d526ce56dc8e63d40b2467acfdc8b8b85419e069046",
+  "kind": "unscheduled",
+  "outageId": 69462,
+  "feeder": "FEEDER_10",
+  "text": "Sitio Caril Bagong - Sablan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 239,
+              "name": "Bagong",
+              "pcode": "PH1401112002",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Caril"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:54:06.285Z"
+}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "b28a2fd3af2a0add7f612e15784ee7cf2ae4ec0259b99cd92b6e67f9cce27504",
+  "kind": "unscheduled",
+  "outageId": 69438,
+  "feeder": "FEEDER_12",
+  "text": "Upper San Vicente - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 113,
+              "name": "San Vicente",
+              "pcode": "PH1401102099",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Upper"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:59:13.222Z"
+}

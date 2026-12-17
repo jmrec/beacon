@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "key": "c5e4c120ca815b7a49d832e80bbc9a4b65824f82fed87a01467cbecfeb8d2618",
+  "kind": "unscheduled",
+  "outageId": 69422,
+  "feeder": "FEEDER_10",
+  "text": "Parts of Km 4, Pico and Balili, La Trinidad",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Parts of Km 4"
+                ]
+              }
+            },
+            {
+              "id": 215,
+              "name": "Balili",
+              "pcode": "PH1401110005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Parts of Km 4"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Km. 4 is a sitio found in two barangays: Pico and Balili",
+  "savedAt": "2026-12-17T03:04:58.087Z"
+}

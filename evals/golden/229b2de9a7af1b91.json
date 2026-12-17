@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "key": "229b2de9a7af1b91e369b72a7fdc8469119ac9c08afbbe06070f9f26205c58ab",
+  "kind": "unscheduled",
+  "outageId": 69470,
+  "feeder": "CIRCUIT_01",
+  "text": "Tublay: Whole of Ambassador EXCEPT (Amcaway, Mamoyod, Nalseb, Labey, Sapuan, Aque-que); Caponga (parts of Km 14, Palew, Duban, Suyoc, Dimensional), parts of Daclan (Suyoc)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401114,
+        "name": "Tublay",
+        "pcode": "PH1401114",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 264,
+              "name": "Caponga (Pob.)",
+              "pcode": "PH1401114006",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "parts of Km 14",
+                  "Palew",
+                  "Duban",
+                  "Suyoc",
+                  "Dimensional"
+                ]
+              }
+            },
+            {
+              "id": 265,
+              "name": "Daclan",
+              "pcode": "PH1401114005",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Suyoc"
+                ]
+              }
+            },
+            {
+              "id": 260,
+              "name": "Ambassador",
+              "pcode": "PH1401114001",
+              "confidence": "high",
+              "scope": {
+                "kind": "excluded",
+                "areas": [
+                  "Amcaway",
+                  "Mamoyod",
+                  "Nalseb",
+                  "Labey",
+                  "Sapuan",
+                  "Aque-que"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T02:23:19.012Z"
+}

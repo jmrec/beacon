@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "3a4234e5b10794dbb6cfebbdf9c2d98fe80a38daef207c4465a0fd8e7761b909",
+  "kind": "unscheduled",
+  "outageId": 69434,
+  "feeder": "FEEDER_11",
+  "text": "Arellano St. Gibraltar - Baguio City",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 48,
+              "name": "Gibraltar",
+              "pcode": "PH1401102040",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Arellano St."
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:59:58.690Z"
+}

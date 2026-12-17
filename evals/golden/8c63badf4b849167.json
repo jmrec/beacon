@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "key": "8c63badf4b849167fa6dba99ce48c60bd2dd9226cedca5383cd93a0d9fa125f5",
+  "kind": "scheduled",
+  "outageId": 55408,
+  "feeder": "CIRCUIT_06",
+  "text": "Buguias: Lengaoan, Parts of Amgaleyguey, Buyacaoan and Abatan., Bakun: Parts of Gambang., Mankayan: Parts of Taneg (Taneg Trail, Sabian, Iyokan, Bekes).",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 163,
+              "name": "Lengaoan",
+              "pcode": "PH1401105015",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 155,
+              "name": "Amgaleyguey",
+              "pcode": "PH1401105002",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 160,
+              "name": "Buyacaoan",
+              "pcode": "PH1401105007",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 154,
+              "name": "Abatan",
+              "pcode": "PH1401105001",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401103,
+        "name": "Bakun",
+        "pcode": "PH1401103",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 141,
+              "name": "Gambang",
+              "pcode": "PH1401103005",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401111,
+        "name": "Mankayan",
+        "pcode": "PH1401111",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 238,
+              "name": "Taneg",
+              "pcode": "PH1401111013",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Taneg Trail",
+                  "Sabian",
+                  "Iyokan",
+                  "Bekes"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T03:11:31.560Z"
+}

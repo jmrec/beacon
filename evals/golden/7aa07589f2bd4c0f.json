@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "key": "7aa07589f2bd4c0f9ee8f24cdfb242792a9992437e9c11b883d7651f7d76dcae",
+  "kind": "scheduled",
+  "outageId": 55421,
+  "feeder": "FEEDER_11",
+  "text": "Baguio City: Parts of Gibraltar (Arellano Street, Gibraltar Road, Wright Park)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 48,
+              "name": "Gibraltar",
+              "pcode": "PH1401102040",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Arellano Street",
+                  "Gibraltar Road",
+                  "Wright Park"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:34:55.689Z"
+}

@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "key": "a1c487eac4b4dc4edc30d4a6ac0d986b58df4698cf6f49edcf7df1c01be95242",
+  "kind": "unscheduled",
+  "outageId": 69454,
+  "feeder": "CIRCUIT_02",
+  "text": "Bokod: Bila, Bobok-Bisal, Daclan BD, Ekip, Karao, Kawal, Pito, Poblacion BD,Tikey, parts of Ambuclao (Bangao, Jangjang, Balangasay, Apnic, Inidian), Kabayan: Adaoay, Anchokey, Bashoy, Duacan, Eddet, Gusaran, Kabayan Barrio, Pacso, Poblacion KB;",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401104,
+        "name": "Bokod",
+        "pcode": "PH1401104",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 145,
+              "name": "Bila",
+              "pcode": "PH1401104002",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 146,
+              "name": "Bobok-Bisal",
+              "pcode": "PH1401104003",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 147,
+              "name": "Daclan",
+              "pcode": "PH1401104004",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 148,
+              "name": "Ekip",
+              "pcode": "PH1401104005",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 149,
+              "name": "Karao",
+              "pcode": "PH1401104006",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 151,
+              "name": "Pito",
+              "pcode": "PH1401104008",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 152,
+              "name": "Poblacion",
+              "pcode": "PH1401104009",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 153,
+              "name": "Tikey",
+              "pcode": "PH1401104010",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 144,
+              "name": "Ambuclao",
+              "pcode": "PH1401104001",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Bangao",
+                  "Jangjang",
+                  "Balangasay",
+                  "Apnic",
+                  "Inidian"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 1401107,
+        "name": "Kabayan",
+        "pcode": "PH1401107",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 177,
+              "name": "Adaoay",
+              "pcode": "PH1401107001",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 178,
+              "name": "Anchukey",
+              "pcode": "PH1401107002",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 180,
+              "name": "Bashoy",
+              "pcode": "PH1401107004",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 182,
+              "name": "Duacan",
+              "pcode": "PH1401107009",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 183,
+              "name": "Eddet",
+              "pcode": "PH1401107010",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 184,
+              "name": "Gusaran",
+              "pcode": "PH1401107012",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 185,
+              "name": "Kabayan Barrio",
+              "pcode": "PH1401107013",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 187,
+              "name": "Pacso",
+              "pcode": "PH1401107016",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            },
+            {
+              "id": 188,
+              "name": "Poblacion (Central)",
+              "pcode": "PH1401107017",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "note": "Kawal is a sitio within Barangay Bobok-Bisal, one of the 10 barangays of Bokod, Benguet. ⁠",
+  "savedAt": "2026-12-17T03:19:57.852Z"
+}

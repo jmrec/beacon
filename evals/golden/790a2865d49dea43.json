@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "790a2865d49dea43971eb840aebe228f69a6da5aa4365ea60dc6907eaf35f23a",
+  "kind": "unscheduled",
+  "outageId": 69457,
+  "feeder": "FEEDER_DALICNO",
+  "text": "Sitio Cayoco Tinongdan - Itogon",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401106,
+        "name": "Itogon",
+        "pcode": "PH1401106",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 173,
+              "name": "Tinongdan",
+              "pcode": "PH1401106006",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sitio Cayoco"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:55:35.164Z"
+}

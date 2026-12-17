@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "key": "11392a9f6134c1ec4e15a4b0355d99572635a4d2e966b38454f16e2e796b7cc8",
+  "kind": "scheduled",
+  "outageId": 55430,
+  "feeder": "CIRCUIT_03",
+  "text": "Tublay: Parts of Ambassador (Sto. Nino, Bayongabong, Liang, Surong, Langgay, Coroz)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401114,
+        "name": "Tublay",
+        "pcode": "PH1401114",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 260,
+              "name": "Ambassador",
+              "pcode": "PH1401114001",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Sto. Nino",
+                  "Bayongabong",
+                  "Liang",
+                  "Surong",
+                  "Langgay",
+                  "Coroz"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:35:21.247Z"
+}

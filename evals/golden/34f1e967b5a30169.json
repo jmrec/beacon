@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "34f1e967b5a30169b2d54439969368f365ec335ca24d42d2951c507e37aa2187",
+  "kind": "unscheduled",
+  "outageId": 69428,
+  "feeder": "FEEDER_05A",
+  "text": "Baguio City: Baguio Cathedral Grounds.",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 62,
+              "name": "Kabayanihan",
+              "pcode": "PH1401102142",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Baguio Cathedral Grounds"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:01:59.788Z"
+}

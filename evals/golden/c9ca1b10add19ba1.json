@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "key": "c9ca1b10add19ba1ea2482d188a4d3d574a851e1aaaacc7d529cec70b90e570c",
+  "kind": "unscheduled",
+  "outageId": 69496,
+  "feeder": "FEEDER_11",
+  "text": "Baguio City: Parts of Outlook Drive (M.V. Delos Reyes St., Artiaga St., Purok 1, Maryhurst Rd. and Lucnab (Acapulco, Purok 1-Purok 4A, Lower Lucnab)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401102,
+        "name": "Baguio City",
+        "pcode": "PH1401102",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 95,
+              "name": "Outlook Drive",
+              "pcode": "PH1401102081",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "M.V. Delos Reyes St",
+                  "Artiaga St",
+                  "Purok 1",
+                  "Maryhurst Rd"
+                ]
+              }
+            },
+            {
+              "id": 81,
+              "name": "Lucnab",
+              "pcode": "PH1401102064",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Lucnab (Acapulco",
+                  "Purok 1-Purok 4A",
+                  "Lower Lucnab)"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Lucnab is a barangay in Baguio",
+  "savedAt": "2026-12-17T01:51:52.722Z"
+}

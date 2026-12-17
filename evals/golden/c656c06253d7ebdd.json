@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "key": "c656c06253d7ebddf52dbb700bd382e095e2edec392264fed4bdafef881b59b1",
+  "kind": "unscheduled",
+  "outageId": 69431,
+  "feeder": "CIRCUIT_06",
+  "text": "Tabbacan, Lutheran Compound Abatan - Buguias",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401105,
+        "name": "Buguias",
+        "pcode": "PH1401105",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 154,
+              "name": "Abatan",
+              "pcode": "PH1401105001",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Tabbacan",
+                  "Lutheran Compound"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:59:52.901Z"
+}

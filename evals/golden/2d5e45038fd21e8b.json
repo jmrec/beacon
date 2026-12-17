@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "key": "2d5e45038fd21e8b5ab4fb749d63bd4b7da0cfdcefd323f9b9ca4097bdc2e268",
+  "kind": "unscheduled",
+  "outageId": 69456,
+  "feeder": "FEEDER_03A",
+  "text": "Suyoc, Sablan",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 241,
+              "name": "Banangan",
+              "pcode": "PH1401112004",
+              "confidence": "high",
+              "scope": {
+                "kind": "whole"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "note": "Suyoc is a sitio within Barangay Banangan, Sablan, Benguet.",
+  "savedAt": "2026-12-17T02:55:03.364Z"
+}

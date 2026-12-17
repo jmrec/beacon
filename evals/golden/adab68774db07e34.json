@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "key": "adab68774db07e34bef15f2f6b0a5e44b13bdcee88b509a664c7487ac88a2755",
+  "kind": "unscheduled",
+  "outageId": 69483,
+  "feeder": "FEEDER_10",
+  "text": "Lower Bayabas Pico - La Trinidad",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401110,
+        "name": "La Trinidad",
+        "pcode": "PH1401110",
+        "confidence": "medium",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 221,
+              "name": "Pico",
+              "pcode": "PH1401110011",
+              "confidence": "medium",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Lower Bayabas"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:35:31.237Z"
+}

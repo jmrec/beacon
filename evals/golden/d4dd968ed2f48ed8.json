@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "key": "d4dd968ed2f48ed8463838d98f1362d52887f183cc49b68e9657cefdd4bfe4b2",
+  "kind": "scheduled",
+  "outageId": 55422,
+  "feeder": "FEEDER_03A",
+  "text": "Sablan: Parts of Poblacion (part of Central and Lower Palali, areas from Sablan Animal Clinic to Deanmark Gas Station)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401112,
+        "name": "Sablan",
+        "pcode": "PH1401112",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 246,
+              "name": "Poblacion",
+              "pcode": "PH1401112011",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "part of Central",
+                  "Lower Palali",
+                  "areas from Sablan Animal Clinic to Deanmark Gas Station"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": false,
+  "savedAt": "2026-12-17T02:24:28.482Z"
+}

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "key": "3c24525cb5d49f02e927af4aeedb53e448de6a8a142681c7d3f665dee67d6106",
+  "kind": "unscheduled",
+  "outageId": 69437,
+  "feeder": "CIRCUIT_03",
+  "text": "Tublay: Parts of Ba-ayan, Parts of Daclan TY, Basil (except Pangablan), parts of Caponga (Suyoc, Palew, Duban, Dimensional, Km 14)",
+  "expected": {
+    "municipalities": [
+      {
+        "id": 1401114,
+        "name": "Tublay",
+        "pcode": "PH1401114",
+        "confidence": "high",
+        "scope": {
+          "kind": "included",
+          "barangays": [
+            {
+              "id": 262,
+              "name": "Ba-ayan",
+              "pcode": "PH1401114003",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            },
+            {
+              "id": 263,
+              "name": "Basil",
+              "pcode": "PH1401114004",
+              "confidence": "high",
+              "scope": {
+                "kind": "excluded",
+                "areas": [
+                  "Pangablan"
+                ]
+              }
+            },
+            {
+              "id": 264,
+              "name": "Caponga (Pob.)",
+              "pcode": "PH1401114006",
+              "confidence": "high",
+              "scope": {
+                "kind": "included",
+                "areas": [
+                  "Suyoc",
+                  "Palew",
+                  "Duban",
+                  "Dimensional",
+                  "Km 14"
+                ]
+              }
+            },
+            {
+              "id": 265,
+              "name": "Daclan",
+              "pcode": "PH1401114005",
+              "confidence": "high",
+              "scope": {
+                "kind": "partial"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "edited": true,
+  "savedAt": "2026-12-17T03:18:02.705Z"
+}
