@@ -4,8 +4,16 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { Activity, ArrowLeft, ChevronRight, House, Zap } from "lucide-react";
-import { useMemo, useRef } from "react";
+import {
+  Activity,
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  House,
+  Pin,
+  Zap,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   STATUS_LABEL,
   STATUS_TONE,
@@ -18,7 +26,15 @@ import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
 import type { AreaOverlayOutage, PlacedBy } from "./area-overlay.ts";
 import { FEEDER_CAVEAT, type FeederCoverage } from "./feeders.ts";
-import { canBeHomeArea, saveHomeArea, useHomeAreaPcode } from "./home-area.ts";
+import {
+  canBeHomeArea,
+  MAX_PINNED_AREAS,
+  pinArea,
+  saveHomeArea,
+  unpinArea,
+  useHomeAreaPcode,
+  usePinnedAreas,
+} from "./home-area.ts";
 import { useSettings } from "./settings.ts";
 import {
   type AreaLevel,
@@ -256,6 +272,8 @@ function FeederList({
   );
 }
 
+const SAVE_ERROR = "Couldn't save. Check that the browser allows site storage.";
+
 export default function AreaSheet({
   nodes,
   onNodesChange,
@@ -280,8 +298,16 @@ export default function AreaSheet({
   const open = nodes.length > 0;
   const isMobile = useIsMobile();
   const homePcode = useHomeAreaPcode();
+  const pinned = usePinnedAreas();
   const { fitOnOutageHover, fitOnAreaHover } = useSettings();
   const top = nodes[nodes.length - 1] ?? null;
+  const [failed, setFailed] = useState<string | null>(null);
+  const topPcode = top?.kind === "area" ? top.pcode : null;
+  const saveError = failed !== null && failed === topPcode ? SAVE_ERROR : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the shown area changes or the sheet closes
+  useEffect(() => setFailed(null), [topPcode]);
+  const isPinned =
+    top?.kind === "area" && pinned.some((a) => a.pcode === top.pcode);
 
   const feed: OutageFeed = outages;
   const activeLevelRef = useRef(activeLevel);
@@ -481,25 +507,63 @@ export default function AreaSheet({
           ) : top?.kind === "area" ? (
             <div className="flex flex-col gap-3">
               {canBeHomeArea(top.pcode) && (
-                <Button
-                  type="button"
-                  variant={homePcode === top.pcode ? "secondary" : "outline"}
-                  size="sm"
-                  aria-pressed={homePcode === top.pcode}
-                  onClick={() =>
-                    saveHomeArea(
-                      homePcode === top.pcode
-                        ? null
-                        : { pcode: top.pcode, labels: top.labels },
-                    )
-                  }
-                  className="cursor-pointer self-start"
-                >
-                  <House aria-hidden="true" />
-                  {homePcode === top.pcode
-                    ? "Your area · tap to remove"
-                    : "Open the app on this area"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant={homePcode === top.pcode ? "secondary" : "outline"}
+                    size="sm"
+                    aria-pressed={homePcode === top.pcode}
+                    onClick={() =>
+                      setFailed(
+                        saveHomeArea(
+                          homePcode === top.pcode
+                            ? null
+                            : { pcode: top.pcode, labels: top.labels },
+                        )
+                          ? null
+                          : top.pcode,
+                      )
+                    }
+                    className="cursor-pointer"
+                  >
+                    {homePcode === top.pcode ? (
+                      <Check aria-hidden="true" />
+                    ) : (
+                      <House aria-hidden="true" />
+                    )}
+                    Set as current area
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isPinned ? "secondary" : "outline"}
+                    size="sm"
+                    aria-pressed={isPinned}
+                    disabled={!isPinned && pinned.length >= MAX_PINNED_AREAS}
+                    onClick={() => {
+                      // "full" can't happen: the button is disabled at the cap.
+                      const ok = isPinned
+                        ? unpinArea(top.pcode)
+                        : pinArea({ pcode: top.pcode, labels: top.labels }) !==
+                          "failed";
+                      setFailed(ok ? null : top.pcode);
+                    }}
+                    className="cursor-pointer"
+                  >
+                    {isPinned ? (
+                      <Check aria-hidden="true" />
+                    ) : (
+                      <Pin aria-hidden="true" />
+                    )}
+                    {!isPinned && pinned.length >= MAX_PINNED_AREAS
+                      ? "Pin list full"
+                      : "Pin this area"}
+                  </Button>
+                </div>
+              )}
+              {saveError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {saveError}
+                </p>
               )}
               {areaLevelOf(top.pcode) === "barangay" && (
                 <Link

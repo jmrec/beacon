@@ -18,7 +18,16 @@ export default function HomeAreaDialog({
   onChoose,
   onSkip,
   changing = false,
+  title,
+  description,
+  error,
+  onCloseAutoFocus,
 }: {
+  /** Shown inline, e.g. when saving the choice failed. */
+  error?: string;
+  onCloseAutoFocus?: (event: Event) => void;
+  title?: string;
+  description?: string;
   open: boolean;
   changing?: boolean;
   onChoose: (area: AreaChoice) => void;
@@ -46,14 +55,20 @@ export default function HomeAreaDialog({
         if (!next) onSkip();
       }}
     >
-      <DialogContent className="top-[12dvh] translate-y-0 gap-4 sm:max-w-md">
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="top-[12dvh] translate-y-0 gap-4 sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle>
-            {changing ? "Change your area" : "Where do you want to start?"}
+            {title ??
+              (changing
+                ? "Change current area"
+                : "Where do you want to start?")}
           </DialogTitle>
           <DialogDescription>
-            Pick your barangay or municipality. Beacon will open on it each
-            time, with its outages. You can change it later from the header.
+            {description ??
+              "Pick your barangay or municipality. Beacon will open on it each time, with its outages. You can change it later from the header."}
           </DialogDescription>
         </DialogHeader>
 
@@ -82,6 +97,12 @@ export default function HomeAreaDialog({
             className="h-11 w-full rounded-lg border bg-background pl-9 pr-3 text-base outline-none transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
           />
         </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
         {barangays.isError && (
           <p className="text-sm text-destructive">

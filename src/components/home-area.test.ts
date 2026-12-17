@@ -3,10 +3,15 @@ import {
   areaChoices,
   canBeHomeArea,
   findAreas,
+  MAX_PINNED_AREAS,
+  parsePinnedAreas,
+  pinArea,
   readHomeArea,
+  readPinnedAreas,
   saveHomeArea,
   shouldAskForHomeArea,
   skipHomeArea,
+  unpinArea,
 } from "./home-area.ts";
 
 const gambang = { pcode: "PH1401104009", labels: { primary: "Gambang" } };
@@ -89,5 +94,63 @@ describe("area chooser", () => {
     expect(shouldAskForHomeArea()).toBe(true);
     skipHomeArea();
     expect(shouldAskForHomeArea()).toBe(false);
+  });
+});
+
+describe("pinned areas", () => {
+  it("pins, dedupes and unpins", () => {
+    expect(pinArea(gambang)).toBe("added");
+    expect(pinArea(gambang)).toBe("exists");
+    expect(readPinnedAreas()).toEqual([gambang]);
+    unpinArea(gambang.pcode);
+    expect(readPinnedAreas()).toEqual([]);
+  });
+
+  it("drops invalid and duplicate entries when parsing", () => {
+    const raw = JSON.stringify([
+      gambang,
+      gambang,
+      { pcode: "PH14", labels: { primary: "Province" } },
+      { pcode: "PH1401104", labels: {} },
+      "nope",
+    ]);
+    expect(parsePinnedAreas(raw)).toEqual([gambang]);
+    expect(parsePinnedAreas("not json")).toEqual([]);
+    expect(parsePinnedAreas(null)).toEqual([]);
+  });
+
+  it("stops at the cap", () => {
+    for (let i = 0; i < MAX_PINNED_AREAS; i++) {
+      const pcode = `PH14011040${String(i).padStart(2, "0")}`;
+      expect(pinArea({ pcode, labels: { primary: `B${i}` } })).toBe("added");
+    }
+    expect(pinArea({ pcode: "PH1401105001", labels: { primary: "X" } })).toBe(
+      "full",
+    );
+    expect(readPinnedAreas()).toHaveLength(MAX_PINNED_AREAS);
+  });
+
+  it("refuses an area that is not a barangay or municipality", () => {
+    expect(pinArea({ pcode: "PH14", labels: { primary: "Province" } })).toBe(
+      "failed",
+    );
+  });
+});
+
+describe("storage failures", () => {
+  it("reports failure instead of throwing", () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error("QuotaExceededError");
+        },
+        removeItem: () => {},
+      },
+      dispatchEvent: () => true,
+    });
+    expect(pinArea(gambang)).toBe("failed");
+    expect(saveHomeArea(gambang)).toBe(false);
+    expect(unpinArea(gambang.pcode)).toBe(false);
   });
 });

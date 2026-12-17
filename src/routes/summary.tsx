@@ -8,6 +8,7 @@ import {
   saveHomeArea,
   useHomeArea,
 } from "#/components/home-area.ts";
+import PinnedAreas from "#/components/PinnedAreas.tsx";
 import type { SheetNode } from "#/components/sheet.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
 import {
@@ -47,6 +48,7 @@ function SummaryPage() {
     <main className="page-wrap px-4 py-10 sm:py-14">
       <div className="flex max-w-3xl flex-col gap-10">
         <HomeSection period={period} window={window} />
+        <PinnedAreas period={period} window={window} />
         <ReliabilitySection period={period} window={window} />
       </div>
     </main>
@@ -79,15 +81,15 @@ function HomeSection({
             id="home-heading"
             className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance"
           >
-            Is your area affected?
+            Is your current area affected?
           </h2>
           <p className="max-w-[60ch] text-(--sea-ink-soft)">
-            Choose your barangay to see whether it has an outage now, how often
-            it has power, and its next planned outage.
+            Set your current area to see whether it has an outage, how often it
+            has power, and its next planned outage.
           </p>
           <Button onClick={() => setChoosing(true)}>
             <MapPin aria-hidden="true" />
-            Choose your area
+            Set current area
           </Button>
         </div>
       )}
@@ -190,7 +192,7 @@ function HomeStatus({
             <p className="text-(--sea-ink-soft)">
               {[home.labels.secondary, home.labels.tertiary]
                 .filter(Boolean)
-                .join(", ") || "Your area"}
+                .join(", ") || "Current area"}
             </p>
           </div>
         </div>
@@ -246,8 +248,8 @@ function HomeStatus({
         />
       ) : (
         <p className="max-w-[60ch] text-sm text-(--sea-ink-soft)">
-          Power history is kept per barangay. Choose a barangay as your area
-          from the header to see it here.
+          Power history is kept per barangay. Set a barangay as your current
+          area from the header to see it here.
         </p>
       )}
     </>
