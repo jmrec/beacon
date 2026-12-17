@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   AreaResolution,
   BarangayAffect,
@@ -99,6 +100,7 @@ export class AreaMatcher {
   private readonly cityPcodes = new Map<string, string>();
   private readonly crosswalk: Crosswalk;
   private readonly aliases: Aliases;
+  private hash: string | undefined;
 
   constructor(options: {
     pairs: readonly FeederBarangayPair[];
@@ -185,6 +187,15 @@ export class AreaMatcher {
       municipalities: municipalities.sort(byName),
       aliases: Object.fromEntries(Object.entries(this.aliases).sort()),
     };
+  }
+
+  /** A short hash of everything the matcher reads: tiles, BENECO's pairs and the aliases. */
+  version(): string {
+    this.hash ??= createHash("sha256")
+      .update(JSON.stringify(this.gazetteer()))
+      .digest("hex")
+      .slice(0, 12);
+    return this.hash;
   }
 
   match(input: MatchInput): MatchResult {

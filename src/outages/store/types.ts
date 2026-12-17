@@ -50,6 +50,8 @@ export interface SavedResolution {
   cost: number;
   durationMs: number;
   resolvedAt: Date;
+  /** `AreaMatcher.version()` when saved; absent on older rows. */
+  gazetteerVersion?: string;
 }
 
 export interface ResolutionStore {
