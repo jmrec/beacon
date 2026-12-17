@@ -1,6 +1,6 @@
 import type { OutagePeriod } from "./types.ts";
 
-const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
+export const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface PeriodRange {

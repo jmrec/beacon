@@ -110,10 +110,10 @@ export async function getResolverInspector(): Promise<ResolverInspector> {
 export function startOutagePoller(): { close(): Promise<void> } {
   const current = getRuntime();
   void current.poller.start();
-  const stopBackup = startNightlyBackup(env.SQLITE_FILE);
+  const stopBackup = startNightlyBackup(env);
   return {
     async close() {
-      stopBackup();
+      await stopBackup();
       await current.poller.stop();
       current.close();
       runtime = undefined;
