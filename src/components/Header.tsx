@@ -30,7 +30,11 @@ import {
   SheetTrigger,
 } from "./ui/sheet";
 
-const NAV = [...START_PAGES, { value: "about", to: "/about", label: "About" }];
+const NAV = [
+  ...START_PAGES,
+  { value: "analytics", to: "/analytics", label: "Analytics" },
+  { value: "about", to: "/about", label: "About" },
+];
 
 const GITHUB_URL = "https://github.com/jmrec/beacon";
 

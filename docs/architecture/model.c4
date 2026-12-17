@@ -104,6 +104,17 @@ model {
         '''
       }
 
+      analyticsPage = component "Analytics page" {
+        technology "TanStack Router route · recharts · MapLibre"
+        description '''
+          `/analytics?w=<7d|30d|90d>&v=<barangay|city|heat>`: KPIs, a
+          choropleth of downtime hours per barangay or municipality (same
+          PMTiles boundaries as the map) or a heatmap, daily, hour-of-day,
+          cause and feeder charts, and a ranked table of barangays. Says when
+          coverage is partial or polling had gaps.
+        '''
+      }
+
       feedersPage = component "Feeders page" {
         technology "TanStack Router · React Query"
         description '''
@@ -238,6 +249,19 @@ model {
           one barangay's bars, judging each notice with the code area matcher
           (names it, unclear, or elsewhere). `listUptimeBarangays()`: each
           barangay once with its pcode and feeders, for the search.
+        '''
+      }
+
+      analyticsFn = component "Outage analytics" {
+        technology "server function"
+        description '''
+          `getOutageAnalytics({ window })` (7d, 30d, 90d, Manila days): totals
+          (counts, downtime and customer-outage hours, median and p90
+          unscheduled duration), per barangay and municipality downtime
+          (merged intervals, for the choropleth), daily series, hour-of-day
+          starts, causes, feeders, heatmap points at barangay bbox centres,
+          and coverage and gaps. Places outages with the same placement as
+          the overlay.
         '''
       }
 
@@ -434,6 +458,9 @@ model {
   }
   beacon.web.uptimePage -> beacon.web.map "links to the barangay"
   beacon.web.areaSheet -> beacon.web.uptimePage "links to power history"
+  user -> beacon.web.analyticsPage "sees where and when outages cluster"
+  beacon.web.analyticsPage -> beacon.server.analyticsFn "getOutageAnalytics({ window })"
+  beacon.web.analyticsPage -> beacon.server.uptimeFn "listUptimeBarangays() for area names"
   beacon.web.feedersPage -> beacon.server.uptimeFn "listUptimeBarangays()" {
     technology "TanStack Start server function"
   }
@@ -485,6 +512,8 @@ model {
   beacon.server -> beacon.sqlite "snapshot nightly (backup)"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.overlayFn -> beacon.server.areaMatcher "read each area text"
+  beacon.server.analyticsFn -> beacon.sqlite "read advisories, pairs, gaps, coverage, saved AI answers"
+  beacon.server.analyticsFn -> beacon.server.areaMatcher "place each outage (shared with the overlay)"
   beacon.server.uptimeFn -> beacon.server.areaMatcher "judge notices per barangay"
   beacon.server.poller -> beacon.server.areaMatcher "find notices it cannot fully read"
   beacon.server.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
