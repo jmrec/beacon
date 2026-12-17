@@ -62,8 +62,24 @@ export function checkResolution(
       confidence: affect.confidence,
     };
     const { scope } = affect;
+    // A municipality taken whole has no barangay to check, so ground it in
+    // the notice: its name must be there and, when the feeder is mapped, the
+    // feeder must serve one of its barangays.
+    const ungroundedWhole = () => {
+      const reason = !isInText(known.name)
+        ? `"${known.name}" does not appear in the notice text`
+        : feederMapped &&
+            !known.barangays.some((b) => b.feeders.includes(feeder as string))
+          ? `is not served by feeder ${feeder}`
+          : null;
+      if (reason) {
+        failures.push({ name: known.name, reason });
+        unresolved.push(known.name);
+      }
+      return reason !== null;
+    };
     if (!("barangays" in scope)) {
-      municipalities.push({ ...base, scope });
+      if (!ungroundedWhole()) municipalities.push({ ...base, scope });
       continue;
     }
     const barangays = scope.barangays.flatMap((barangay) => {
@@ -92,7 +108,8 @@ export function checkResolution(
         ...base,
         scope: { kind: scope.kind, barangays: [first, ...rest] },
       });
-    } else if (scope.kind === "excluded") {
+    } else if (scope.kind === "excluded" && !ungroundedWhole()) {
+      // Every exclusion was rejected; whole stands only if it is grounded too.
       municipalities.push({ ...base, scope: { kind: "whole" } });
     }
   }

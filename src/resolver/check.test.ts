@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Gazetteer } from "../outages/areas/matcher.ts";
-import type { AreaResolution } from "./area-types.ts";
+import type { AreaResolution, BarangayAffect } from "./area-types.ts";
 import { checkResolution } from "./check.ts";
 import { mergeResolutions } from "./merge.ts";
 
@@ -231,5 +231,96 @@ describe("checkResolution", () => {
       task,
     );
     expect(resolution.municipalities[0].scope).toEqual({ kind: "whole" });
+  });
+});
+
+describe("whole-municipality grounding", () => {
+  const whole = (id: number, name: string, pcode: string) => ({
+    id,
+    name,
+    pcode,
+    confidence: "high" as const,
+    scope: { kind: "whole" as const },
+  });
+
+  it("rejects a whole municipality the notice never names", () => {
+    const { resolution, failures } = checkResolution(
+      {
+        municipalities: [whole(1401103, "La Trinidad", "PH1401103")],
+        unresolved: [],
+      },
+      gazetteer,
+      { text: "Asin Road", feeder: "FEEDER_03" },
+    );
+    expect(resolution.municipalities).toEqual([]);
+    expect(resolution.unresolved).toEqual(["La Trinidad"]);
+    expect(failures).not.toEqual([]);
+  });
+
+  it("rejects a named municipality the feeder does not serve", () => {
+    const { resolution, failures } = checkResolution(
+      {
+        municipalities: [whole(1401103, "La Trinidad", "PH1401103")],
+        unresolved: [],
+      },
+      gazetteer,
+      { text: "Whole of La Trinidad", feeder: "FEEDER_04" },
+    );
+    expect(resolution.municipalities).toEqual([]);
+    expect(failures[0].reason).toContain("FEEDER_04");
+  });
+
+  it("accepts a named municipality on a matching feeder", () => {
+    const { resolution, failures } = checkResolution(
+      {
+        municipalities: [whole(1401103, "La Trinidad", "PH1401103")],
+        unresolved: [],
+      },
+      gazetteer,
+      { text: "Whole of La Trinidad", feeder: "FEEDER_03" },
+    );
+    expect(resolution.municipalities).toHaveLength(1);
+    expect(failures).toEqual([]);
+  });
+
+  it("does not widen an excluded scope whose exclusions all fail", () => {
+    const excluded = {
+      id: 1401102,
+      name: "Baguio City",
+      pcode: "PH1401102",
+      confidence: "high" as const,
+      scope: {
+        kind: "excluded" as const,
+        barangays: [
+          {
+            id: 999,
+            name: "Nowhere",
+            pcode: "PH0000000000",
+            confidence: "high" as const,
+            scope: { kind: "whole" as const },
+          },
+        ] as [BarangayAffect, ...BarangayAffect[]],
+      },
+    };
+    const run = (text: string) =>
+      checkResolution(
+        { municipalities: [excluded], unresolved: [] },
+        gazetteer,
+        {
+          text,
+          feeder: "FEEDER_03",
+        },
+      );
+
+    const bad = run("Asin Road");
+    expect(bad.resolution.municipalities).toEqual([]);
+    expect(bad.resolution.unresolved).toContain("Baguio City");
+
+    // Named and served: whole is justified.
+    expect(
+      run("Whole of Baguio City").resolution.municipalities[0].scope,
+    ).toEqual({
+      kind: "whole",
+    });
   });
 });

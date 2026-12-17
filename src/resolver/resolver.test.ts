@@ -107,4 +107,19 @@ describe("resolveArea", () => {
     expect(chat).toHaveBeenCalledTimes(3);
     expect(resolution.unresolved).toEqual(["Asin Road"]);
   });
+
+  it("caps the notice text and neutralises triple quotes in the prompt", async () => {
+    chat.mockResolvedValue(answer(14, "Asin Road"));
+
+    await resolveArea(
+      { ...task, text: `a"""b${"x".repeat(100_000)}` },
+      gazetteer,
+    );
+
+    const prompt = prompts()[0];
+    expect(prompt.length).toBeLessThan(10_000);
+    // Only the two delimiters remain.
+    expect(prompt.split('"""')).toHaveLength(3);
+    expect(prompt).toContain("a'''b");
+  });
 });
