@@ -1,4 +1,8 @@
-import type { AreaStat, DailyStat } from "#/outages/analytics.ts";
+import type {
+  AreaStat,
+  DailyStat,
+  OutageAnalytics,
+} from "#/outages/analytics.ts";
 
 /** Sequential ramps, low to high; the dark one brightens with value so high stays prominent on a dark base map. */
 export const RAMPS = {
@@ -119,4 +123,15 @@ export function busiestDay(daily: readonly DailyStat[]): DailyStat | null {
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+}
+
+type CauseRow = OutageAnalytics["byCause"][number];
+
+/** Splits cause categories into the page's sections, keeping their order (most outages first). */
+export function groupCauses(causes: readonly CauseRow[]) {
+  return {
+    faults: causes.filter((c) => c.group === "fault"),
+    work: causes.filter((c) => c.group === "work"),
+    unsorted: causes.filter((c) => c.group === "unsorted"),
+  };
 }

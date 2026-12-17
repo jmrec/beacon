@@ -2,6 +2,7 @@ import { SystemClock } from "./adms/clock.ts";
 import type { Clock, PairMappingSource } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
 import type { FallbackResult } from "./area-fallback.ts";
+import type { CauseResult } from "./cause-classifier.ts";
 import { periodRange } from "./periods.ts";
 import type { OutageStore, PairSet } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
@@ -26,11 +27,17 @@ export interface AreaStep {
   ): Promise<FallbackResult>;
 }
 
+/** Like `AreaStep`, for sorting cause wordings into categories. */
+export interface CauseStep {
+  run(): Promise<CauseResult>;
+}
+
 export interface OutagePollerOptions {
   advisories: AdvisorySource;
   mapping: PairMappingSource;
   store: OutageStore;
   areas?: AreaStep;
+  causes?: CauseStep;
   clock?: Clock;
   logger?: PollerLogger;
   periods?: readonly OutagePeriod[];
@@ -69,6 +76,8 @@ export class OutagePoller {
   private readonly store: OutageStore;
   private readonly areas: AreaStep | undefined;
   private areasRunning: Promise<void> | null = null;
+  private readonly causes: CauseStep | undefined;
+  private causesRunning: Promise<void> | null = null;
   private readonly clock: Clock;
   private readonly logger: PollerLogger;
   private readonly periods: readonly OutagePeriod[];
@@ -85,6 +94,7 @@ export class OutagePoller {
     this.mapping = options.mapping;
     this.store = options.store;
     this.areas = options.areas;
+    this.causes = options.causes;
     this.clock = options.clock ?? new SystemClock();
     this.logger = options.logger ?? console;
     this.periods = options.periods ?? ["this_week", "last_week"];
@@ -151,6 +161,7 @@ export class OutagePoller {
       );
       const mapping = await this.pollMapping(now, signal, recordGap);
       this.startAreas(fetched);
+      this.startCauses(fetched.length);
 
       return {
         ran: true,
@@ -217,6 +228,30 @@ export class OutagePoller {
         this.logger.error("area AI failed", error);
       } finally {
         this.areasRunning = null;
+      }
+    })();
+  }
+
+  /** Waits for a background cause step, if one is running. */
+  async causesSettled(): Promise<void> {
+    await this.causesRunning;
+  }
+
+  private startCauses(fetched: number): void {
+    if (!this.causes || fetched === 0 || this.causesRunning) return;
+    const causes = this.causes;
+    this.causesRunning = (async () => {
+      try {
+        const r = await causes.run();
+        if (r.sorted + r.failed > 0) {
+          this.logger.info(
+            `cause AI: ${r.pending} unsorted wordings, ${r.sorted} sorted now, ${r.failed} failed`,
+          );
+        }
+      } catch (error) {
+        this.logger.error("cause AI failed", error);
+      } finally {
+        this.causesRunning = null;
       }
     })();
   }

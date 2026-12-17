@@ -12,6 +12,8 @@ export const llmEnv = createEnv({
     LLM_MAX_OUTPUT_TOKENS: z.coerce.number().default(8192),
     /** Most notices sent to the AI per poll; the rest wait for the next poll. */
     LLM_MAX_PER_POLL: z.coerce.number().int().min(0).default(20),
+    /** Most distinct cause wordings sorted into categories per poll; 0 turns it off. */
+    LLM_MAX_CAUSES_PER_POLL: z.coerce.number().int().min(0).default(40),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

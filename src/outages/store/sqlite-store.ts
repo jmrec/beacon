@@ -13,6 +13,7 @@ import type {
   GapSource,
   OutageStore,
   PairSet,
+  SavedCause,
   SavedResolution,
   TimeRange,
 } from "./types.ts";
@@ -46,6 +47,12 @@ CREATE INDEX IF NOT EXISTS gaps_at ON gaps (at);
 CREATE TABLE IF NOT EXISTS area_resolutions (
   key TEXT PRIMARY KEY,
   data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cause_categories (
+  key TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  model TEXT NOT NULL,
+  classified_at TEXT NOT NULL
 );
 `;
 
@@ -189,6 +196,41 @@ export class SqliteOutageStore implements OutageStore {
       if (row) found.set(key, decodeResolution(row.data));
     }
     return found;
+  }
+
+  async saveCauses(saved: readonly SavedCause[]): Promise<void> {
+    const upsert = this.db.prepare(
+      `INSERT INTO cause_categories (key, category, model, classified_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET
+         category = excluded.category,
+         model = excluded.model,
+         classified_at = excluded.classified_at`,
+    );
+    this.transaction(() => {
+      for (const c of saved) {
+        upsert.run(c.key, c.category, c.model, c.classifiedAt.toISOString());
+      }
+    });
+  }
+
+  async loadCauses(): Promise<Map<string, SavedCause>> {
+    const rows = this.db
+      .prepare(
+        "SELECT key, category, model, classified_at AS classifiedAt FROM cause_categories",
+      )
+      .all() as {
+      key: string;
+      category: string;
+      model: string;
+      classifiedAt: string;
+    }[];
+    return new Map(
+      rows.map((r) => [
+        r.key,
+        { ...r, classifiedAt: new Date(r.classifiedAt) },
+      ]),
+    );
   }
 
   private getMeta(key: string): string | null {

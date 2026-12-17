@@ -62,7 +62,23 @@ export interface ResolutionStore {
   ): Promise<Map<string, SavedResolution>>;
 }
 
+/** The category the AI gave one cause wording, kept so it is sorted once. */
+export interface SavedCause {
+  /** `normalizeCause(reason).key`. */
+  key: string;
+  /** A `CauseId`; a person may correct it by editing the row. */
+  category: string;
+  model: string;
+  classifiedAt: Date;
+}
+
+export interface CauseStore {
+  saveCauses(saved: readonly SavedCause[]): Promise<void>;
+  loadCauses(): Promise<Map<string, SavedCause>>;
+}
+
 export type OutageStore = AdvisoryStore &
   ReferenceStore &
   GapStore &
-  ResolutionStore;
+  ResolutionStore &
+  CauseStore;

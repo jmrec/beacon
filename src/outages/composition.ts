@@ -1,4 +1,5 @@
 import { env } from "../env.ts";
+import { classifyCauses } from "../resolver/cause-llm.ts";
 import { llmEnv } from "../resolver/env.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
 import { resolveArea } from "../resolver/resolver.ts";
@@ -7,6 +8,7 @@ import { AdvisoryClient } from "./advisory/advisory-client.ts";
 import { AnalyticsService } from "./analytics.ts";
 import { AreaFallback } from "./area-fallback.ts";
 import { startNightlyBackup } from "./backup.ts";
+import { CauseClassifier } from "./cause-classifier.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
@@ -60,6 +62,24 @@ function createAreaFallback(store: OutageStore): AreaFallback | undefined {
   });
 }
 
+/** The cause sorter, or nothing when no LLM key is set or it is turned off. */
+function createCauseClassifier(
+  store: OutageStore,
+): CauseClassifier | undefined {
+  if (!llmEnv.LLM_API_KEY || llmEnv.LLM_MAX_CAUSES_PER_POLL === 0) {
+    console.info(
+      "[outages] cause AI is off (no LLM_API_KEY, or LLM_MAX_CAUSES_PER_POLL=0)",
+    );
+    return undefined;
+  }
+  return new CauseClassifier({
+    store,
+    classify: classifyCauses,
+    model: getActiveLlm().model,
+    maxPerRun: llmEnv.LLM_MAX_CAUSES_PER_POLL,
+  });
+}
+
 function getRuntime(): Runtime {
   if (runtime) return runtime;
   const { store, persistent, close } = createStore();
@@ -84,6 +104,7 @@ function getRuntime(): Runtime {
       store,
       frozen: env.BENECO_FEED_FROZEN,
       areas: createAreaFallback(store),
+      causes: createCauseClassifier(store),
       advisories: new AdvisoryClient({
         unscheduledUrl: env.BENECO_UNSCHEDULED_OUTAGE_URL,
         scheduledUrl: env.BENECO_SCHEDULED_OUTAGE_URL,
