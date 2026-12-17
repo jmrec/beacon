@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 
-const CHIP = "min-w-0 max-w-40 cursor-pointer gap-1 text-xs lg:max-w-52";
+const CHIP = "min-w-0 max-w-40 cursor-pointer gap-1 text-xs lg:max-w-56";
 
 export default function HomeAreaChip() {
   const home = useHomeArea();
@@ -39,23 +39,23 @@ export default function HomeAreaChip() {
               variant="outline"
               size="sm"
               className={CHIP}
-              aria-label={`Your area: ${home.labels.primary}`}
+              aria-label={`Current area: ${home.labels.primary}`}
             >
               <MapPin aria-hidden="true" />
               <span className="truncate">{home.labels.primary}</span>
               <ChevronDown aria-hidden="true" className="size-3 opacity-60" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuItem onSelect={showOnMap}>
               Show on map
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setChoosing(true)}>
-              Change area…
+              Change current area…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => saveHomeArea(null)}>
-              Remove
+              Clear current area
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -68,7 +68,7 @@ export default function HomeAreaChip() {
           onClick={() => setChoosing(true)}
         >
           <MapPin aria-hidden="true" />
-          <span className="truncate">Choose your area</span>
+          <span className="truncate">Set current area</span>
         </Button>
       )}
       <HomeAreaDialog

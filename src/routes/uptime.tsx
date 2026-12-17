@@ -152,7 +152,7 @@ function UptimePage() {
             className="-mt-4 inline-flex cursor-pointer items-center gap-1.5 self-start text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
           >
             <MapPin aria-hidden="true" className="size-4" />
-            Back to your area, {homeBarangay.labels.primary}
+            Back to current area, {homeBarangay.labels.primary}
           </button>
         )}
 

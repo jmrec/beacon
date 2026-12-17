@@ -38,11 +38,12 @@ model {
           Shades affected barangays, cities, and provinces; hosts the area
           sheet and the legend. Fits the view to an outage's areas from
           `area-bounds.json`, built from the boundary tiles by
-          `pnpm build:area-bounds`. Outlines the user's area with a dashed
-          line and zooms to it on open (a setting); the area is a barangay
-          or municipality kept in the browser's localStorage, and on first
+          `pnpm build:area-bounds`. Outlines the user's current area with a
+          dashed line and zooms to it on open (a setting); the current area is
+          a barangay or municipality picked by hand and kept in the browser's
+          localStorage, as is a list of pinned areas, and on first
           visit a dialog asks for it, searching the barangay list from
-          `listUptimeBarangays`. The header shows it and can change or remove
+          `listUptimeBarangays`. The header shows it as where the user is now and can change or clear
           it. Hovering an area shows its outage status; a click opens the
           area sheet. Phones have no hover, so a tap shows a quick-look card
           (status, Details, Power history) and Details opens the sheet.
@@ -66,7 +67,7 @@ model {
           Drill-down from an area to the outages affecting it, and from an
           outage to its affected sub-areas. Outages placed by AI or shown as
           their whole feeder are labelled. All data is client-side from the
-          already-loaded overlay and feed. Sets or clears the home area.
+          already-loaded overlay and feed. Sets or clears the current area, and pins or unpins it.
           A barangay lists the feeders that serve it; tapping one shows it.
         '''
       }
@@ -85,9 +86,10 @@ model {
       summaryPage = component "Summary page" {
         technology "TanStack Router · React Query"
         description '''
-          `/summary`, the default start page. Says whether the user's home
+          `/summary`, the default start page. Says whether the user's current
           area has an outage now, its uptime bars and next planned outage
-          (barangays only), then ranks the least reliable feeders. Uptime has
+          (barangays only), then shows a compact card per pinned area (status
+          now, uptime for barangays), then ranks the least reliable feeders. Uptime has
           no "last week" window, so both weekly periods use the last 7 days.
         '''
       }
@@ -99,7 +101,7 @@ model {
           see one row of bars for it (power on, outage, possible outage, no
           data), uptime %, the notices behind the bars, and the next 14 days
           of planned outages. Links to the barangay on the map; the area
-          sheet links back. Opens on the user's home area when it is a
+          sheet links back. Opens on the user's current area when it is a
           barangay; a municipality starts the search on its barangays.
         '''
       }

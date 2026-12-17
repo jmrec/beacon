@@ -7,6 +7,8 @@ export interface HomeArea {
 }
 
 const KEY = "beacon:home-area";
+const PINS_KEY = "beacon:pinned-areas";
+export const MAX_PINNED_AREAS = 20;
 const SKIPPED_KEY = "beacon:home-area-skipped";
 const CHANGE = "beacon:home-area-change";
 
@@ -89,16 +91,22 @@ export function readHomeArea(): HomeArea | null {
   }
 }
 
-export function saveHomeArea(area: HomeArea | null) {
-  if (area) {
-    window.localStorage.setItem(
-      KEY,
-      JSON.stringify({ pcode: area.pcode, labels: area.labels }),
-    );
-  } else {
-    window.localStorage.removeItem(KEY);
+/** Storage can throw (quota, private mode); report failure instead. */
+export function saveHomeArea(area: HomeArea | null): boolean {
+  try {
+    if (area) {
+      window.localStorage.setItem(
+        KEY,
+        JSON.stringify({ pcode: area.pcode, labels: area.labels }),
+      );
+    } else {
+      window.localStorage.removeItem(KEY);
+    }
+  } catch {
+    return false;
   }
   window.dispatchEvent(new Event(CHANGE));
+  return true;
 }
 
 export function shouldAskForHomeArea(): boolean {
@@ -150,6 +158,72 @@ export function useHomeAreaPcode(): string | null {
 /** The area the app is about right now. */
 export function useCurrentArea(): HomeArea | null {
   return useHomeArea();
+}
+
+/** Drops invalid entries and duplicates, and keeps at most MAX_PINNED_AREAS. */
+export function parsePinnedAreas(raw: string | null): HomeArea[] {
+  if (!raw) return [];
+  try {
+    const list: unknown = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    const seen = new Set<string>();
+    const out: HomeArea[] = [];
+    for (const item of list as Partial<HomeArea>[]) {
+      if (
+        typeof item?.pcode !== "string" ||
+        !canBeHomeArea(item.pcode) ||
+        typeof item.labels?.primary !== "string" ||
+        seen.has(item.pcode)
+      )
+        continue;
+      seen.add(item.pcode);
+      out.push({ pcode: item.pcode, labels: item.labels });
+    }
+    return out.slice(0, MAX_PINNED_AREAS);
+  } catch {
+    return [];
+  }
+}
+
+function writePins(list: HomeArea[]): boolean {
+  try {
+    window.localStorage.setItem(PINS_KEY, JSON.stringify(list));
+  } catch {
+    return false;
+  }
+  window.dispatchEvent(new Event(CHANGE));
+  return true;
+}
+
+export function readPinnedAreas(): HomeArea[] {
+  try {
+    return parsePinnedAreas(window.localStorage.getItem(PINS_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export type PinResult = "added" | "exists" | "full" | "failed";
+
+export function pinArea(area: HomeArea): PinResult {
+  const list = readPinnedAreas();
+  if (list.some((a) => a.pcode === area.pcode)) return "exists";
+  if (!canBeHomeArea(area.pcode)) return "failed";
+  if (list.length >= MAX_PINNED_AREAS) return "full";
+  return writePins([...list, { pcode: area.pcode, labels: area.labels }])
+    ? "added"
+    : "failed";
+}
+
+export function unpinArea(pcode: string): boolean {
+  return writePins(readPinnedAreas().filter((a) => a.pcode !== pcode));
+}
+
+const pinsSnapshot = () => window.localStorage.getItem(PINS_KEY);
+
+export function usePinnedAreas(): HomeArea[] {
+  const raw = useSyncExternalStore(subscribe, pinsSnapshot, () => null);
+  return useMemo(() => parsePinnedAreas(raw), [raw]);
 }
 
 export const SHOW_HOME_AREA = "beacon:show-home-area";
