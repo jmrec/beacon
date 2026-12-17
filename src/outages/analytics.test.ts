@@ -1,0 +1,615 @@
+import { describe, expect, it } from "vitest";
+import type { MunicipalityAffect } from "../resolver/area-types.ts";
+import { resolutionKey } from "../resolver/resolution-key.ts";
+import mappingFixture from "./adms/fixtures/barangay-mapping.json";
+import { BenecoMappingClient } from "./adms/mapping-client.ts";
+import { mappingResponseSchema } from "./adms/schema.ts";
+import type { Advisory } from "./advisory/types.ts";
+import { AnalyticsService } from "./analytics.ts";
+import { generateMockAdvisories } from "./mock/generate.ts";
+import { InMemoryOutageStore } from "./store/memory-store.ts";
+
+// 13:00 PHT on 28 Nov; a 7d window starts at 00:00 PHT on 22 Nov.
+const NOW = new Date("2026-11-28T05:00:00Z");
+const WINDOW_START = new Date("2026-11-21T16:00:00Z");
+const clock = { now: () => NOW };
+const H = 3_600_000;
+const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * H);
+
+const pairs = await new BenecoMappingClient({
+  url: "http://test.invalid/map",
+  fetch: async () => Response.json(mappingResponseSchema.parse(mappingFixture)),
+}).fetchPairs();
+
+function advisory(overrides: Partial<Advisory>): Advisory {
+  return {
+    id: 1,
+    kind: "unscheduled",
+    state: "restored",
+    feederRaw: "Feeder 3",
+    feeder: "FEEDER_03",
+    area: "Baguio City: Asin",
+    reason: "Lightning strike",
+    consumers: null,
+    startsAt: at(5),
+    endsAt: at(3),
+    timesConsistent: true,
+    ...overrides,
+  };
+}
+
+async function serviceWith(
+  advisories: Advisory[],
+  coverage: Date | string = "2026-10-01",
+) {
+  const store = new InMemoryOutageStore();
+  await store.savePairs({ pairs, refreshedAt: NOW });
+  await store.extendCoverage(
+    typeof coverage === "string" ? new Date(`${coverage}T00:00:00Z`) : coverage,
+  );
+  await store.upsertAdvisories(advisories);
+  return {
+    store,
+    service: new AnalyticsService({ store, clock }),
+  };
+}
+
+function saveWholeResolution(
+  store: InMemoryOutageStore,
+  area: string,
+  municipalities: MunicipalityAffect[],
+) {
+  return store.saveResolution({
+    key: resolutionKey(area, "FEEDER_03"),
+    resolution: { municipalities, unresolved: [] },
+    provider: "test",
+    model: "test",
+    attempts: 1,
+    tokens: 0,
+    cost: 0,
+    durationMs: 0,
+    resolvedAt: NOW,
+  });
+}
+
+describe("AnalyticsService", () => {
+  it("does not double count overlapping notices in an area", async () => {
+    const { service } = await serviceWith([
+      advisory({ id: 1, startsAt: at(6), endsAt: at(3) }),
+      advisory({ id: 2, startsAt: at(5), endsAt: at(2) }),
+    ]);
+    const report = await service.getAnalytics("7d");
+    expect(report.totals.outages).toBe(2);
+    // Summed per outage: 3h + 3h.
+    expect(report.totals.downtimeHours).toBeCloseTo(6);
+    const area = report.barangays.find((b) => b.downtimeHours > 0);
+    expect(area?.outages).toBe(2);
+    // Merged: 6h ago to 2h ago.
+    expect(area?.downtimeHours).toBeCloseTo(4);
+    expect(report.byFeeder[0]).toMatchObject({
+      feeder: "FEEDER_03",
+      outages: 2,
+    });
+    expect(report.byFeeder[0].downtimeHours).toBeCloseTo(4);
+  });
+
+  it("excludes cancelled scheduled notices from downtime", async () => {
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        kind: "scheduled",
+        state: "cancelled",
+        consumers: 100,
+        startsAt: at(8),
+        endsAt: at(4),
+      }),
+      advisory({
+        id: 2,
+        kind: "scheduled",
+        state: "scheduled",
+        consumers: 100,
+        area: "Baguio City: Irisan",
+        startsAt: at(8),
+        endsAt: at(4),
+      }),
+    ]);
+    const { totals } = await service.getAnalytics("7d");
+    expect(totals).toMatchObject({
+      scheduled: 1,
+      cancelled: 1,
+      outages: 1,
+      outagesWithConsumers: 1,
+    });
+    expect(totals.downtimeHours).toBeCloseTo(4);
+    expect(totals.customerOutageHours).toBeCloseTo(400);
+  });
+
+  it("clips to the window: carried-in downtime counts, the outage does not", async () => {
+    const windowStart = WINDOW_START.getTime();
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        startsAt: new Date(windowStart - 2 * H),
+        endsAt: new Date(windowStart + 3 * H),
+      }),
+    ]);
+    const report = await service.getAnalytics("7d");
+    expect(report.from).toBe("2026-11-22T00:00:00+08:00");
+    expect(report.totals.outages).toBe(0);
+    expect(report.totals.downtimeHours).toBeCloseTo(3);
+    expect(report.daily[0].downtimeHours).toBeCloseTo(3);
+  });
+
+  it("buckets by Manila day and hour", async () => {
+    // 23:30 PHT on the 26th is 15:30Z, still the 26th in UTC; 00:30 PHT on the
+    // 27th is 16:30Z on the 26th.
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        startsAt: new Date("2026-11-26T15:30:00Z"),
+        endsAt: new Date("2026-11-26T16:00:00Z"),
+      }),
+      advisory({
+        id: 2,
+        startsAt: new Date("2026-11-26T16:30:00Z"),
+        endsAt: new Date("2026-11-26T17:00:00Z"),
+      }),
+    ]);
+    const report = await service.getAnalytics("7d");
+    const day = (d: string) => report.daily.find((x) => x.date === d);
+    expect(day("2026-11-26")?.unscheduled).toBe(1);
+    expect(day("2026-11-27")?.unscheduled).toBe(1);
+    expect(report.hourOfDay[23]).toBe(1);
+    expect(report.hourOfDay[0]).toBe(1);
+    expect(report.daily).toHaveLength(7);
+    expect(report.daily.at(-1)?.date).toBe("2026-11-28");
+  });
+
+  it("reports duration percentiles, ongoing, causes and points", async () => {
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        startsAt: at(10),
+        endsAt: at(9),
+        reason: "Vegetation  related.",
+      }),
+      advisory({
+        id: 2,
+        startsAt: at(10),
+        endsAt: at(8),
+        reason: "vegetation related",
+      }),
+      advisory({
+        id: 3,
+        startsAt: at(10),
+        endsAt: at(7),
+        reason: "Transformer failure",
+      }),
+      advisory({
+        id: 4,
+        startsAt: at(2),
+        endsAt: null,
+        state: "ongoing",
+        reason: "Transformer failure",
+      }),
+    ]);
+    const report = await service.getAnalytics("7d");
+    expect(report.totals.unscheduled).toBe(4);
+    expect(report.totals.ongoing).toBe(1);
+    // Durations 1, 2, 2, 3 hours.
+    expect(report.totals.medianUnscheduledHours).toBeCloseTo(2);
+    expect(report.totals.p90UnscheduledHours).toBeCloseTo(3);
+    expect(
+      Object.fromEntries(report.byCause.map((c) => [c.cause, c.outages])),
+    ).toEqual({ "Transformer failure": 2, "Vegetation related": 2 });
+    expect(report.points).toHaveLength(4);
+    expect(report.points.every((p) => p.lng > 120 && p.weight > 0)).toBe(true);
+  });
+
+  it("flags partial coverage and counts gaps", async () => {
+    const { store, service } = await serviceWith([], "2026-11-25");
+    await store.recordGap({ at: at(5), source: "advisories", reason: "x" });
+    const { coverage } = await service.getAnalytics("7d");
+    expect(coverage).toMatchObject({
+      partial: true,
+      gapCount: 1,
+      since: "2026-11-25T08:00:00+08:00",
+    });
+    expect(coverage.gapHours).toBeCloseTo(5 / 60);
+  });
+
+  it("keeps totals, daily and areas consistent on mock data", async () => {
+    const mock = generateMockAdvisories({ pairs, now: NOW, seed: 3, days: 40 });
+    const { service } = await serviceWith(mock);
+    const report = await service.getAnalytics("30d");
+    const { totals } = report;
+    expect(totals.outages).toBeGreaterThan(20);
+    expect(totals.unscheduled + totals.scheduled).toBe(totals.outages);
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    expect(sum(report.daily.map((d) => d.unscheduled))).toBe(
+      totals.unscheduled,
+    );
+    expect(sum(report.daily.map((d) => d.scheduled))).toBe(totals.scheduled);
+    expect(sum(report.daily.map((d) => d.downtimeHours))).toBeCloseTo(
+      totals.downtimeHours,
+    );
+    expect(sum(report.hourOfDay)).toBe(totals.unscheduled);
+    expect(sum(report.byCause.map((c) => c.outages))).toBe(totals.unscheduled);
+    // Merging never adds hours, and a barangay sits inside its municipality.
+    for (const b of report.barangays) {
+      expect(b.pcode).toHaveLength(12);
+      const city = report.municipalities.find(
+        (m) => m.pcode === b.pcode.slice(0, 9),
+      );
+      expect(city?.downtimeHours).toBeGreaterThanOrEqual(
+        b.downtimeHours - 1e-9,
+      );
+    }
+    expect(report.points.length).toBeGreaterThan(0);
+  });
+
+  it("handles an empty store with no coverage", async () => {
+    const store = new InMemoryOutageStore();
+    const report = await new AnalyticsService({ store, clock }).getAnalytics(
+      "30d",
+    );
+    expect(report.coverage).toMatchObject({ since: null, partial: true });
+    expect(report.totals).toMatchObject({
+      outages: 0,
+      downtimeHours: 0,
+      ongoing: 0,
+      unplaced: 0,
+      medianUnscheduledHours: null,
+    });
+    expect(report.daily).toHaveLength(30);
+    expect(report.daily.at(-1)?.date).toBe("2026-11-28");
+    expect(report.barangays).toEqual([]);
+    expect(report.byCause).toEqual([]);
+  });
+
+  it("folds an unscheduled twin into its scheduled notice", async () => {
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: at(8),
+        endsAt: at(4),
+      }),
+      advisory({ id: 2, startsAt: at(7), endsAt: at(5) }),
+    ]);
+    const { totals } = await service.getAnalytics("7d");
+    expect(totals).toMatchObject({ outages: 1, scheduled: 1, unscheduled: 0 });
+    expect(totals.downtimeHours).toBeCloseTo(4);
+  });
+
+  it("counts unplaced outages and rolls municipality-only placement up", async () => {
+    const area = "Garbled notice text";
+    const { store, service } = await serviceWith([
+      advisory({ id: 1, feeder: null, feederRaw: "???", area: "Somewhere" }),
+      advisory({ id: 2, area }),
+    ]);
+    await saveWholeResolution(store, area, [
+      {
+        id: 1,
+        name: "Some town",
+        pcode: "PH1401102",
+        confidence: "high",
+        scope: { kind: "whole" },
+      },
+    ]);
+    const report = await service.getAnalytics("7d");
+    expect(report.totals.unplaced).toBe(1);
+    expect(report.barangays).toEqual([]);
+    expect(report.municipalities).toEqual([
+      expect.objectContaining({
+        pcode: "PH1401102",
+        outages: 1,
+        partial: false,
+        downtimeHours: 2,
+      }),
+    ]);
+  });
+
+  it("rolls causes past the top 8 into Other and cuts feeders at 10", async () => {
+    const feeders = [...new Set(pairs.map((p) => p.feeder))].slice(0, 12);
+    expect(feeders).toHaveLength(12);
+    const { service } = await serviceWith(
+      feeders.map((feeder, i) =>
+        advisory({
+          id: i + 1,
+          feeder,
+          feederRaw: feeder,
+          reason: `Cause ${i}`,
+          startsAt: at(20 + i),
+          endsAt: at(10),
+        }),
+      ),
+    );
+    const report = await service.getAnalytics("7d");
+    expect(report.byCause).toHaveLength(9);
+    expect(report.byCause.at(-1)).toMatchObject({ cause: "Other", outages: 4 });
+    expect(report.byFeeder).toHaveLength(10);
+    // Longest downtime first.
+    expect(report.byFeeder[0].feeder).toBe(feeders[11]);
+  });
+
+  it("keeps acronyms and merges case variants of a cause", async () => {
+    const { service } = await serviceWith([
+      advisory({ id: 1, reason: "NGCP line trip" }),
+      advisory({ id: 2, reason: "ngcp LINE trip." }),
+      advisory({ id: 3, reason: "LIGHTNING STRIKE" }),
+      advisory({ id: 4, reason: "Lightning strike" }),
+      advisory({ id: 5, reason: "NGCP line trip" }),
+    ]);
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause.map((c) => [c.cause, c.outages])).toEqual([
+      ["NGCP line trip", 3],
+      ["Lightning strike", 2],
+    ]);
+  });
+
+  it("clips gaps to the window", async () => {
+    const { store, service } = await serviceWith([]);
+    const before = new Date("2026-11-21T16:02:00Z"); // 2 min after window start
+    await store.recordGap({ at: before, source: "advisories", reason: "x" });
+    await store.recordGap({
+      at: new Date("2026-11-10T00:00:00Z"),
+      source: "advisories",
+      reason: "old",
+    });
+    const { coverage } = await service.getAnalytics("7d");
+    expect(coverage.gapCount).toBe(1);
+    expect(coverage.gapHours).toBeCloseTo(2 / 60);
+  });
+
+  describe("outages that began before the window", () => {
+    const windowStart = WINDOW_START.getTime();
+    const carried = {
+      startsAt: new Date(windowStart - 2 * H),
+      endsAt: new Date(windowStart + 3 * H),
+    };
+
+    it("limits consumer, feeder and area counts to outages that started inside", async () => {
+      const { service } = await serviceWith([
+        advisory({
+          id: 1,
+          kind: "scheduled",
+          state: "scheduled",
+          consumers: 100,
+          ...carried,
+        }),
+      ]);
+      const report = await service.getAnalytics("7d");
+      expect(report.totals.outagesWithConsumers).toBe(0);
+      expect(report.totals.customerOutageHours).toBe(0);
+      expect(report.totals.downtimeHours).toBeCloseTo(3);
+      expect(report.byFeeder[0].outages).toBe(0);
+      expect(report.byFeeder[0].downtimeHours).toBeCloseTo(3);
+      expect(report.barangays[0].outages).toBe(0);
+      expect(report.barangays[0].downtimeHours).toBeCloseTo(3);
+    });
+
+    it("leaves carried-in unscheduled outages out of area unscheduled counts", async () => {
+      const { service } = await serviceWith([advisory({ id: 1, ...carried })]);
+      const report = await service.getAnalytics("7d");
+      expect(report.barangays[0].unscheduled).toBe(0);
+      expect(report.barangays[0].outages).toBe(0);
+      expect(report.barangays[0].downtimeHours).toBeCloseTo(3);
+    });
+
+    it("gives a carried-in unscheduled outage no heat point", async () => {
+      const { service } = await serviceWith([
+        advisory({ id: 1, ...carried }),
+        advisory({ id: 2, startsAt: at(5), endsAt: at(3) }),
+      ]);
+      const { points } = await service.getAnalytics("7d");
+      expect(points.length).toBeGreaterThan(0);
+      // Only the in-window outage (2h); the carried-in one lasted 5h.
+      expect(points.every((p) => p.weight === 2)).toBe(true);
+    });
+
+    it("does not count a carried-in unplaceable outage as unplaced", async () => {
+      const { service } = await serviceWith([
+        advisory({
+          id: 1,
+          feeder: null,
+          feederRaw: "???",
+          area: "Somewhere",
+          ...carried,
+        }),
+      ]);
+      expect((await service.getAnalytics("7d")).totals.unplaced).toBe(0);
+    });
+  });
+
+  it("counts an outage that starts exactly at the window start", async () => {
+    const start = WINDOW_START;
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        startsAt: start,
+        endsAt: new Date(start.getTime() + H),
+      }),
+    ]);
+    const report = await service.getAnalytics("7d");
+    expect(report.totals.outages).toBe(1);
+    expect(report.daily[0].unscheduled).toBe(1);
+  });
+
+  it("counts cancelled notices in [window start, now)", async () => {
+    const cancelled = (id: number, startsAt: Date, kind: Advisory["kind"]) =>
+      advisory({
+        id,
+        kind,
+        state: "cancelled",
+        startsAt,
+        endsAt: new Date(NOW.getTime() + H),
+      });
+    const { service } = await serviceWith([
+      cancelled(1, WINDOW_START, "scheduled"), // at the window start: counted
+      cancelled(2, NOW, "scheduled"), // at the window end: not counted
+      cancelled(3, at(4), "unscheduled"), // not a scheduled notice: ignored
+    ]);
+    expect((await service.getAnalytics("7d")).totals.cancelled).toBe(1);
+  });
+
+  it("reports the median of odd and even counts of unscheduled durations", async () => {
+    const run = async (durations: number[]) => {
+      const { service } = await serviceWith(
+        durations.map((d, i) =>
+          advisory({ id: i + 1, startsAt: at(20), endsAt: at(20 - d) }),
+        ),
+      );
+      return (await service.getAnalytics("7d")).totals;
+    };
+    expect((await run([1, 2, 6])).medianUnscheduledHours).toBeCloseTo(2);
+    const even = await run([1, 2, 3, 10]);
+    expect(even.medianUnscheduledHours).toBeCloseTo(2.5);
+    expect(even.p90UnscheduledHours).toBeCloseTo(10);
+  });
+
+  it("sorts areas by downtime, most first", async () => {
+    const { service } = await serviceWith([
+      advisory({ id: 1, startsAt: at(5), endsAt: at(4) }),
+      advisory({
+        id: 2,
+        feeder: "FEEDER_04",
+        feederRaw: "Feeder 4",
+        area: "Baguio City: Irisan",
+        startsAt: at(8),
+        endsAt: at(4),
+      }),
+    ]);
+    const report = await service.getAnalytics("7d");
+    const hours = report.barangays.map((a) => a.downtimeHours);
+    expect(hours.length).toBeGreaterThan(1);
+    expect(hours).toEqual([...hours].sort((a, b) => b - a));
+    expect(hours[0]).toBeGreaterThan(hours.at(-1) ?? 0);
+  });
+
+  it("sums outages and downtime of the causes rolled into Other", async () => {
+    let id = 0;
+    const top = Array.from({ length: 8 }, (_, c) =>
+      Array.from({ length: 3 }, () =>
+        advisory({
+          id: ++id,
+          reason: `Top ${c}`,
+          startsAt: at(20),
+          endsAt: at(19),
+        }),
+      ),
+    ).flat();
+    const tail = [
+      ...[1, 2].map((d) =>
+        advisory({
+          id: ++id,
+          reason: "Tail one",
+          startsAt: at(20),
+          endsAt: at(20 - d),
+        }),
+      ),
+      advisory({
+        id: ++id,
+        reason: "Tail two",
+        startsAt: at(20),
+        endsAt: at(16),
+      }),
+    ];
+    const { service } = await serviceWith([...top, ...tail]);
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause).toHaveLength(9);
+    expect(byCause.at(-1)?.cause).toBe("Other");
+    expect(byCause.at(-1)?.outages).toBe(3);
+    expect(byCause.at(-1)?.downtimeHours).toBeCloseTo(7);
+  });
+
+  it("prefers the mixed-case label of a cause first seen in capitals", async () => {
+    const { service } = await serviceWith([
+      advisory({ id: 1, reason: "POWER LINE SAIFI" }),
+      advisory({ id: 2, reason: "Power line SAIFI" }),
+    ]);
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause.map((c) => c.cause)).toEqual(["Power line SAIFI"]);
+  });
+
+  it("lower-cases all-caps text and single capital letters", async () => {
+    const { service } = await serviceWith([
+      advisory({ id: 1, reason: "LINE FAULT" }),
+      advisory({ id: 2, reason: "Fault on A line" }),
+      advisory({ id: 3, reason: "line fault" }),
+    ]);
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause.map((c) => c.cause)).toEqual([
+      "Line fault",
+      "Fault on a line",
+    ]);
+  });
+
+  it("writes a cause that only appears in capitals in sentence case", async () => {
+    const { service } = await serviceWith([
+      advisory({ id: 1, reason: "TRANSFORMER REPAIR" }),
+    ]);
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause.map((c) => c.cause)).toEqual(["Transformer repair"]);
+  });
+
+  it.each([
+    ["Beta first", ["Beta", "Alpha"]],
+    ["Alpha first", ["Alpha", "Beta"]],
+  ])("orders causes with equal counts alphabetically (%s)", async (_, reasons) => {
+    const { service } = await serviceWith(
+      reasons.map((reason, i) => advisory({ id: i + 1, reason })),
+    );
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause.map((c) => c.cause)).toEqual(["Alpha", "Beta"]);
+  });
+
+  it.each([
+    { label: "at the window start", start: WINDOW_START, partial: false },
+    {
+      label: "1ms after the window start",
+      start: new Date(WINDOW_START.getTime() + 1),
+      partial: true,
+    },
+  ])("coverage starting $label: partial is $partial", async ({
+    start,
+    partial,
+  }) => {
+    const { service } = await serviceWith([], start);
+    expect((await service.getAnalytics("7d")).coverage.partial).toBe(partial);
+  });
+
+  it("adds a notice's consumers once when its placement lists a barangay twice", async () => {
+    const pcode = "PH1401102001";
+    const area = "Garbled notice text";
+    const { store, service } = await serviceWith([
+      advisory({
+        id: 1,
+        kind: "scheduled",
+        state: "scheduled",
+        consumers: 50,
+        area,
+      }),
+    ]);
+    const barangay = {
+      id: 1,
+      name: "Dup",
+      pcode,
+      confidence: "high" as const,
+      scope: { kind: "whole" as const },
+    };
+    await saveWholeResolution(store, area, [
+      {
+        id: 1,
+        name: "Some town",
+        pcode: pcode.slice(0, 9),
+        confidence: "high",
+        scope: { kind: "included", barangays: [barangay, barangay] },
+      },
+    ]);
+    const report = await service.getAnalytics("7d");
+    expect(report.barangays).toHaveLength(1);
+    expect(report.barangays[0].consumersAffected).toBe(50);
+  });
+});

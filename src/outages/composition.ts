@@ -4,6 +4,7 @@ import { getActiveLlm } from "../resolver/llm-client.ts";
 import { resolveArea } from "../resolver/resolver.ts";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { AdvisoryClient } from "./advisory/advisory-client.ts";
+import { AnalyticsService } from "./analytics.ts";
 import { AreaFallback } from "./area-fallback.ts";
 import { startNightlyBackup } from "./backup.ts";
 import { OutageFeedService } from "./feed-service.ts";
@@ -23,6 +24,7 @@ interface Runtime {
   overlay: OverlayService;
   feed: OutageFeedService;
   uptime: UptimeService;
+  analytics: AnalyticsService;
   inspector: ResolverInspector;
 }
 
@@ -73,6 +75,7 @@ function getRuntime(): Runtime {
     overlay: new OverlayService({ store }),
     feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
+    analytics: new AnalyticsService({ store }),
     inspector: new ResolverInspector({
       store,
       resolve: llmEnv.LLM_API_KEY ? resolveArea : undefined,
@@ -94,7 +97,7 @@ function getRuntime(): Runtime {
 }
 
 export async function getOutageServices(): Promise<
-  Pick<Runtime, "overlay" | "feed" | "uptime">
+  Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics">
 > {
   const current = getRuntime();
   const firstPoll = current.poller.start();
@@ -103,6 +106,7 @@ export async function getOutageServices(): Promise<
     overlay: current.overlay,
     feed: current.feed,
     uptime: current.uptime,
+    analytics: current.analytics,
   };
 }
 

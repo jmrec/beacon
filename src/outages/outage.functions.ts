@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
+import type { OutageAnalytics } from "./analytics.ts";
+import { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
 import { getOutageServices } from "./composition.ts";
 import type { OutageFeed, OutagePeriod } from "./types.ts";
 import {
@@ -58,4 +60,15 @@ export const getUptime = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<UptimeReport> => {
     const { uptime } = await getOutageServices();
     return uptime.getUptime(data.window);
+  });
+
+const analyticsInput = z.object({
+  window: z.enum(ANALYTICS_WINDOWS),
+});
+
+export const getOutageAnalytics = createServerFn({ method: "GET" })
+  .validator((data: { window: AnalyticsWindow }) => analyticsInput.parse(data))
+  .handler(async ({ data }): Promise<OutageAnalytics> => {
+    const { analytics } = await getOutageServices();
+    return analytics.getAnalytics(data.window);
   });
