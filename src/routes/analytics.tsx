@@ -12,6 +12,7 @@ import {
   busiestDay,
   dayLabel,
   groupCauses,
+  hourFromPayload,
   hourLabel,
   hoursLabel,
   peakHour,
@@ -328,7 +329,7 @@ const hoursConfig = {
 
 const hourConfig = {
   starts: {
-    label: "Unscheduled outages started",
+    label: "Outages started",
     theme: { light: "#c2362b", dark: "#e8685b" },
   },
 } satisfies ChartConfig;
@@ -456,7 +457,9 @@ function HourOfDay({ data }: { data: OutageAnalytics }) {
           <ChartTooltip
             content={
               <ChartTooltipContent
-                labelFormatter={(label) => hourLabel(Number(label))}
+                labelFormatter={(_, payload) =>
+                  hourLabel(hourFromPayload(payload))
+                }
               />
             }
           />

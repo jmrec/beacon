@@ -6,6 +6,7 @@ import {
   classBreaks,
   dayLabel,
   groupCauses,
+  hourFromPayload,
   hourLabel,
   hoursLabel,
   legendLabels,
@@ -126,5 +127,30 @@ describe("groupCauses", () => {
 
   it("leaves sections empty when nothing falls in them", () => {
     expect(groupCauses([])).toEqual({ faults: [], work: [], unsorted: [] });
+  });
+});
+
+describe("hourLabel safety", () => {
+  it("formats midday and afternoon", () => {
+    expect(hourLabel(0)).toBe("12 am");
+    expect(hourLabel(12)).toBe("12 pm");
+    expect(hourLabel(15)).toBe("3 pm");
+  });
+
+  it("never outputs NaN", () => {
+    for (const bad of [Number.NaN, -1, 24, 1.5]) {
+      expect(hourLabel(bad)).toBe("");
+    }
+  });
+});
+
+describe("hourFromPayload", () => {
+  it("reads the hour from a recharts payload", () => {
+    expect(hourFromPayload([{ payload: { hour: 15, starts: 2 } }])).toBe(15);
+  });
+
+  it("returns NaN for an empty or missing payload", () => {
+    expect(hourFromPayload([])).toBeNaN();
+    expect(hourFromPayload(undefined)).toBeNaN();
   });
 });
