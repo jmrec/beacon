@@ -36,6 +36,8 @@ export interface OutagePollerOptions {
   periods?: readonly OutagePeriod[];
   intervalMs?: number;
   mappingRefreshMs?: number;
+  /** Never poll: no fetches, no area AI; the store is served as it stands. */
+  frozen?: boolean;
 }
 
 export type MappingStatus = "cached" | "refreshed" | "failed";
@@ -72,6 +74,7 @@ export class OutagePoller {
   private readonly periods: readonly OutagePeriod[];
   private readonly intervalMs: number;
   private readonly mappingRefreshMs: number;
+  private readonly frozen: boolean;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private controller: AbortController | null = null;
   private started: Promise<void> | null = null;
@@ -87,10 +90,16 @@ export class OutagePoller {
     this.periods = options.periods ?? ["this_week", "last_week"];
     this.intervalMs = options.intervalMs ?? 5 * MINUTE;
     this.mappingRefreshMs = options.mappingRefreshMs ?? DAY;
+    this.frozen = options.frozen ?? false;
   }
 
   start(): Promise<void> {
     if (this.started) return this.started;
+    if (this.frozen) {
+      this.logger.info("poll: feed is frozen, not polling");
+      this.started = Promise.resolve();
+      return this.started;
+    }
     this.controller = new AbortController();
     this.started = this.loop();
     return this.started;

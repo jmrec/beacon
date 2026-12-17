@@ -183,6 +183,8 @@ model {
           fully read to the resolver: one call per new area key (feeder +
           text), newest first, at most LLM_MAX_PER_POLL per poll, failures
           retried after an hour. Started by a Nitro plugin.
+          BENECO_FEED_FROZEN=true stops all of this; the store is
+          served as it stands.
         '''
       }
 

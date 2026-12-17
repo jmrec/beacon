@@ -61,6 +61,11 @@ function createAreaFallback(store: OutageStore): AreaFallback | undefined {
 function getRuntime(): Runtime {
   if (runtime) return runtime;
   const { store, persistent, close } = createStore();
+  if (env.BENECO_FEED_FROZEN && !persistent) {
+    console.warn(
+      "[outages] BENECO_FEED_FROZEN with an in-memory store: nothing will ever be shown",
+    );
+  }
   runtime = {
     store,
     persistent,
@@ -74,6 +79,7 @@ function getRuntime(): Runtime {
     }),
     poller: new OutagePoller({
       store,
+      frozen: env.BENECO_FEED_FROZEN,
       areas: createAreaFallback(store),
       advisories: new AdvisoryClient({
         unscheduledUrl: env.BENECO_UNSCHEDULED_OUTAGE_URL,

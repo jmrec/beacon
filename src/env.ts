@@ -26,6 +26,11 @@ export const env = createEnv({
     BENECO_BARANGAY_MAPPING_URL: z
       .url()
       .default("https://api.beneco.com.ph/cwp/barangay.php"),
+    /** Stop polling BENECO (and the area AI); serve the store as it stands. */
+    BENECO_FEED_FROZEN: z
+      .enum(["true", "false", "1", "0"])
+      .default("false")
+      .transform((v) => v === "true" || v === "1"),
     BENECO_AREA_CONCURRENCY: z.coerce.number().int().min(1).max(8).optional(),
   },
 

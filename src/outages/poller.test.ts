@@ -276,6 +276,33 @@ describe("OutagePoller.start", () => {
     await poller.stop();
     expect(advisories.calls.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("never polls or runs the area AI when frozen", async () => {
+    const advisories = new FakeAdvisories({ this_week: [advisory({})] });
+    const mapping = new FakeMapping();
+    let areaRuns = 0;
+    const poller = new OutagePoller({
+      advisories,
+      mapping,
+      store: new InMemoryOutageStore(),
+      clock: { now: () => NOW },
+      logger: quiet,
+      frozen: true,
+      intervalMs: 5,
+      areas: {
+        async run() {
+          areaRuns += 1;
+          return { unread: 0, saved: 0, resolved: 0, failed: 0 };
+        },
+      },
+    });
+    await poller.start();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await poller.stop();
+    expect(advisories.calls).toEqual([]);
+    expect(mapping.calls).toBe(0);
+    expect(areaRuns).toBe(0);
+  });
 });
 
 describe("OutagePoller area step", () => {
