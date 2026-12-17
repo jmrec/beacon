@@ -8,47 +8,6 @@ model {
         optional feeder. The [[beacon.server.advisoryClient]] is BENECO's.
       '''
     }
-
-    areaParser = component "Area parser" {
-      #planned
-      description '''
-        Splits the free-text area into mentions: municipality, place name,
-        scope (`whole`, `partial`, `included`, `excluded`) and "except" items.
-        BENECO first; other cooperatives may add their own rule sets.
-      '''
-    }
-
-    areaMatcher = component "Area matcher" {
-      #planned
-      description '''
-        Normalizes each mention and looks it up in the gazetteer: exact, then
-        fuzzy above a threshold. Runs at poll time, once per new area key
-        (area text + feeder); twins and repeated texts share one result.
-        Only mentions it cannot match go to the resolver. Until a resolution
-        exists the overlay falls back to the feeder, marked approximate.
-        Today the code matcher already runs inside the overlay on each read,
-        with no storage and no AI.
-      '''
-    }
-
-    gazetteer = component "Gazetteer" {
-      #planned
-      description '''
-        Place name and municipality to `adm4_pcode`: the tiles' barangays,
-        BENECO's mapping, and `aliases.json` for sitios and subdivisions in
-        neither. Sent as a fixed prompt prefix so the LLM provider caches it.
-      '''
-    }
-
-    reviewLog = component "Pending matches script" {
-      #planned
-      description '''
-        Lists AI matches (`Suello Village` to a barangay) not yet in
-        `aliases.json`. AI matches are shaded right away, marked AI-matched;
-        approving one means adding it to `aliases.json` and committing, so
-        the next advisory resolves without an LLM call.
-      '''
-    }
   }
 
   otherCoops = externalSystem "Other cooperatives" {
@@ -64,31 +23,14 @@ model {
     }
   }
   beacon.server.poller -> beacon.server.coopSource "fetch advisories"
-  beacon.server.poller -> beacon.server.areaParser "area text"
-  beacon.server.areaParser -> beacon.server.areaMatcher "mentions"
-  beacon.server.areaMatcher -> beacon.server.gazetteer "exact, then fuzzy"
-  beacon.server.areaMatcher -> beacon.server.resolver "unmatched mentions of one advisory"
-  beacon.server.resolver -> beacon.server.gazetteer "checks every answer: pcode, municipality, feeder, text"
-  beacon.server.reviewLog -> beacon.sqlite "reads AI matches"
-  beacon.server.reviewLog -> beacon.server.gazetteer "approved names, via aliases.json"
-  beacon.server.areaMatcher -> beacon.sqlite "stores resolution per area key"
-  beacon.server.overlayFn -> beacon.server.areaMatcher "reads resolution, else feeder fallback" {
-    style {
-      line dashed
-      color muted
-    }
-  }
 }
 
 views "Target" {
-  view area-resolution {
-    title "Planned: area resolution"
-    description "Code matcher first; the LLM only sees names the code cannot match, and every answer is checked in code."
+  view multi-coop {
+    title "Planned: other cooperatives"
+    description "One adapter per cooperative behind the poller; BENECO's advisory client becomes the first."
     include beacon.server.poller, beacon.server.coopSource, beacon.server.advisoryClient
-    include beacon.server.areaParser, beacon.server.areaMatcher, beacon.server.gazetteer
-    include beacon.server.resolver, beacon.server.llmClient, beacon.server.reviewLog
-    include beacon.server.overlayFn, beacon.sqlite
-    include benecoPublicApi, llmProvider
+    include benecoPublicApi, otherCoops
     exclude * -> * where tag is #overview
     autoLayout LeftRight
   }

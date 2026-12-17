@@ -14,15 +14,57 @@ The site is my own version of that idea, rebuilt as a solo project to **make BEN
 
 Every outage on the site goes through three steps:
 
-1. **Collect** — pull outages (`all` or `scheduled`) from BENECO's public API for the period selected (`today`, `this_week`, and `last_week`).
-2. **Resolve** — a LLM reads each written affected area and maps it into cities and barangays (with their respective `id` and `pcode`), choosing only from BENECO's actual service area and keeping anything it can't place as `unresolved`.
-3. **Display** — shade the affected barangays, municipalities, and provinces on the map, and list the same outages by status: `ongoing`, `scheduled`, `cancelled`, and `restored`.
+1. **Collect** — every five minutes, fetch BENECO's unscheduled and scheduled advisories for this week and last week, and keep them. History is never deleted, so the uptime page can look back over months.
+2. **Resolve** — turn each advisory's written area into barangays. Code reads it first, using a list of BENECO's barangays and known place names. Only the names code can't read go to an AI model, and its answer is checked: the barangay must exist, be in the named municipality, be on the advisory's feeder, and be named in the text. Anything that fails is kept as `unresolved`. If nothing can be read, every barangay on the advisory's feeder is shown, marked approximate.
+3. **Display** — shade the affected barangays, municipalities, and provinces on the map, and list the same outages by status: `ongoing`, `scheduled`, `cancelled`, and `restored`. Areas placed by AI are labelled "AI-matched".
 
 ## Architecture
 
 The current system is documented as a LikeC4 model in
 [docs/architecture](docs/architecture/README.md). Run `pnpm c4:dev` to explore
 the context, container, component, resolver, and deployment views.
+
+## Running it
+
+Copy `.env.example` to `.env.local` (development) or `.env.production` (Docker) and fill it in. Every setting is optional: without an LLM key the AI step is off, and without `SQLITE_FILE` history is kept in memory and lost on restart.
+
+```sh
+pnpm dev                      # development server on port 3000
+docker compose up -d --build  # production: one container, database on the beacon-data volume
+```
+
+### Backups
+
+When `SQLITE_FILE` and the `BACKUP_S3_*` settings are set, the server uploads a compressed copy of the database to an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, MinIO) every night at about 03:00 PHT, as `beacon-YYYY-MM-DD.db.gz`. The startup log says whether backups are on.
+
+1. Create a bucket and an access key that can only write to it (R2 "Object Write", or only `s3:PutObject` on AWS). The app never reads, lists, or deletes.
+2. Set `BACKUP_S3_ENDPOINT` (a full URL), `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION` (`auto` for R2, the real region for S3 and B2), `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in `.env.production`.
+3. Add a lifecycle rule on the bucket that deletes `beacon-` objects after, say, 30 days.
+
+### Restoring a backup
+
+```sh
+docker compose stop app
+gunzip beacon-YYYY-MM-DD.db.gz && mv beacon-YYYY-MM-DD.db beacon.db
+sqlite3 beacon.db "PRAGMA integrity_check"   # should print: ok
+
+# Move the current database (and its -wal/-shm files) aside and copy the backup in.
+# The container runs as the node user, so the copied file gets the right owner.
+docker compose run --rm --no-deps -v "$PWD:/restore" --entrypoint sh app \
+  -c 'cd /data && mkdir -p old && mv beacon.db* old/ 2>/dev/null; cp /restore/beacon.db beacon.db'
+
+docker compose start app
+```
+
+### Teaching the code new place names
+
+When the AI places a name the code couldn't read, adding it to `src/outages/areas/aliases.json` lets code read it next time, with no AI call. To list the AI's matches that aren't aliases yet, run this against a database file (a downloaded backup works):
+
+```sh
+SQLITE_FILE=./beacon.db pnpm pending:aliases
+```
+
+It prints entries ready to paste into `aliases.json`. Check each one before adding it.
 
 ## See the resolver in action
 

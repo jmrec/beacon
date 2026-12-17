@@ -5,35 +5,32 @@ Status: implemented. `model.c4` documents the current system;
 The multi-cooperative design is on the `docs/multi-coop-target-architecture`
 branch.
 
-> Superseded (2026-12-08): storage moves from Valkey to a single SQLite file,
-> and history is kept instead of trimmed after 90 days. The Supabase archive is
-> dropped. Area-text resolution comes back for BENECO (code matcher first,
-> LLM only for unmatched names, every answer checked in code), replacing the
-> "No LLM resolution" decision. Neon and the resolver's database tools are
-> dropped: the gazetteer is sent in the prompt instead. The Valkey sections below describe the current code. See
-> [target.c4](./target.c4) and the SRS in `docs/srs/`.
+> Updated 2026-12-17: storage is a single SQLite file and history is never
+> deleted. Area-text resolution is back for BENECO: code matcher first, LLM
+> only for names it cannot read, every answer checked in code. ADMS and the
+> Supabase archive are dropped. The decisions below are rewritten to match;
+> the SRS in `docs/srs/` is the reference for behaviour.
 
 ## Decision
 
-- BENECO only. No LLM resolution, PostGIS, or admin boundaries in the outage
-  logic. The resolver stays in the codebase, but BENECO stops calling it.
+- BENECO only. No PostGIS or spatial queries in the outage logic.
 - Outages come from BENECO's advisory feeds (`wballoutages.php`,
   `wbscheduledoutages.php`): they are live and carry start, restore time,
-  status, and feeder. ADMS is frozen (see Payload traps), so it is optional,
-  used for the footprint only while its `updated_at` is fresh.
-- The TanStack Start server polls the feeds and keeps state in Valkey with AOF.
-  Neon is dropped.
-- Later, closed outages move to Supabase Postgres as plain tables (no PostGIS);
-  Valkey keeps the lock, snapshot, and open outages.
-- No spatial queries: attribution is set matching on feeder, and the map shades
-  the barangays of the pairs that are out. A fresh ADMS footprint, when there
-  is one, is drawn as is.
+  status, and feeder. ADMS is frozen (see Payload traps) and no longer used.
+- The TanStack Start server polls the feeds and keeps state in one SQLite file
+  (`node:sqlite`, WAL) on a volume. History is never deleted. One server copy
+  only; a nightly copy of the file goes to an S3-compatible bucket.
+- Area text is read by the code matcher first (gazetteer: tile barangays,
+  BENECO's pairs, `aliases.json`). Only names it cannot read go to the LLM,
+  whose answer is checked in code. With no reading at all, the map falls back
+  to every barangay on the feeder, marked approximate.
 - The unit of status is a **feeder–barangay pair**. Feeder and barangay views
   are groupings of pairs.
 - Uptime is a page inside Beacon, not Gatus or Kener: their UIs assume
   response times and service-health wording.
-- Valkey over Redis, Dragonfly, or Garnet: BSD-licensed, drop-in Redis
-  clients, and AOF. The workload is too small for throughput to matter.
+- SQLite over Valkey: one file, no extra service, real indexes for time-range
+  reads, and kept history is cheap at this size. The built-in `node:sqlite`
+  needs no native addon.
 
 ## Sources
 
@@ -130,30 +127,22 @@ and `overrides.json` pins 34 names that do not match.
 - The period is the selected range in Philippine time (`today`, Monday-based
   `this_week`, previous Monday to Sunday for `last_week`).
 
-## Valkey
+## SQLite
 
 ```text
-advisory:{kind}:{id}  JSON advisory (kind is unscheduled or scheduled)
-advisories:index      sorted set, score = start time ms (0 if unknown)
-advisories:open       set of ongoing advisory ids
-coverage:start        earliest time the feeds cover; only moves earlier
-pairs                 feeder-barangay pairs + refreshedAt, refreshed daily
-snapshot              latest ADMS payload (optional footprint)
-gaps                  sorted set, score = time: failed or stale fetches
-lock                  SET NX PX, value = owner
+advisories        (kind, id) key; JSON row; indexes on starts_at, ends_at, state
+pairs             feeder-barangay pairs, replaced on each daily refresh
+gaps              failed fetches, indexed by time
+meta              pairs refresh time; coverage start (only moves earlier)
+area_resolutions  saved AI answers keyed by area key, with gazetteer version
 ```
 
-Keys are prefixed `beacon:`. An advisory is rewritten whenever it changes, so
-`ongoing` becomes `restored` in place. AOF persistence is on (`everysec`);
-`trim(before)` drops completed advisories and gaps older than the retention
-window and never drops open ones. Advisories with no parseable start are kept
-only while ongoing. Range queries read the index up to the range end, then
-filter by overlap. The lock is released with a compare-and-delete script so
-one poller cannot free another's lock.
-
-The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
-`InMemoryOutageStore` and `ValkeyOutageStore` run the same contract tests; set
-`VALKEY_URL` to run them against a real server.
+An advisory is rewritten whenever it changes, so `ongoing` becomes `restored`
+in place. `ends_at` is the effective end (open-ended while ongoing), so range
+reads filter in SQL. Nothing is ever deleted. The store sits behind
+`OutageStore`; `InMemoryOutageStore` and `SqliteOutageStore` run the same
+contract tests. With no `SQLITE_FILE` the server uses the in-memory store and
+logs that history is lost on restart.
 
 ## Uptime
 
@@ -210,27 +199,24 @@ The store sits behind `OutageStore` (advisories, reference data, gaps, lock).
 ## Poller
 
 `OutagePoller` runs inside the Nitro server (`src/server/poller-plugin.ts`) and
-starts at boot. With `VALKEY_URL` it uses Valkey; without it, an in-memory
-store and a logged warning, so history is lost on restart. Each run, under the
-lock:
+starts at boot. At most one run at a time: a run that comes due while the
+previous one is still going is skipped. Each run:
 
 1. Fetch the `this_week` and `last_week` advisories (`today` is a subset) and
    upsert them. A failed period records an `advisories` gap and the other
    period is still stored.
 2. Refresh the feeder-barangay pairs when older than 24 hours. A failure keeps
    the old pairs and records a `mapping` gap.
-3. Fetch ADMS. It is saved only when its newest `updated_at` is within 1 hour;
-   otherwise it is ignored. This is not a gap, because advisories carry the
-   outage data and ADMS only adds a footprint.
-4. Withdraw stored ongoing advisories that are no longer in the feeds. A
+3. Withdraw stored ongoing advisories that are no longer in the feeds. A
    missing advisory is no longer applicable, so it becomes `withdrawn`: not
    downtime, not shaded, and its past hours do not count against uptime. This
    only happens after a poll where every period was fetched; a failed fetch
    withdraws nothing. Restored advisories that age out of the feeds are kept.
-5. Trim advisories and gaps older than 90 days. Open advisories are kept.
+4. After the advisories are stored, send notices the code matcher cannot fully
+   read to the LLM (at most `LLM_MAX_PER_POLL`, newest first), and save each
+   checked answer under its area key so the same text is never sent twice.
 
-Defaults: every 5 minutes, 90 days of retention. The lock TTL equals the
-interval, so a crashed poller is replaced within one cycle.
+Default interval: every 5 minutes.
 
 ## Open
 

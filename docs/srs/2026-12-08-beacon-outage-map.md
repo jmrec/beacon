@@ -1,9 +1,9 @@
 # SRS — Beacon: Public Outage Map for BENECO's Service Area
 
 **Document ID:** BEACON-SRS-001
-**Version:** 0.7
+**Version:** 0.8
 **Status:** Draft
-**Date:** 2026-12-08
+**Date:** 2026-12-17
 **Authors:** Juan Miguel Recondo
 
 ---
@@ -19,6 +19,7 @@
 | 0.5     | 2026-12-08 | Dropped Neon and the resolver's reference tools; the gazetteer in the prompt replaces them |
 | 0.6     | 2026-12-10 | Dropped the ADMS feed (INT-04, FR-008): its payload has been frozen since 2026-09-02 and nothing used it |
 | 0.7     | 2026-12-11 | Uptime page judges each notice per barangay (FR-059 – FR-061): only notices that name the barangay count; unreadable ones are possible outages, not counted |
+| 0.8     | 2026-12-17 | SQLite store and area resolution built; everything is now current. Added the nightly backup to an S3-compatible bucket (DBR-010, INT-10). FR-058 re-matches at read time instead of rewriting stored resolutions. LLM provider is configurable (OpenRouter by default) |
 
 ---
 
@@ -38,7 +39,7 @@ Beacon collects BENECO's public outage advisories, attributes each advisory to t
 
 The goal is that a resident can tell within seconds whether their area is affected and what state the outage is in.
 
-**In scope:** BENECO's service area (Benguet province, including Baguio City); unscheduled and scheduled advisories; the periods `today`, `this_week` and `last_week`; uptime windows of 24 hours, 7, 30 and 90 days; resolving each advisory's free-text area to barangays (planned).
+**In scope:** BENECO's service area (Benguet province, including Baguio City); unscheduled and scheduled advisories; the periods `today`, `this_week` and `last_week`; uptime windows of 24 hours, 7, 30 and 90 days; resolving each advisory's free-text area to barangays.
 
 **Out of scope:** user accounts or logins; push, SMS or email notifications; native mobile apps; any write path into BENECO's systems; crew dispatch, billing or customer-support tools; creating new boundary data.
 
@@ -80,15 +81,15 @@ Beacon is a self-contained web application that sits between BENECO's public API
 
 - **Web app** (browser): React 19, TanStack Router and Query, MapLibre GL with boundary tiles from a static PMTiles file, AG Grid for the list, Tailwind and shadcn components.
 - **Server**: TanStack Start server functions on Nitro, running in one Node container. A Nitro plugin starts a poller at boot.
-- **SQLite database**: one file on the server's volume holding advisories, feeder–barangay pairs, poll gaps and coverage. The current code still uses Valkey (see §2.6).
+- **SQLite database**: one file on the server's volume holding advisories, feeder–barangay pairs, poll gaps, coverage and saved AI answers, opened with Node's built-in `node:sqlite`. A copy is uploaded to a bucket every night.
 
-External systems: BENECO's advisory feeds, BENECO's barangay–feeder mapping, the boundary PMTiles file, and the basemap style. The LLM area resolver, currently dormant, is planned to be used again for BENECO through an LLM provider (OpenAI GPT-6 Luna). The Neon database and the resolver's reference tools are to be removed; the gazetteer in the prompt replaces them.
+External systems: BENECO's advisory feeds, BENECO's barangay–feeder mapping, the boundary PMTiles file, the basemap style, an LLM provider for area names the code cannot read (OpenRouter with GPT-6 Luna by default), and an S3-compatible bucket for backups.
 
 ### 2.2 Product Functions
 
 1. Poll BENECO's unscheduled and scheduled advisories every five minutes and keep their history.
 2. Attribute each advisory to feeder–barangay pairs using BENECO's barangay–feeder mapping.
-3. Narrow each advisory to the barangays named in its area text: code matcher first, LLM only for names the code cannot match (planned).
+3. Narrow each advisory to the barangays named in its area text: code matcher first, LLM only for names the code cannot match.
 4. Link a scheduled advisory to the unscheduled report of the same event so it is shown once.
 5. Shade affected administrative areas on a map for a selected period.
 6. List advisories by status for the same period, with search and filtering.
@@ -126,9 +127,7 @@ Residents are the only target audience. Others (cooperative staff, journalists, 
 
 | Release        | Requirements                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------ |
-| Current        | FR-001 – FR-009, FR-011 – FR-041 (except FR-028, retired), FR-059 – FR-061, all usability and performance requirements except UR-006 and PR-005 |
-| Next (planned) | SQLite store: FR-010, DBR-001 – DBR-010, INT-08 (the current code uses Valkey and deletes history after 90 days) |
-| Next (planned) | Area resolution: FR-042 – FR-058, UR-006, PR-005, DBR-011, DBR-012, INT-09. Partly built: the overlay already runs the code matcher on each read and shades only the named barangays when it understands the whole text (FR-044, FR-054), else the feeder (FR-055, not yet marked approximate). No storage, no AI yet. |
+| Current        | Every requirement in this document (FR-028 retired; FR-008 and INT-04 removed) |
 | Future         | Multi-cooperative support (out of this document's scope)                                         |
 
 ---
@@ -169,9 +168,13 @@ Removed in 0.6. BENECO's ADMS outages endpoint is no longer used.
 
 **Description:** A local SQLite file on the server's persistent volume, opened by the server process only. No network access.
 
-#### INT-09 — LLM provider (planned)
+#### INT-09 — LLM provider
 
-**Description:** OpenAI API, model GPT-6 Luna, called server-side through `@tanstack/ai` with structured output. Configured by `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. Receives the gazetteer as a fixed prompt prefix plus one advisory's unmatched mentions.
+**Description:** An LLM API (OpenRouter by default, model `openai/gpt-6-luna`), called server-side through `@tanstack/ai` with structured output. Configured by `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` and `LLM_MAX_PER_POLL` (notices per poll; 0 turns it off). Receives the gazetteer as a fixed prompt prefix plus one advisory's unmatched mentions.
+
+#### INT-10 — Backup bucket
+
+**Description:** An S3-compatible object store (Cloudflare R2, Backblaze B2, AWS S3, MinIO), written with signed HTTPS `PUT` requests. Configured by `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`. The key needs write access only; a bucket lifecycle rule removes old copies.
 
 ### 3.2 Functional Requirements
 
@@ -275,15 +278,13 @@ The system shall mark a stored ongoing advisory as `withdrawn` when it is absent
 - **Dependencies:** FR-001, FR-005
 - **Verification Method:** Test
 
-#### FR-010 — History retention (planned)
+#### FR-010 — History retention
 
 The system shall never delete a stored advisory or gap.
 
 - **Priority:** Medium
 - **Dependencies:** DBR-001, DBR-003
 - **Verification Method:** Test
-
-> ⚠️ Quality issue: Correct — the current poller deletes completed advisories and gaps after 90 days; until FR-010 is built, that history is lost.
 
 FR-028 (ongoing advisory protection) is retired: FR-010 now covers every advisory.
 
@@ -504,7 +505,7 @@ The system shall link the disclaimer to BENECO's official channels (website, Fac
 - **Dependencies:** FR-023
 - **Verification Method:** Inspection
 
-#### FR-042 — Area key (planned)
+#### FR-042 — Area key
 
 The system shall identify each advisory's area text by a key computed from the normalized area text together with the normalized feeder.
 
@@ -512,7 +513,7 @@ The system shall identify each advisory's area text by a key computed from the n
 - **Dependencies:** FR-004
 - **Verification Method:** Test
 
-#### FR-043 — Resolution reuse (planned)
+#### FR-043 — Resolution reuse
 
 The system shall reuse the stored resolution for an area key instead of resolving the same key again.
 
@@ -520,7 +521,7 @@ The system shall reuse the stored resolution for an area key instead of resolvin
 - **Dependencies:** FR-042, DBR-011
 - **Verification Method:** Test
 
-#### FR-044 — Code matcher first (planned)
+#### FR-044 — Code matcher first
 
 The system shall match each place mention in a new area text against the gazetteer before making any AI call.
 
@@ -528,7 +529,7 @@ The system shall match each place mention in a new area text against the gazette
 - **Dependencies:** FR-042
 - **Verification Method:** Test
 
-#### FR-045 — AI only for unmatched mentions (planned)
+#### FR-045 — AI only for unmatched mentions
 
 The system shall send to the LLM only the place mentions that the code matcher could not match.
 
@@ -536,7 +537,7 @@ The system shall send to the LLM only the place mentions that the code matcher c
 - **Dependencies:** FR-044, INT-09
 - **Verification Method:** Test
 
-#### FR-046 — One advisory per AI call (planned)
+#### FR-046 — One advisory per AI call
 
 The system shall include the unmatched mentions of exactly one area key in each LLM call.
 
@@ -544,7 +545,7 @@ The system shall include the unmatched mentions of exactly one area key in each 
 - **Dependencies:** FR-045
 - **Verification Method:** Test
 
-#### FR-047 — Cacheable gazetteer prefix (planned)
+#### FR-047 — Cacheable gazetteer prefix
 
 The system shall place the gazetteer at the start of every LLM prompt, unchanged between calls, so that the provider can cache it.
 
@@ -552,7 +553,7 @@ The system shall place the gazetteer at the start of every LLM prompt, unchanged
 - **Dependencies:** FR-045, INT-09
 - **Verification Method:** Inspection
 
-#### FR-048 — Check: barangay exists (planned)
+#### FR-048 — Check: barangay exists
 
 The system shall reject an AI-proposed barangay whose pcode is not in the gazetteer.
 
@@ -560,7 +561,7 @@ The system shall reject an AI-proposed barangay whose pcode is not in the gazett
 - **Dependencies:** FR-045
 - **Verification Method:** Test
 
-#### FR-049 — Check: correct municipality (planned)
+#### FR-049 — Check: correct municipality
 
 The system shall reject an AI-proposed barangay that does not belong to the municipality named in its mention.
 
@@ -568,7 +569,7 @@ The system shall reject an AI-proposed barangay that does not belong to the muni
 - **Dependencies:** FR-045
 - **Verification Method:** Test
 
-#### FR-050 — Check: on the feeder (planned)
+#### FR-050 — Check: on the feeder
 
 The system shall reject an AI-proposed barangay that is not served by the advisory's feeder, when the feeder is mapped.
 
@@ -576,7 +577,7 @@ The system shall reject an AI-proposed barangay that is not served by the adviso
 - **Dependencies:** FR-045, FR-007
 - **Verification Method:** Test
 
-#### FR-051 — Check: mention appears in text (planned)
+#### FR-051 — Check: mention appears in text
 
 The system shall reject an AI-proposed mention whose text does not appear in the advisory's area text.
 
@@ -584,7 +585,7 @@ The system shall reject an AI-proposed mention whose text does not appear in the
 - **Dependencies:** FR-045
 - **Verification Method:** Test
 
-#### FR-052 — Retry with hint (planned)
+#### FR-052 — Retry with hint
 
 The system shall resend a rejected LLM answer's mentions with the failed checks as a hint, up to `LLM_MAX_VALIDATION_RETRIES` times (default 2).
 
@@ -592,7 +593,7 @@ The system shall resend a rejected LLM answer's mentions with the failed checks 
 - **Dependencies:** FR-048, FR-049, FR-050, FR-051
 - **Verification Method:** Test
 
-#### FR-053 — Give up as unresolved (planned)
+#### FR-053 — Give up as unresolved
 
 The system shall mark a mention as unresolved when it still fails a check after the last retry.
 
@@ -600,7 +601,7 @@ The system shall mark a mention as unresolved when it still fails a check after 
 - **Dependencies:** FR-052
 - **Verification Method:** Test
 
-#### FR-054 — Shade resolved barangays (planned)
+#### FR-054 — Shade resolved barangays
 
 The system shall shade only the barangays in an advisory's resolution, instead of every barangay on its feeder, once a resolution exists.
 
@@ -608,7 +609,7 @@ The system shall shade only the barangays in an advisory's resolution, instead o
 - **Dependencies:** FR-016, FR-043
 - **Verification Method:** Demonstration
 
-#### FR-055 — Feeder fallback (planned)
+#### FR-055 — Feeder fallback
 
 The system shall shade every barangay on the advisory's feeder, marked approximate, while the advisory has no resolution.
 
@@ -616,7 +617,7 @@ The system shall shade every barangay on the advisory's feeder, marked approxima
 - **Dependencies:** FR-011, FR-054
 - **Verification Method:** Test
 
-#### FR-056 — AI-matched marking (planned)
+#### FR-056 — AI-matched marking
 
 The system shall mark a barangay matched by the LLM as AI-matched until its name is added to `aliases.json`.
 
@@ -624,7 +625,7 @@ The system shall mark a barangay matched by the LLM as AI-matched until its name
 - **Dependencies:** FR-045, FR-054
 - **Verification Method:** Demonstration
 
-#### FR-057 — Pending matches list (planned)
+#### FR-057 — Pending matches list
 
 The system shall provide a script that lists the AI matches whose names are not yet in `aliases.json`.
 
@@ -632,9 +633,9 @@ The system shall provide a script that lists the AI matches whose names are not 
 - **Dependencies:** FR-056
 - **Verification Method:** Test
 
-#### FR-058 — Re-match after gazetteer change (planned)
+#### FR-058 — Re-match against the current gazetteer
 
-The system shall re-run the code matcher, without AI, on every stored resolution that has unmatched mentions when the gazetteer version changes.
+The system shall not show as unresolved a name in a stored resolution that the code matcher reads with the current gazetteer, checking on every read and without calling the LLM.
 
 - **Priority:** Medium
 - **Dependencies:** FR-044, DBR-012
@@ -752,7 +753,11 @@ When the server falls back to the in-memory store, it shall log a warning that h
 
 #### DBR-010
 
-A copy of the SQLite database file shall be saved off the server at least once a day.
+A consistent copy of the SQLite database file shall be uploaded to the backup bucket (INT-10) once a day, at about 03:00 PHT.
+
+#### DBR-013
+
+A failed backup shall not delay or stop polling; it is logged and tried again the next night.
 
 #### DBR-011
 
@@ -812,10 +817,11 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 - PR-002: server timing logs or load test.
 - PR-003: analysis of the poll interval.
 - PR-005: test with the LLM stubbed to fail or time out.
+- DBR-001 – DBR-013: store contract tests against the in-memory store and SQLite; DBR-010 and DBR-013 also by tests with the uploader stubbed, and inspection of the bucket after a night.
 
 ### 3.10 Supporting Information
 
-- `docs/architecture/design-notes.md` — attribution rules, twin linking, crosswalk statistics, storage design (Valkey, being replaced by SQLite), uptime rules, payload traps.
+- `docs/architecture/design-notes.md` — attribution rules, twin linking, crosswalk statistics, storage design, uptime rules, payload traps.
 - LikeC4 views (`pnpm c4:dev`): context, container, component and deployment views.
 - `src/outages/**/fixtures` — real advisory and mapping payloads used in tests.
 - Other BENECO GIS endpoints, known but not used by Beacon:
@@ -836,7 +842,7 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 | US-03 As a resident, I want to see planned outages for this week              | FR-015, FR-017, FR-018, FR-031, FR-032               |
 | US-04 As a resident, I want to see every outage affecting my area             | FR-014, FR-019, FR-029, FR-033, UR-003              |
 | US-05 As a resident, I want to see how reliable power has been in my barangay | FR-020, FR-021, FR-022, FR-059, FR-060, FR-061, FR-034, FR-035, FR-036, FR-038, FR-039, FR-040, FR-041, UR-004 |
-| US-06 As an operator, I want history to survive restarts and failed fetches   | FR-002, FR-006, FR-024, FR-025, FR-026, FR-027, FR-009, FR-010, DBR-004, DBR-005, DBR-009, DBR-010             |
+| US-06 As an operator, I want history to survive restarts and failed fetches   | FR-002, FR-006, FR-024, FR-025, FR-026, FR-027, FR-009, FR-010, DBR-004, DBR-005, DBR-009, DBR-010, DBR-013   |
 | US-07 As a resident, I want only the barangays named in the advisory shaded, not the whole feeder | FR-042, FR-044, FR-048 – FR-051, FR-053, FR-054, FR-055, UR-006 |
 | US-08 As an operator, I want the AI used only when code cannot match a name | FR-043, FR-045, FR-046, FR-047, FR-057, FR-058, PR-005, DBR-011, DBR-012 |
 
@@ -862,9 +868,9 @@ Each requirement above is tagged with one of four verification methods per ISO/I
 2. Scheduled outages have no geometry in ADMS: list-only, or resolve their text.
 3. `HEDCOR - Bakun` and `Kayapa Line` advisories have no feeder mapping; they stay as unresolved text.
 4. Resolved: every BENECO barangay matches a boundary tile. Suyoc is pinned to Palasaan, Bakakeng Norte/Sur to Bakakeng North, and Sto. Nino-Slaughter Compound to Slaughter House Area (Santo Niño Slaughter).
-5. `README.md` and `src/data/about.md` describe the LLM resolving every area. Once area resolution is built they should say: code matcher first, LLM only for unmatched names.
-6. The store must move from Valkey to SQLite (FR-010, DBR-001 – DBR-010). The SQLite driver and the backup tool are not chosen.
-7. Neon (`src/db.ts`, `drizzle/`, `drizzle.config.ts`, `neon-vite-plugin.ts`, `DATABASE_URL`) is still in the code and must be removed. The resolver's reference tools are already removed.
+5. Resolved: `README.md` and `src/data/about.md` describe the code matcher first and the LLM only for unmatched names.
+6. Resolved: the store is SQLite through Node's built-in `node:sqlite`; the server uploads a nightly backup to an S3-compatible bucket.
+7. Resolved: Neon, Valkey and their packages are removed.
 
 ### 4.4 Additional References
 

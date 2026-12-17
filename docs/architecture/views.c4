@@ -32,8 +32,9 @@ views {
 
   view resolver {
     title "LLM area resolution"
-    description "After each poll, notices the code matcher could not fully read go to the resolver. It gets the gazetteer in its prompt and has no tools; checked answers are saved in SQLite."
-    include beacon.server.poller, beacon.server.resolver, beacon.server.llmClient, beacon.sqlite
+    description "The code matcher reads area text first. After each poll, notices it could not fully read go to the resolver, which gets the gazetteer in its prompt and has no tools; answers are checked in code and saved in SQLite."
+    include beacon.server.poller, beacon.server.areaMatcher, beacon.server.resolver, beacon.server.llmClient, beacon.sqlite
+    include beacon.server.overlayFn, beacon.server.pendingAliases
     include beacon.web.resolverDevPage, beacon.server.resolverInspector
     include llmProvider
     exclude * -> * where tag is #overview
@@ -44,7 +45,7 @@ views {
     title "Map data path"
     description "How the map gets its shading: advisories from SQLite, the code area matcher inside the overlay, the crosswalk to pcodes, and the boundary tiles."
     include beacon.web.map, beacon.web.areaSheet
-    include beacon.server.overlayFn, beacon.server.crosswalk, beacon.server.feed
+    include beacon.server.overlayFn, beacon.server.areaMatcher, beacon.server.crosswalk, beacon.server.feed
     include beacon.sqlite, benecoPublicApi, boundaryTiles, basemap
     exclude * -> * where tag is #overview
     autoLayout LeftRight

@@ -177,9 +177,9 @@ model {
           Every 5 minutes, fetch the this_week and
           last_week advisories, refresh the feeder–barangay pairs daily,
           withdraw ongoing advisories that vanished from
-          the feeds, record gaps on failures, and trim past 90 days. Then,
-          in the background (one run at a time, after the lock is released)
-          when LLM_API_KEY is set, send notices the code matcher could not
+          the feeds, and record gaps on failures. Nothing is ever deleted.
+          Then, in the background (one run at a time) when LLM_API_KEY is
+          set, send notices the code matcher could not
           fully read to the resolver: one call per new area key (feeder +
           text), newest first, at most LLM_MAX_PER_POLL per poll, failures
           retried after an hour. Started by a Nitro plugin.
@@ -216,8 +216,10 @@ model {
           (`src/outages/areas/`, run on each read) understands the whole area
           text, only the named barangays with their scope (`rules`). Otherwise
           the saved AI answer for the text, merged with what the matcher did
-          read (`ai`); with no saved answer, every barangay on the feeder as
-          partial scope (`feeder`). `ongoing` while it is downtime,
+          read (`ai`, with `aiPcodes` for the areas only the AI placed; saved
+          unresolved names the matcher now reads are left out); with no saved
+          answer, every barangay on the feeder as partial scope (`feeder`,
+          shown as approximate). `ongoing` while it is downtime,
           `resolvedRecently` when restored within the period. Scheduled
           outages count as downtime only inside their window.
         '''
@@ -245,9 +247,32 @@ model {
           bounded concurrency. Outputs municipalities → barangays → sub-areas
           with confidence and scope. Asked only about the names the code
           matcher left unread (or the whole text when the feeder is unknown).
-          Every answer is checked against the gazetteer: unknown places move
-          to `unresolved`, names and pcodes are replaced by the gazetteer's,
-          and barangays off the notice's feeder drop to low confidence.
+          Every answer is checked in code: the barangay must be in the
+          gazetteer, in the named municipality, on the notice's feeder (when
+          mapped), and its `mention` must appear in the text. A failed check
+          is sent back as a hint within the retry budget; what still fails
+          goes to `unresolved`.
+        '''
+      }
+
+      areaMatcher = component "Area matcher" {
+        technology "src/outages/areas"
+        description '''
+          Splits an area text into mentions (municipality, place, scope,
+          "except" items) and looks each up in the gazetteer: the tiles'
+          barangays, BENECO's pairs and `aliases.json`. Says whether it read
+          the whole text and lists the names it could not read. Builds the
+          gazetteer the resolver gets in its prompt, with a version hash saved
+          on each AI answer.
+        '''
+      }
+
+      pendingAliases = component "Pending aliases script" {
+        technology "pnpm pending:aliases"
+        description '''
+          Lists AI-matched names not yet in `aliases.json`, ready to paste.
+          Adding one lets the matcher read it with no AI call, and the map
+          stops labelling it AI-matched.
         '''
       }
 
@@ -420,6 +445,12 @@ model {
   beacon.server.poller -> beacon.sqlite "save checked AI answers"
   beacon.server -> beacon.sqlite "snapshot nightly (backup)"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
+  beacon.server.overlayFn -> beacon.server.areaMatcher "read each area text"
+  beacon.server.uptimeFn -> beacon.server.areaMatcher "judge notices per barangay"
+  beacon.server.poller -> beacon.server.areaMatcher "find notices it cannot fully read"
+  beacon.server.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
+  beacon.server.pendingAliases -> beacon.sqlite "read saved AI answers"
+  beacon.server.pendingAliases -> beacon.server.areaMatcher "names not yet in aliases.json"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
 
   beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"
