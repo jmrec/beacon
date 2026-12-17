@@ -145,6 +145,82 @@ describe("OverlayService", () => {
     expect(outage.aiPcodes).toEqual(["PH1401102050"]);
   });
 
+  describe("saved answers' unresolved names", () => {
+    const irisan: MunicipalityAffect = {
+      id: 1401102,
+      name: "Baguio City",
+      pcode: "PH1401102",
+      confidence: "high",
+      scope: {
+        kind: "included",
+        barangays: [
+          {
+            id: 61,
+            name: "Irisan",
+            pcode: "PH1401102050",
+            confidence: "medium",
+            scope: { kind: "whole" },
+          },
+        ],
+      },
+    };
+    async function withAnswer(area: string, unresolved: string[]) {
+      await store.upsertAdvisories([advisory({ id: 16, area })]);
+      await store.saveResolution({
+        key: resolutionKey(area, "FEEDER_03"),
+        resolution: { municipalities: [irisan], unresolved },
+        provider: "openrouter",
+        model: "openai/gpt-6-luna",
+        attempts: 1,
+        tokens: 1,
+        cost: 0,
+        durationMs: 1,
+        resolvedAt: NOW,
+      });
+      const [outage] = await overlay.getOverlay("today");
+      return outage;
+    }
+
+    it("keeps a name the matcher still cannot read", async () => {
+      const outage = await withAnswer("Baguio City: Asin, Qqq Hill", [
+        "Qqq Hill",
+      ]);
+      expect(outage.placedBy).toBe("ai");
+      expect(outage.unresolved).toEqual(["Qqq Hill"]);
+    });
+
+    it("keeps a reworded name that overlaps one still unread", async () => {
+      const outage = await withAnswer("Baguio City: Asin, Qqq Hill", [
+        "Brgy. Qqq Hill (Sitio Ridge)",
+      ]);
+      expect(outage.unresolved).toEqual(["Brgy. Qqq Hill (Sitio Ridge)"]);
+    });
+
+    it("drops a name once BENECO's mapping makes the matcher read it", async () => {
+      const set = await store.loadPairs();
+      await store.savePairs({
+        pairs: [
+          ...(set?.pairs ?? []),
+          {
+            feeder: "FEEDER_03",
+            barangayId: 9001,
+            barangay: "Zzyzx Heights",
+            municipality: "BAGUIO CITY",
+          },
+        ],
+        refreshedAt: NOW,
+      });
+      const outage = await withAnswer(
+        "Baguio City: Asin, Zzyzx Heights, Qqq Hill",
+        ["Zzyzx Heights", "Qqq Hill"],
+      );
+      // The new pair has no boundary tile, so it is listed by the crosswalk's
+      // wording, not as the AI's unresolved name.
+      expect(outage.unresolved).toContain("Qqq Hill");
+      expect(outage.unresolved).not.toContain("Zzyzx Heights");
+    });
+  });
+
   it("marks municipalities the AI added or widened, and not names both read", async () => {
     const area = "Baguio City: Asin, Zzyzx Heights";
     await store.upsertAdvisories([advisory({ id: 18, area })]);

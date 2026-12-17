@@ -16,6 +16,7 @@ import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { matchAdvisory, ReferenceCache } from "./areas/reach.ts";
+import { normalizePlace } from "./areas/text.ts";
 import type { Crosswalk, CrosswalkEntry } from "./crosswalk/crosswalk.ts";
 import { periodRange } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
@@ -75,7 +76,19 @@ export class OverlayService {
           municipalities: [],
           unresolved: [],
         };
-        const merged = mergeResolutions(rules, ai.resolution);
+        // Names the AI could not place that the matcher now reads (e.g. after an
+        // alias was added) are no longer unresolved. Keep any that overlap a
+        // name still unread, so a reworded name is not dropped by mistake.
+        const unread = match?.unexplained.map(normalizePlace);
+        const merged = mergeResolutions(rules, {
+          ...ai.resolution,
+          unresolved: unread
+            ? ai.resolution.unresolved.filter((name) => {
+                const n = normalizePlace(name);
+                return unread.some((u) => u.includes(n) || n.includes(u));
+              })
+            : ai.resolution.unresolved,
+        });
         if (merged.municipalities.length > 0) {
           return {
             ...fromResolution(advisory, merged, flags, "ai"),

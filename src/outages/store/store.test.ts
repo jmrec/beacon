@@ -213,6 +213,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       cost: 0.0002,
       durationMs: 850,
       resolvedAt: at("2026-12-15T01:00:00Z"),
+      gazetteerVersion: "a1b2c3d4e5f6",
     };
     await store.saveResolution(saved);
 
@@ -221,6 +222,28 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(found.get("abc")).toEqual(saved);
     expect(found.get("abc")?.resolvedAt).toBeInstanceOf(Date);
     expect((await store.loadResolutions([])).size).toBe(0);
+  });
+
+  it("loads a saved answer that has no gazetteer version", async () => {
+    const { gazetteerVersion: _, ...older } = {
+      key: "old",
+      resolution: { municipalities: [], unresolved: ["Somewhere"] },
+      provider: "openrouter",
+      model: "m",
+      attempts: 1,
+      tokens: 1,
+      cost: 0,
+      durationMs: 1,
+      resolvedAt: at("2026-12-01T01:00:00Z"),
+      gazetteerVersion: "x",
+    };
+    await store.saveResolution(older);
+    const found = (await store.loadResolutions(["old"])).get("old");
+    expect(found?.gazetteerVersion).toBeUndefined();
+    await store.saveResolution({ ...older, gazetteerVersion: "new" });
+    expect(
+      (await store.loadResolutions(["old"])).get("old")?.gazetteerVersion,
+    ).toBe("new");
   });
 
   it("never deletes old advisories or gaps", async () => {

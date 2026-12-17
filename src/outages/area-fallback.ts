@@ -119,7 +119,9 @@ export class AreaFallback {
     };
     if (due.length === 0) return result;
 
-    const gazetteer = this.reference.get(pairSet).matcher.gazetteer();
+    const { matcher } = this.reference.get(pairSet);
+    const gazetteer = matcher.gazetteer();
+    const gazetteerVersion = matcher.version();
     let cursor = 0;
     const worker = async () => {
       while (cursor < due.length) {
@@ -136,6 +138,7 @@ export class AreaFallback {
             cost: answer.metrics.cost,
             durationMs: answer.durationMs,
             resolvedAt: this.clock.now(),
+            gazetteerVersion,
           });
           this.failedAt.delete(task.key);
           result.resolved += 1;

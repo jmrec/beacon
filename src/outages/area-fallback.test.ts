@@ -147,4 +147,12 @@ describe("AreaFallback.run", () => {
       resolved: 1,
     });
   });
+
+  it("stamps each saved answer with the gazetteer version", async () => {
+    await create().run([advisory({})], pairSet);
+    const key = resolutionKey("Baguio City: Asin, Zzyzx Heights", "FEEDER_03");
+    expect(
+      (await store.loadResolutions([key])).get(key)?.gazetteerVersion,
+    ).toMatch(/^[0-9a-f]{12}$/);
+  });
 });
