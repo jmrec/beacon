@@ -224,6 +224,44 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect((await store.loadResolutions([])).size).toBe(0);
   });
 
+  it("saves cause categories and overwrites a key on a second save", async () => {
+    expect((await store.loadCauses()).size).toBe(0);
+    await store.saveCauses([
+      {
+        key: "vegetation related",
+        category: "vegetation",
+        model: "m",
+        classifiedAt: at("2026-12-15T01:00:00Z"),
+      },
+      {
+        key: "bumped pole",
+        category: "external_damage",
+        model: "m",
+        classifiedAt: at("2026-12-15T01:00:00Z"),
+      },
+    ]);
+    await store.saveCauses([
+      {
+        key: "bumped pole",
+        category: "other",
+        model: "m2",
+        classifiedAt: at("2026-12-16T01:00:00Z"),
+      },
+    ]);
+    const found = await store.loadCauses();
+    expect(found.size).toBe(2);
+    expect(found.get("vegetation related")).toEqual({
+      key: "vegetation related",
+      category: "vegetation",
+      model: "m",
+      classifiedAt: at("2026-12-15T01:00:00Z"),
+    });
+    expect(found.get("bumped pole")).toMatchObject({
+      category: "other",
+      model: "m2",
+    });
+  });
+
   it("loads a saved answer that has no gazetteer version", async () => {
     const { gazetteerVersion: _, ...older } = {
       key: "old",

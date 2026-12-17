@@ -5,6 +5,7 @@ import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { AnalyticsWindow } from "./analytics-window.ts";
 import { ReferenceCache } from "./areas/reach.ts";
+import { causeCategory, normalizeCause } from "./causes.ts";
 import { clip, type Interval, merge, overlapMs, totalMs } from "./intervals.ts";
 import { toIso } from "./outage-time.ts";
 import { placeAdvisories } from "./placement.ts";
@@ -15,7 +16,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const PHT_OFFSET = 8 * HOUR;
-const TOP_CAUSES = 8;
+const TOP_WORDINGS = 5;
 const TOP_FEEDERS = 10;
 
 export { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
@@ -103,9 +104,14 @@ export interface DailyStat {
 }
 
 export interface CauseStat {
-  cause: string;
+  /** A cause category id, or "unsorted" while the AI has not sorted the wording. */
+  category: string;
+  label: string;
+  group: "fault" | "work" | "unsorted";
   outages: number;
   downtimeHours: number;
+  /** BENECO's own wordings in this category, most frequent first. */
+  wordings: { text: string; outages: number }[];
 }
 
 export interface FeederStat {
@@ -152,31 +158,6 @@ function percentile(sorted: readonly number[], p: number): number | null {
   return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)];
 }
 
-// Case variants share a key. In mixed-case text, all-caps words (SAIFI, LGU)
-// stay as written; text that is entirely capitals is not shouted back.
-function normalizeCause(reason: string): {
-  key: string;
-  label: string;
-  shouty: boolean;
-} {
-  const text = reason.replace(/\s+/g, " ").trim().replace(/\.$/, "");
-  if (!text) return { key: "unknown", label: "Unknown", shouty: false };
-  const shouty = text === text.toUpperCase();
-  const label = text
-    .split(" ")
-    .map((word) =>
-      !shouty && word.length > 1 && /^[A-Z]+$/.test(word)
-        ? word
-        : word.toLowerCase(),
-    )
-    .join(" ");
-  return {
-    key: text.toLowerCase(),
-    label: label[0].toUpperCase() + label.slice(1),
-    shouty,
-  };
-}
-
 interface AreaAcc {
   ids: Set<string>;
   unscheduled: number;
@@ -204,12 +185,14 @@ export class AnalyticsService {
     const from = startOfManilaDay(to) - (days - 1) * DAY;
     const range = { from: new Date(from), to: now };
 
-    const [listed, gaps, coverageStart, pairSet] = await Promise.all([
-      this.store.listAdvisories(range),
-      this.store.listGaps(range),
-      this.store.loadCoverageStart(),
-      this.store.loadPairs(),
-    ]);
+    const [listed, gaps, coverageStart, pairSet, savedCauses] =
+      await Promise.all([
+        this.store.listAdvisories(range),
+        this.store.listGaps(range),
+        this.store.loadCoverageStart(),
+        this.store.loadPairs(),
+        this.store.loadCauses(),
+      ]);
     const reference = this.reference.get(pairSet);
 
     const advisories = linkTwins(listed, now);
@@ -407,22 +390,36 @@ export class AnalyticsService {
         }))
         .sort((a, b) => b.downtimeHours - a.downtimeHours);
 
-    const causeList = [...causes]
-      .map(([, c]) => ({
-        cause: c.label,
-        outages: c.outages,
-        downtimeHours: hours(c.ms),
-      }))
-      .sort((a, b) => b.outages - a.outages || a.cause.localeCompare(b.cause));
-    const byCause = causeList.slice(0, TOP_CAUSES);
-    const tail = causeList.slice(TOP_CAUSES);
-    if (tail.length > 0) {
-      byCause.push({
-        cause: "Other",
-        outages: tail.reduce((n, c) => n + c.outages, 0),
-        downtimeHours: tail.reduce((n, c) => n + c.downtimeHours, 0),
-      });
+    const categories = new Map<
+      string,
+      { ms: number; wordings: { text: string; outages: number }[] }
+    >();
+    for (const [key, c] of causes) {
+      // Blank text is "other" without asking the AI.
+      const saved =
+        key === "unknown" ? "other" : savedCauses.get(key)?.category;
+      const id = saved && causeCategory(saved) ? saved : "unsorted";
+      const acc = categories.get(id) ?? { ms: 0, wordings: [] };
+      acc.ms += c.ms;
+      acc.wordings.push({ text: c.label, outages: c.outages });
+      categories.set(id, acc);
     }
+    const byCause: CauseStat[] = [...categories]
+      .map(([id, acc]): CauseStat => {
+        const meta = causeCategory(id);
+        const wordings = acc.wordings.sort(
+          (a, b) => b.outages - a.outages || a.text.localeCompare(b.text),
+        );
+        return {
+          category: id,
+          label: meta?.label ?? "Not yet sorted",
+          group: meta?.group ?? "unsorted",
+          outages: wordings.reduce((n, w) => n + w.outages, 0),
+          downtimeHours: hours(acc.ms),
+          wordings: wordings.slice(0, TOP_WORDINGS),
+        };
+      })
+      .sort((a, b) => b.outages - a.outages || a.label.localeCompare(b.label));
 
     const gapSpans = merge(
       clip(

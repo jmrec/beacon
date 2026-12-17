@@ -4,6 +4,7 @@ import type {
   Gap,
   OutageStore,
   PairSet,
+  SavedCause,
   SavedResolution,
   TimeRange,
 } from "./types.ts";
@@ -14,6 +15,7 @@ export class InMemoryOutageStore implements OutageStore {
   private pairSet: PairSet | null = null;
   private coverageStart: Date | null = null;
   private readonly resolutions = new Map<string, SavedResolution>();
+  private readonly causes = new Map<string, SavedCause>();
 
   async upsertAdvisories(advisories: readonly Advisory[]): Promise<void> {
     for (const advisory of advisories) {
@@ -79,5 +81,14 @@ export class InMemoryOutageStore implements OutageStore {
       if (saved) found.set(key, structuredClone(saved));
     }
     return found;
+  }
+
+  async saveCauses(saved: readonly SavedCause[]): Promise<void> {
+    for (const cause of saved)
+      this.causes.set(cause.key, structuredClone(cause));
+  }
+
+  async loadCauses(): Promise<Map<string, SavedCause>> {
+    return structuredClone(this.causes);
   }
 }

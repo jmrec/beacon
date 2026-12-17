@@ -33,7 +33,7 @@ views {
   view resolver {
     title "LLM area resolution"
     description "The code matcher reads area text first. After each poll, notices it could not fully read go to the resolver, which gets the gazetteer in its prompt and has no tools; answers are checked in code and saved in SQLite."
-    include beacon.server.poller, beacon.server.areaMatcher, beacon.server.resolver, beacon.server.llmClient, beacon.sqlite
+    include beacon.server.poller, beacon.server.areaMatcher, beacon.server.causeClassifier, beacon.server.resolver, beacon.server.llmClient, beacon.sqlite
     include beacon.server.overlayFn, beacon.server.pendingAliases
     include beacon.web.resolverDevPage, beacon.server.resolverInspector
     include beacon.goldenRecords, beacon.server.goldenEval
@@ -71,6 +71,9 @@ views {
     beacon.server.llmClient -> llmProvider "structured output"
     beacon.server.poller <- beacon.server.resolver "answer, checked against the gazetteer"
     beacon.server.poller -> beacon.sqlite "save AI answers"
+    beacon.server.poller -> beacon.server.causeClassifier "in the background: new cause wordings (when LLM_API_KEY is set)"
+    beacon.server.causeClassifier -> beacon.server.llmClient "chat() with the category list"
+    beacon.server.causeClassifier -> beacon.sqlite "save cause categories"
   }
 
   dynamic view read-map {

@@ -331,3 +331,39 @@ describe("OutagePoller area step", () => {
     expect(errors).toEqual(["area AI failed"]);
   });
 });
+
+describe("OutagePoller cause step", () => {
+  it("runs after the poll, logs a summary and never fails the poll", async () => {
+    const info: string[] = [];
+    const errors: string[] = [];
+    const logger = {
+      info: (m: string) => info.push(m),
+      error: (m: string) => errors.push(m),
+    };
+    const make = (
+      run: () => Promise<{ pending: number; sorted: number; failed: number }>,
+    ) =>
+      new OutagePoller({
+        advisories: new FakeAdvisories({ this_week: [advisory({ id: 7 })] }),
+        mapping: new FakeMapping(),
+        store: new InMemoryOutageStore(),
+        clock: { now: () => NOW },
+        logger,
+        causes: { run },
+      });
+
+    const ok = make(async () => ({ pending: 3, sorted: 2, failed: 1 }));
+    expect(await ok.runOnce()).toMatchObject({ ran: true });
+    await ok.causesSettled();
+    expect(info).toContain(
+      "cause AI: 3 unsorted wordings, 2 sorted now, 1 failed",
+    );
+
+    const bad = make(async () => {
+      throw new Error("down");
+    });
+    expect(await bad.runOnce()).toMatchObject({ ran: true });
+    await bad.causesSettled();
+    expect(errors).toEqual(["cause AI failed"]);
+  });
+});

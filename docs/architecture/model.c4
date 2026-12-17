@@ -197,7 +197,10 @@ model {
           set, send notices the code matcher could not
           fully read to the resolver: one call per new area key (feeder +
           text), newest first, at most LLM_MAX_PER_POLL per poll, failures
-          retried after an hour. Started by a Nitro plugin.
+          retried after an hour. Also in the background, the cause classifier
+          sorts new unscheduled cause wordings into the fixed categories, in
+          batches, at most LLM_MAX_CAUSES_PER_POLL per poll. Started by a
+          Nitro plugin.
           BENECO_FEED_FROZEN=true stops all of this; the store is
           served as it stands.
         '''
@@ -285,6 +288,19 @@ model {
         '''
       }
 
+      causeClassifier = component "Cause classifier" {
+        technology "src/outages/cause-classifier.ts · src/resolver/cause-llm.ts"
+        description '''
+          Sorts each distinct unscheduled cause wording (keyed lower-case,
+          whitespace collapsed, trailing period dropped) into one of a fixed
+          list of categories (src/outages/causes.ts). Several wordings per
+          LLM call with a Zod enum output; answers outside the list are not
+          saved and are retried on a later poll. Saved in `cause_categories`;
+          a person can correct a category by editing its row. Analytics groups
+          outages by these categories.
+        '''
+      }
+
       areaMatcher = component "Area matcher" {
         technology "src/outages/areas"
         description '''
@@ -353,7 +369,8 @@ model {
       description '''
         Tables `advisories` (keyed by kind and id, indexed by start time and
         state), `pairs`, `gaps` (indexed by time), `area_resolutions` (saved
-        AI answers keyed by a hash of feeder and area text), and `meta` (pairs
+        AI answers keyed by a hash of feeder and area text), `cause_categories`
+        (the category the AI gave each cause wording; editable by hand), and `meta` (pairs
         refresh time, coverage start). History is never deleted. One server
         copy only. Without `SQLITE_FILE` the server falls back to an
         in-memory store and loses history on restart.
@@ -511,10 +528,13 @@ model {
 
   beacon.server.poller -> beacon.server.resolver "notices the code matcher could not fully read"
   beacon.server.poller -> beacon.sqlite "save checked AI answers"
+  beacon.server.poller -> beacon.server.causeClassifier "new unscheduled cause wordings"
+  beacon.server.causeClassifier -> beacon.server.llmClient "chat() with the category list"
+  beacon.server.causeClassifier -> beacon.sqlite "read and save cause categories"
   beacon.server -> beacon.sqlite "snapshot nightly (backup)"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.overlayFn -> beacon.server.areaMatcher "read each area text"
-  beacon.server.analyticsFn -> beacon.sqlite "read advisories, pairs, gaps, coverage, saved AI answers"
+  beacon.server.analyticsFn -> beacon.sqlite "read advisories, pairs, gaps, coverage, saved AI answers, cause categories"
   beacon.server.analyticsFn -> beacon.server.areaMatcher "place each outage (shared with the overlay)"
   beacon.server.uptimeFn -> beacon.server.areaMatcher "judge notices per barangay"
   beacon.server.poller -> beacon.server.areaMatcher "find notices it cannot fully read"

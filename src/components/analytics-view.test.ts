@@ -5,6 +5,7 @@ import {
   choroplethExpression,
   classBreaks,
   dayLabel,
+  groupCauses,
   hourLabel,
   hoursLabel,
   legendLabels,
@@ -98,5 +99,32 @@ describe("summaries", () => {
     });
     expect(busiestDay([day("a", 1, 0), day("b", 1, 2)])?.date).toBe("b");
     expect(busiestDay([day("a", 0, 0)])).toBeNull();
+  });
+});
+
+describe("groupCauses", () => {
+  const cause = (category: string, group: "fault" | "work" | "unsorted") => ({
+    category,
+    label: category,
+    group,
+    outages: 1,
+    downtimeHours: 1,
+    wordings: [],
+  });
+
+  it("splits categories into sections and keeps their order", () => {
+    const grouped = groupCauses([
+      cause("a", "fault"),
+      cause("b", "work"),
+      cause("c", "fault"),
+      cause("unsorted", "unsorted"),
+    ]);
+    expect(grouped.faults.map((c) => c.category)).toEqual(["a", "c"]);
+    expect(grouped.work.map((c) => c.category)).toEqual(["b"]);
+    expect(grouped.unsorted.map((c) => c.category)).toEqual(["unsorted"]);
+  });
+
+  it("leaves sections empty when nothing falls in them", () => {
+    expect(groupCauses([])).toEqual({ faults: [], work: [], unsorted: [] });
   });
 });

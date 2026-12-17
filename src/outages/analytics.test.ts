@@ -41,6 +41,7 @@ function advisory(overrides: Partial<Advisory>): Advisory {
 async function serviceWith(
   advisories: Advisory[],
   coverage: Date | string = "2026-10-01",
+  causes: Record<string, string> = {},
 ) {
   const store = new InMemoryOutageStore();
   await store.savePairs({ pairs, refreshedAt: NOW });
@@ -48,6 +49,14 @@ async function serviceWith(
     typeof coverage === "string" ? new Date(`${coverage}T00:00:00Z`) : coverage,
   );
   await store.upsertAdvisories(advisories);
+  await store.saveCauses(
+    Object.entries(causes).map(([key, category]) => ({
+      key,
+      category,
+      model: "test",
+      classifiedAt: NOW,
+    })),
+  );
   return {
     store,
     service: new AnalyticsService({ store, clock }),
@@ -200,8 +209,12 @@ describe("AnalyticsService", () => {
     expect(report.totals.medianUnscheduledHours).toBeCloseTo(2);
     expect(report.totals.p90UnscheduledHours).toBeCloseTo(3);
     expect(
-      Object.fromEntries(report.byCause.map((c) => [c.cause, c.outages])),
-    ).toEqual({ "Transformer failure": 2, "Vegetation related": 2 });
+      Object.fromEntries(report.byCause.map((c) => [c.category, c.outages])),
+    ).toEqual({ unsorted: 4 });
+    expect(report.byCause[0].wordings).toEqual([
+      { text: "Transformer failure", outages: 2 },
+      { text: "Vegetation related", outages: 2 },
+    ]);
     expect(report.points).toHaveLength(4);
     expect(report.points.every((p) => p.lng > 120 && p.weight > 0)).toBe(true);
   });
@@ -311,7 +324,7 @@ describe("AnalyticsService", () => {
     ]);
   });
 
-  it("rolls causes past the top 8 into Other and cuts feeders at 10", async () => {
+  it("cuts feeders at 10", async () => {
     const feeders = [...new Set(pairs.map((p) => p.feeder))].slice(0, 12);
     expect(feeders).toHaveLength(12);
     const { service } = await serviceWith(
@@ -320,32 +333,99 @@ describe("AnalyticsService", () => {
           id: i + 1,
           feeder,
           feederRaw: feeder,
-          reason: `Cause ${i}`,
           startsAt: at(20 + i),
           endsAt: at(10),
         }),
       ),
     );
     const report = await service.getAnalytics("7d");
-    expect(report.byCause).toHaveLength(9);
-    expect(report.byCause.at(-1)).toMatchObject({ cause: "Other", outages: 4 });
     expect(report.byFeeder).toHaveLength(10);
     // Longest downtime first.
     expect(report.byFeeder[0].feeder).toBe(feeders[11]);
   });
 
-  it("keeps acronyms and merges case variants of a cause", async () => {
+  it("shares one category between case variants and sorts the rest as unsorted", async () => {
+    const { service } = await serviceWith(
+      [
+        advisory({ id: 1, reason: "Transient fault" }),
+        advisory({ id: 2, reason: "TRANSIENT FAULT." }),
+        advisory({ id: 3, reason: "transient  fault" }),
+        advisory({
+          id: 4,
+          reason: "Electrocuted bird",
+          startsAt: at(8),
+          endsAt: at(7),
+        }),
+        advisory({ id: 5, reason: "" }),
+      ],
+      "2026-10-01",
+      { "transient fault": "transient_fault" },
+    );
+    const { byCause, totals } = await service.getAnalytics("7d");
+    expect(
+      byCause.map((c) => [c.category, c.label, c.group, c.outages]),
+    ).toEqual([
+      ["transient_fault", "Transient fault", "fault", 3],
+      ["unsorted", "Not yet sorted", "unsorted", 1],
+      ["other", "Other", "fault", 1],
+    ]);
+    expect(byCause[0].wordings).toEqual([
+      { text: "Transient fault", outages: 3 },
+    ]);
+    expect(byCause.reduce((n, c) => n + c.outages, 0)).toBe(totals.unscheduled);
+  });
+
+  it("groups wordings of a category, most frequent first, capped at 5, with downtime summed", async () => {
+    const reasons = ["A", "B", "B", "C", "C", "C", "D", "E", "F", "G"];
+    const saved = Object.fromEntries(
+      reasons.map((r) => [r.toLowerCase(), "vegetation"]),
+    );
+    const { service } = await serviceWith(
+      reasons.map((reason, i) =>
+        advisory({ id: i + 1, reason, startsAt: at(20), endsAt: at(19) }),
+      ),
+      "2026-10-01",
+      saved,
+    );
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause).toHaveLength(1);
+    expect(byCause[0]).toMatchObject({
+      category: "vegetation",
+      group: "fault",
+      outages: 10,
+    });
+    expect(byCause[0].downtimeHours).toBeCloseTo(10);
+    expect(byCause[0].wordings.map((w) => w.text)).toEqual([
+      "C",
+      "B",
+      "A",
+      "D",
+      "E",
+    ]);
+  });
+
+  it("treats a category id that is not in the list as unsorted", async () => {
+    const { service } = await serviceWith(
+      [advisory({ id: 1, reason: "Whatever" })],
+      "2026-10-01",
+      { whatever: "made_up" },
+    );
+    const { byCause } = await service.getAnalytics("7d");
+    expect(byCause.map((c) => c.category)).toEqual(["unsorted"]);
+  });
+
+  it("keeps acronyms and writes all-caps wordings in sentence case", async () => {
     const { service } = await serviceWith([
-      advisory({ id: 1, reason: "NGCP line trip" }),
-      advisory({ id: 2, reason: "ngcp LINE trip." }),
-      advisory({ id: 3, reason: "LIGHTNING STRIKE" }),
-      advisory({ id: 4, reason: "Lightning strike" }),
-      advisory({ id: 5, reason: "NGCP line trip" }),
+      advisory({ id: 1, reason: "POWER LINE SAIFI" }),
+      advisory({ id: 2, reason: "Power line SAIFI" }),
+      advisory({ id: 3, reason: "LINE FAULT" }),
+      advisory({ id: 4, reason: "Fault on A line" }),
     ]);
     const { byCause } = await service.getAnalytics("7d");
-    expect(byCause.map((c) => [c.cause, c.outages])).toEqual([
-      ["NGCP line trip", 3],
-      ["Lightning strike", 2],
+    expect(byCause[0].wordings.map((w) => w.text)).toEqual([
+      "Power line SAIFI",
+      "Fault on a line",
+      "Line fault",
     ]);
   });
 
@@ -486,83 +566,6 @@ describe("AnalyticsService", () => {
     expect(hours.length).toBeGreaterThan(1);
     expect(hours).toEqual([...hours].sort((a, b) => b - a));
     expect(hours[0]).toBeGreaterThan(hours.at(-1) ?? 0);
-  });
-
-  it("sums outages and downtime of the causes rolled into Other", async () => {
-    let id = 0;
-    const top = Array.from({ length: 8 }, (_, c) =>
-      Array.from({ length: 3 }, () =>
-        advisory({
-          id: ++id,
-          reason: `Top ${c}`,
-          startsAt: at(20),
-          endsAt: at(19),
-        }),
-      ),
-    ).flat();
-    const tail = [
-      ...[1, 2].map((d) =>
-        advisory({
-          id: ++id,
-          reason: "Tail one",
-          startsAt: at(20),
-          endsAt: at(20 - d),
-        }),
-      ),
-      advisory({
-        id: ++id,
-        reason: "Tail two",
-        startsAt: at(20),
-        endsAt: at(16),
-      }),
-    ];
-    const { service } = await serviceWith([...top, ...tail]);
-    const { byCause } = await service.getAnalytics("7d");
-    expect(byCause).toHaveLength(9);
-    expect(byCause.at(-1)?.cause).toBe("Other");
-    expect(byCause.at(-1)?.outages).toBe(3);
-    expect(byCause.at(-1)?.downtimeHours).toBeCloseTo(7);
-  });
-
-  it("prefers the mixed-case label of a cause first seen in capitals", async () => {
-    const { service } = await serviceWith([
-      advisory({ id: 1, reason: "POWER LINE SAIFI" }),
-      advisory({ id: 2, reason: "Power line SAIFI" }),
-    ]);
-    const { byCause } = await service.getAnalytics("7d");
-    expect(byCause.map((c) => c.cause)).toEqual(["Power line SAIFI"]);
-  });
-
-  it("lower-cases all-caps text and single capital letters", async () => {
-    const { service } = await serviceWith([
-      advisory({ id: 1, reason: "LINE FAULT" }),
-      advisory({ id: 2, reason: "Fault on A line" }),
-      advisory({ id: 3, reason: "line fault" }),
-    ]);
-    const { byCause } = await service.getAnalytics("7d");
-    expect(byCause.map((c) => c.cause)).toEqual([
-      "Line fault",
-      "Fault on a line",
-    ]);
-  });
-
-  it("writes a cause that only appears in capitals in sentence case", async () => {
-    const { service } = await serviceWith([
-      advisory({ id: 1, reason: "TRANSFORMER REPAIR" }),
-    ]);
-    const { byCause } = await service.getAnalytics("7d");
-    expect(byCause.map((c) => c.cause)).toEqual(["Transformer repair"]);
-  });
-
-  it.each([
-    ["Beta first", ["Beta", "Alpha"]],
-    ["Alpha first", ["Alpha", "Beta"]],
-  ])("orders causes with equal counts alphabetically (%s)", async (_, reasons) => {
-    const { service } = await serviceWith(
-      reasons.map((reason, i) => advisory({ id: i + 1, reason })),
-    );
-    const { byCause } = await service.getAnalytics("7d");
-    expect(byCause.map((c) => c.cause)).toEqual(["Alpha", "Beta"]);
   });
 
   it.each([

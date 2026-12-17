@@ -11,6 +11,7 @@ import AnalyticsMap, {
 import {
   busiestDay,
   dayLabel,
+  groupCauses,
   hourLabel,
   hoursLabel,
   peakHour,
@@ -299,9 +300,7 @@ function ChartCard({
   return (
     <figure className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--line) bg-(--surface) p-4">
       <figcaption className="flex flex-col gap-1">
-        <span className="text-base font-semibold text-(--sea-ink)">
-          {title}
-        </span>
+        <h2 className="text-base font-semibold text-(--sea-ink)">{title}</h2>
         <span className="text-sm text-(--sea-ink-soft)">{summary}</span>
       </figcaption>
       {children}
@@ -468,6 +467,74 @@ function HourOfDay({ data }: { data: OutageAnalytics }) {
   );
 }
 
+type BarRow = {
+  label: string;
+  value: number;
+  detail: string;
+  wordings?: { text: string; outages: number }[];
+};
+
+function BarList({
+  rows,
+  max,
+  quiet,
+}: {
+  rows: BarRow[];
+  max: number;
+  quiet?: boolean;
+}) {
+  return (
+    <ol className="flex flex-col gap-2.5">
+      {rows.map((row) => (
+        <li key={row.label} className="flex flex-col gap-1 text-sm">
+          <div className="flex items-baseline justify-between gap-3">
+            <span
+              className={cn(
+                "min-w-0 [overflow-wrap:anywhere]",
+                quiet ? "text-(--sea-ink-soft)" : "text-(--sea-ink)",
+              )}
+            >
+              {row.label}
+            </span>
+            <span className="shrink-0 tabular-nums text-(--sea-ink-soft)">
+              {row.detail}
+            </span>
+          </div>
+          <div aria-hidden="true" className="h-2 rounded-sm bg-(--line)">
+            <div
+              className={cn(
+                "h-full rounded-sm",
+                quiet ? "bg-(--sea-ink-soft)" : "bg-(--lagoon-deep)",
+              )}
+              style={{ width: `${max ? (row.value / max) * 100 : 0}%` }}
+            />
+          </div>
+          {row.wordings && row.wordings.length > 0 && (
+            <details className="text-(--sea-ink-soft)">
+              <summary className="w-fit cursor-pointer rounded-sm py-1 text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--lagoon-deep)">
+                BENECO's wording ({row.wordings.length})
+              </summary>
+              <ul className="mt-1 flex flex-col gap-1 border-l-2 border-(--line) pl-3 text-xs">
+                {row.wordings.map((w) => (
+                  <li
+                    key={w.text}
+                    className="flex justify-between gap-3 [overflow-wrap:anywhere]"
+                  >
+                    <q className="min-w-0">{w.text}</q>
+                    <span className="shrink-0 tabular-nums">
+                      {plural(w.outages, "outage")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function RankedBars({
   title,
   summary,
@@ -476,50 +543,67 @@ function RankedBars({
 }: {
   title: string;
   summary: string;
-  rows: { label: string; value: number; detail: string }[];
+  rows: BarRow[];
   empty: string;
 }) {
   const max = Math.max(...rows.map((r) => r.value), 0);
   return (
     <ChartCard title={title} summary={rows.length ? summary : empty}>
-      {rows.length > 0 && (
-        <ol className="flex flex-col gap-2.5">
-          {rows.map((row) => (
-            <li key={row.label} className="flex flex-col gap-1 text-sm">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 text-(--sea-ink) [overflow-wrap:anywhere]">
-                  {row.label}
-                </span>
-                <span className="shrink-0 tabular-nums text-(--sea-ink-soft)">
-                  {row.detail}
-                </span>
-              </div>
-              <div aria-hidden="true" className="h-2 rounded-sm bg-(--line)">
-                <div
-                  className="h-full rounded-sm bg-(--lagoon-deep)"
-                  style={{ width: `${max ? (row.value / max) * 100 : 0}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+      {rows.length > 0 && <BarList rows={rows} max={max} />}
     </ChartCard>
   );
 }
 
 function TopCauses({ data }: { data: OutageAnalytics }) {
+  const { faults, work, unsorted } = groupCauses(data.byCause);
+  const toRow = (c: OutageAnalytics["byCause"][number]): BarRow => ({
+    label: c.label,
+    value: c.outages,
+    detail: `${plural(c.outages, "outage")} · ${hoursLabel(c.downtimeHours)}`,
+    wordings: c.wordings,
+  });
+  // One scale across sections so bars stay comparable.
+  const max = Math.max(...data.byCause.map((c) => c.outages), 0);
+  const heading = "text-sm font-semibold text-(--sea-ink)";
   return (
-    <RankedBars
+    <ChartCard
       title="Causes of unscheduled outages"
-      summary="As BENECO's notices word them; most frequent first."
-      empty="No unscheduled outages started in this window."
-      rows={data.byCause.map((c) => ({
-        label: c.cause,
-        value: c.outages,
-        detail: `${plural(c.outages, "outage")} · ${hoursLabel(c.downtimeHours)}`,
-      }))}
-    />
+      summary={
+        data.byCause.length === 0
+          ? "No unscheduled outages started in this window."
+          : faults.length + work.length === 0
+            ? "Shown in BENECO's own wording, most frequent first."
+            : "Grouped into categories from BENECO's own wording, most frequent first. Open a cause to see the original wording."
+      }
+    >
+      {faults.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 id="causes-faults" className={heading}>
+            Faults
+          </h3>
+          <BarList rows={faults.map(toRow)} max={max} />
+        </div>
+      )}
+      {work.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 id="causes-work" className={heading}>
+            Work posted as unscheduled
+          </h3>
+          <BarList rows={work.map(toRow)} max={max} />
+        </div>
+      )}
+      {unsorted.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-(--line) pt-3">
+          <h3 id="causes-unsorted" className={heading}>
+            Not yet sorted
+          </h3>
+          <p className="text-xs text-(--sea-ink-soft)">
+            Shown in BENECO's own wording; not grouped into a category yet.
+          </p>
+          <BarList rows={unsorted.map(toRow)} max={max} quiet />
+        </div>
+      )}
+    </ChartCard>
   );
 }
 
