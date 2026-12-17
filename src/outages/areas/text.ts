@@ -39,7 +39,33 @@ export function splitTopLevel(text: string, separators: RegExp): string[] {
 }
 
 export function splitList(text: string): string[] {
-  return splitTopLevel(text, /^(?:\s*[,;]\s*|\s+and\s+|\s*&\s*)/i)
+  const parts: string[] = [];
+  for (const piece of splitTopLevel(text, /^\s*[,;]\s*/)) {
+    splitTopLevel(piece, /^(?:\s+and\s+|\s*&\s*)/i).forEach((word, i) => {
+      const last = parts.length - 1;
+      if (i > 0 && /^\d+$/.test(word) && /\d$/.test(parts[last])) {
+        parts[last] += ` and ${word}`;
+      } else {
+        parts.push(word);
+      }
+    });
+  }
+  return parts
     .map((part) => part.replace(/^and\s+/i, "").replace(/[.\s]+$/g, ""))
     .filter((part) => part.length > 0);
+}
+
+/** Adds the comma missing in "A (x) B (y)". */
+export function separateRunOns(text: string): string {
+  let depth = 0;
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    out += char;
+    if (char === "(") depth++;
+    if (char !== ")") continue;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0 && /^\s+[A-Za-z0-9]/.test(text.slice(i + 1))) out += ",";
+  }
+  return out;
 }

@@ -10,7 +10,12 @@ import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Crosswalk } from "../crosswalk/crosswalk.ts";
 import tilesJson from "../crosswalk/tile-barangays.json";
 import aliasesJson from "./aliases.json";
-import { normalizePlace, splitList, splitTopLevel } from "./text.ts";
+import {
+  normalizePlace,
+  separateRunOns,
+  splitList,
+  splitTopLevel,
+} from "./text.ts";
 
 export interface MatchInput {
   feeder: string | null;
@@ -199,7 +204,7 @@ export class AreaMatcher {
   }
 
   match(input: MatchInput): MatchResult {
-    const text = input.text
+    const text = separateRunOns(input.text)
       .replace(/;\s*,/g, ";")
       .replace(/,\s*\(/g, " (")
       .trim();
