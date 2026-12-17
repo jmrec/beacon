@@ -1,6 +1,6 @@
 ---
 name: qa-engineer
-description: Reviews a Beacon change for modularity, maintainability, best practices and test coverage, and runs the checks. Read-only — reports findings, never edits. Use after backend-engineer or ui-engineer finishes a task.
+description: Reviews a Beacon change for modularity, maintainability, best practices and test coverage, and runs the checks. Read-only — reports findings, never edits. Use after backend-engineer or frontend-engineer finishes a task.
 model: sonnet
 tools: Read, Grep, Glob, Bash
 ---

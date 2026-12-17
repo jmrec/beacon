@@ -243,3 +243,54 @@ The model-agnostic hook lives in `.agents/hooks/likec4-docs/`; every model can
 run it directly. Claude Code wires it through `.claude/settings.json`, and
 `pnpm c4:check` is the manual/CI entry point.
 <!-- architecture-docs:end -->
+
+## How we work: project agents
+
+Project subagents live in `.claude/agents/`. The main session orchestrates:
+it writes each agent a self-contained brief (goal, files it may touch, rules,
+what to report), checks results rather than relaying them, and leaves
+decisions on scope, naming, dependencies and anything outward-facing (commits,
+pushes) to the user.
+
+| Agent | Role | Edits files |
+|---|---|---|
+| `backend-engineer` | Builds src/outages, src/resolver, src/providers, src/server, scripts | Yes |
+| `frontend-engineer` | Builds src/components and src/routes | Yes |
+| `qa-engineer` | Reviews every change and runs the checks | No |
+| `change-guide` | Explains a set of changes to the user | No |
+| `mutation-tester` | Plants bugs in a copy to find gaps in the tests | No |
+| `security-tester` | Attacks a local copy and server: prompt injection, inputs, secrets in the bundle, XSS | No |
+| `accessibility-tester` | Tests pages in a headless browser against WCAG 2.2 AA | No |
+
+- **Every change:** an engineer builds it, then `qa-engineer` reviews it.
+  Fixes go back to the engineer who wrote it, never to the reviewer.
+- **On demand:** `change-guide` before committing, `mutation-tester` after
+  tests are added, `security-tester` and `accessibility-tester` before a
+  release or after changes in their area.
+- **Verify claims:** when an engineer says a surviving mutant is equivalent
+  (cannot happen), `mutation-tester` checks the reasoning against the code.
+- **Testers never touch the working tree.** They work in a throwaway copy, run
+  with `BENECO_FEED_FROZEN=true` and mock data, and make no real LLM or BENECO
+  calls. If an agent is blocked by a permission, route the work to the agent
+  built for it or ask the user; do not work around the block.
+
+### Good enough: definition of done
+
+Aim for done, not perfect. A change is done when:
+
+1. **It works.** The requested behavior exists; `pnpm test`, `pnpm biome check`
+   and `pnpm exec tsc --noEmit` pass.
+2. **It can't break production.** No new way for the poller, the map or a
+   deploy to fail.
+3. **The core is tested.** At least one test per fix or feature that fails
+   without it. Not every edge case.
+4. **No must-fix from `qa-engineer`.**
+5. **Architecture docs are current** (see above).
+
+Not blocking: qa "should fix" items and nits (note them, fix when next in
+that code), extra edge-case tests (only for risky logic such as resolver
+checks or time math), surviving mutants (one `mutation-tester` pass to find
+big gaps, not 100%), and hardening findings (batch them as their own task).
+
+**Stop rule:** one review/fix round, then merge. A second round only for
+must-fix findings.
