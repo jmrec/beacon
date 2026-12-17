@@ -1,5 +1,5 @@
 import type { SavedResolution } from "../store/types.ts";
-import type { Aliases } from "./matcher.ts";
+import { type Aliases, stripParens } from "./matcher.ts";
 import { normalizePlace } from "./text.ts";
 
 export interface PendingAlias {
@@ -24,7 +24,7 @@ export function pendingAliases(
       if (municipality.scope.kind !== "included") continue;
       for (const b of municipality.scope.barangays) {
         if (!b.pcode || !b.mention) continue;
-        const key = `${normalizePlace(municipality.name)}|${normalizePlace(b.mention)}`;
+        const key = `${normalizePlace(stripParens(municipality.name))}|${normalizePlace(b.mention)}`;
         if (aliases[key] === b.pcode) continue;
         const known = pending.get(`${key}|${b.pcode}`);
         if (known) known.count += 1;

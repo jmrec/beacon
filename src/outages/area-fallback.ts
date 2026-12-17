@@ -6,7 +6,6 @@ import type { Clock } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
 import type { Gazetteer } from "./areas/matcher.ts";
 import { matchAdvisory, ReferenceCache } from "./areas/reach.ts";
-import { normalizePlace } from "./areas/text.ts";
 import type { PairSet, ResolutionStore } from "./store/types.ts";
 
 const HOUR = 3_600_000;
@@ -74,7 +73,6 @@ export class AreaFallback {
   private readonly retryAfterMs: number;
   private readonly reference = new ReferenceCache();
   private readonly failedAt = new Map<string, number>();
-  private rematchedVersion: string | null = null;
 
   constructor(options: AreaFallbackOptions) {
     this.store = options.store;
@@ -88,50 +86,10 @@ export class AreaFallback {
     this.retryAfterMs = options.retryAfterMs ?? HOUR;
   }
 
-  /**
-   * When the gazetteer changes, drop from each saved answer the names the code
-   * matcher now reads. No AI call; once per version per process.
-   */
-  private async rematch(
-    advisories: readonly Advisory[],
-    pairSet: PairSet | null,
-  ): Promise<void> {
-    const reference = this.reference.get(pairSet);
-    const version = reference.matcher.version();
-    if (version === this.rematchedVersion) return;
-    const byKey = new Map<string, Advisory>();
-    for (const advisory of advisories) {
-      if (advisory.area.trim()) {
-        byKey.set(resolutionKey(advisory.area, advisory.feeder), advisory);
-      }
-    }
-    const saved = await this.store.loadResolutions([...byKey.keys()]);
-    for (const [key, row] of saved) {
-      if (row.gazetteerVersion === version) continue;
-      if (row.resolution.unresolved.length === 0) continue;
-      const match = matchAdvisory(reference, byKey.get(key) as Advisory);
-      // A notice the matcher is not tried on cannot have changed.
-      if (!match) continue;
-      const unread = new Set(match.unexplained.map(normalizePlace));
-      await this.store.saveResolution({
-        ...row,
-        resolution: {
-          ...row.resolution,
-          unresolved: row.resolution.unresolved.filter((name) =>
-            unread.has(normalizePlace(name)),
-          ),
-        },
-        gazetteerVersion: version,
-      });
-    }
-    this.rematchedVersion = version;
-  }
-
   async run(
     advisories: readonly Advisory[],
     pairSet: PairSet | null,
   ): Promise<FallbackResult> {
-    await this.rematch(advisories, pairSet);
     const tasks = new Map<string, AreaTask & { startsAt: number }>();
     for (const advisory of advisories) {
       const task = fallbackTask(advisory, pairSet, this.reference);

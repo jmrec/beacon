@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import { buildCrosswalk } from "../crosswalk/crosswalk.ts";
+import tiles from "../crosswalk/tile-barangays.json";
 import type { SavedResolution } from "../store/types.ts";
 import { AreaMatcher } from "./matcher.ts";
 import { pendingAliases } from "./pending-aliases.ts";
@@ -126,5 +127,28 @@ describe("pendingAliases", () => {
         "baguio|zzyzx heights": "PH1401102050",
       }),
     ).toEqual([]);
+  });
+});
+
+describe("alias keys", () => {
+  it("are read back by the matcher, including a municipality named with parentheses", () => {
+    const tile = tiles.find((t) => t.city === "La Trinidad (Capital)");
+    if (!tile) throw new Error("no La Trinidad tile");
+    const answer = saved("Zz Alias", tile.pcode);
+    const [municipality] = answer.resolution.municipalities;
+    municipality.name = tile.city;
+    const [pending] = pendingAliases([answer], {});
+    expect(pending.key).toBe("la trinidad|zz alias");
+
+    const aliases = { [pending.key]: pending.pcode };
+    const input = { feeder: null, text: "La Trinidad: Zz Alias" };
+    const none = new AreaMatcher({ pairs: [], crosswalk: buildCrosswalk([]) });
+    const some = new AreaMatcher({
+      pairs: [],
+      crosswalk: buildCrosswalk([]),
+      aliases,
+    });
+    expect(none.match(input).complete).toBe(false);
+    expect(some.match(input).complete).toBe(true);
   });
 });

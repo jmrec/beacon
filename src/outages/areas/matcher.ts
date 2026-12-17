@@ -450,7 +450,8 @@ export class AreaMatcher {
   }
 }
 
-const stripParens = (value: string) => value.replace(/\s*\([^)]*\)/g, "");
+export const stripParens = (value: string) =>
+  value.replace(/\s*\([^)]*\)/g, "");
 
 function officialNames(name: string): string[] {
   const names = new Set<string>([normalizePlace(name)]);
