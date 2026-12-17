@@ -24,6 +24,7 @@
     "build:area-bounds": "tsx scripts/build-area-bounds.ts",
     "pending:aliases": "tsx scripts/pending-aliases.ts",
     "resolve:areas": "tsx --env-file=.env.local scripts/test-area-resolver.ts",
+    "resolver:eval": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-golden.ts",
     "tree": "pnpx file-tree-cli ."
   },
   "dependencies": {

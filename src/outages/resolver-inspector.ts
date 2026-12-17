@@ -2,6 +2,7 @@ import type { PlacedBy } from "../components/area-overlay.ts";
 import type { AreaResolution } from "../resolver/area-types.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
 import { mergeResolutions } from "../resolver/merge.ts";
+import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { resolveArea } from "../resolver/resolver.ts";
 import { SystemClock } from "./adms/clock.ts";
 import { normalizeFeederId } from "./adms/feeder.ts";
@@ -95,11 +96,19 @@ export class ResolverInspector {
     return { ...step, saved, ai };
   }
 
+  /** The gazetteer the resolver is given, from the stored pairs. */
+  async gazetteer() {
+    const pairSet = await this.options.store.loadPairs();
+    return this.reference.get(pairSet).matcher.gazetteer();
+  }
+
   private steps(advisory: Advisory, pairSet: PairSet | null) {
     const reference = this.reference.get(pairSet);
     const match = matchAdvisory(reference, advisory);
     return {
       advisory,
+      /** The area key, also for notices the rules read fully (golden records use it). */
+      key: resolutionKey(advisory.area, advisory.feeder),
       feederMapped:
         !!advisory.feeder && reference.mappedFeeders.has(advisory.feeder),
       rules: match && {
@@ -130,6 +139,8 @@ export class ResolverInspector {
         model: active,
         checked,
         merged: mergeResolutions(rules, checked),
+        answered: answer.answered,
+        failures: answer.failures,
         metrics: answer.metrics,
         durationMs: answer.durationMs,
       };

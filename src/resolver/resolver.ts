@@ -10,7 +10,7 @@ import {
   type AreaTask,
   parseAreaResolution,
 } from "./area-types.ts";
-import { checkResolution } from "./check.ts";
+import { type CheckFailure, checkResolution } from "./check.ts";
 import { llmEnv } from "./env.ts";
 import {
   createLlmAdapter,
@@ -140,6 +140,10 @@ function usageMiddleware(metrics: ResolveMetrics): ChatMiddleware {
 
 export interface ResolveSingleResult {
   resolution: AreaResolution;
+  /** The model's last answer before the checks, for telling apart what they dropped. */
+  answered: AreaResolution;
+  /** Names the checks dropped from `answered`, and why. */
+  failures: CheckFailure[];
   metrics: ResolveMetrics;
   durationMs: number;
 }
@@ -193,8 +197,9 @@ async function resolveSingle(
         middleware,
       });
 
+      const answered = parseAreaResolution(wire);
       const { resolution, failures } = checkResolution(
-        parseAreaResolution(wire),
+        answered,
         gazetteer,
         task,
       );
@@ -206,6 +211,8 @@ async function resolveSingle(
 
       return {
         resolution,
+        answered,
+        failures,
         metrics,
         durationMs: Math.round(performance.now() - started),
       };

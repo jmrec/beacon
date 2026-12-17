@@ -36,6 +36,7 @@ views {
     include beacon.server.poller, beacon.server.areaMatcher, beacon.server.resolver, beacon.server.llmClient, beacon.sqlite
     include beacon.server.overlayFn, beacon.server.pendingAliases
     include beacon.web.resolverDevPage, beacon.server.resolverInspector
+    include beacon.goldenRecords, beacon.server.goldenEval
     include llmProvider
     exclude * -> * where tag is #overview
     autoLayout LeftRight

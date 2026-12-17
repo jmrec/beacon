@@ -133,6 +133,8 @@ describe("ResolverInspector", () => {
         municipalities: [],
         unresolved: ["Atlantis"],
       },
+      answered: { municipalities: [], unresolved: ["Atlantis"] },
+      failures: [],
       metrics: { attempts: 1, tokens: 10, reasoningTokens: 0, cost: 0 },
       durationMs: 5,
     };

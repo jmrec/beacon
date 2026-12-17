@@ -41,6 +41,8 @@ function advisory(overrides: Partial<Advisory>): Advisory {
 
 const answer: ResolveSingleResult = {
   resolution: { municipalities: [], unresolved: ["Zzyzx Heights"] },
+  answered: { municipalities: [], unresolved: ["Zzyzx Heights"] },
+  failures: [],
   metrics: { attempts: 1, tokens: 900, reasoningTokens: 0, cost: 0.0001 },
   durationMs: 1200,
 };

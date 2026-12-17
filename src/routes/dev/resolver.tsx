@@ -1,7 +1,8 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { GoldenEditor } from "#/components/GoldenEditor.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import {
   Tabs,
@@ -9,9 +10,14 @@ import {
   TabsList,
   TabsTrigger,
 } from "#/components/ui/tabs.tsx";
+import type { Gazetteer } from "#/outages/areas/matcher.ts";
 import {
+  deleteGoldenRecord,
+  getGoldenRecords,
+  getResolverGazetteer,
   getResolverLlm,
   inspectResolver,
+  saveGoldenRecord,
   tryResolver,
 } from "#/outages/resolver-dev.functions.ts";
 import type {
@@ -20,6 +26,10 @@ import type {
 } from "#/outages/resolver-inspector.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
 import type { AreaResolution } from "#/resolver/area-types.ts";
+import type { GoldenRecord } from "#/resolver/golden.ts";
+
+const EMPTY: AreaResolution = { municipalities: [], unresolved: [] };
+const GOLDEN_QUERY = ["dev", "resolver", "golden"] as const;
 
 export const Route = createFileRoute("/dev/resolver")({
   beforeLoad: () => {
@@ -70,14 +80,27 @@ function ResolverDevPage() {
 function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
   const [period, setPeriod] = useState<OutagePeriod>("today");
   const [unreadOnly, setUnreadOnly] = useState(true);
+  const [uncheckedOnly, setUncheckedOnly] = useState(false);
   const inspect = useServerFn(inspectResolver);
   const report = useQuery({
     queryKey: ["dev", "resolver", period],
     queryFn: () => inspect({ data: { period } }),
   });
-  const notices = (report.data?.notices ?? []).filter(
-    (n) => !unreadOnly || n.task,
-  );
+  const goldenFn = useServerFn(getGoldenRecords);
+  const golden = useQuery({
+    queryKey: GOLDEN_QUERY,
+    queryFn: () => goldenFn(),
+  });
+  const gazetteerFn = useServerFn(getResolverGazetteer);
+  const gazetteer = useQuery({
+    queryKey: ["dev", "resolver", "gazetteer"],
+    queryFn: () => gazetteerFn(),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const records = golden.data ?? {};
+  const all = (report.data?.notices ?? []).filter((n) => !unreadOnly || n.task);
+  const checked = all.filter((n) => records[n.key]).length;
+  const notices = all.filter((n) => !uncheckedOnly || !records[n.key]);
 
   return (
     <div className="flex flex-col gap-4 pt-2">
@@ -100,7 +123,18 @@ function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
           />
           Only notices the rules can't fully read
         </label>
-        <span className="text-(--sea-ink-soft)">{notices.length} shown</span>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={uncheckedOnly}
+            onChange={(e) => setUncheckedOnly(e.target.checked)}
+          />
+          Only unchecked
+        </label>
+        <span className="text-(--sea-ink-soft)">
+          {notices.length} shown · {checked}/{all.length} checked ·{" "}
+          {Object.keys(records).length} golden records in all
+        </span>
       </div>
       {report.isLoading && <p className="text-sm">Loading…</p>}
       {report.isError && <p role="alert">{String(report.error)}</p>}
@@ -108,6 +142,8 @@ function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
         <Notice
           key={`${notice.advisory.kind}-${notice.advisory.id}`}
           notice={notice}
+          golden={records[notice.key]}
+          gazetteer={gazetteer.data}
           onTry={() => onTry(notice)}
         />
       ))}
@@ -117,12 +153,50 @@ function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
 
 function Notice({
   notice,
+  golden,
+  gazetteer,
   onTry,
 }: {
   notice: InspectedNotice;
+  golden: GoldenRecord | undefined;
+  gazetteer: Gazetteer | undefined;
   onTry: () => void;
 }) {
   const { advisory, rules, saved, merged } = notice;
+  const [editing, setEditing] = useState(false);
+  const queryClient = useQueryClient();
+  const saveFn = useServerFn(saveGoldenRecord);
+  const deleteFn = useServerFn(deleteGoldenRecord);
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: GOLDEN_QUERY });
+    setEditing(false);
+  };
+  const save = useMutation({
+    mutationFn: (value: {
+      expected: AreaResolution;
+      edited: boolean;
+      note: string;
+    }) =>
+      saveFn({
+        data: {
+          text: advisory.area,
+          feeder: advisory.feeder ?? (advisory.feederRaw || undefined),
+          kind: advisory.kind,
+          outageId: advisory.id,
+          expected: value.expected,
+          // A re-save of an accepted record stays accepted only if untouched.
+          edited: value.edited || (golden?.edited ?? false),
+          note: value.note,
+        },
+      }),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteFn({ data: { key: notice.key } }),
+    onSuccess: refresh,
+  });
+  const shown = merged ?? rules?.resolution ?? EMPTY;
+
   return (
     <article className="island-shell flex flex-col gap-3 rounded-xl p-4">
       <header className="flex flex-wrap items-center gap-2 text-sm">
@@ -131,16 +205,49 @@ function Notice({
         </span>
         <Badge variant="outline">{advisory.feeder ?? advisory.feederRaw}</Badge>
         <Badge>placed by {notice.placedBy}</Badge>
+        {golden && (
+          <Badge variant="secondary">
+            golden · {golden.edited ? "fixed" : "accepted"}
+          </Badge>
+        )}
+        <button
+          type="button"
+          onClick={() => setEditing(!editing)}
+          className="ml-auto font-semibold underline"
+        >
+          {golden ? "Edit golden" : "Check answer"}
+        </button>
         <button
           type="button"
           onClick={onTry}
-          className="ml-auto font-semibold underline"
+          className="font-semibold underline"
         >
           Try in playground
         </button>
       </header>
       <p className="text-sm">{advisory.area}</p>
       <Chips label="Unread" items={rules?.unread ?? []} />
+      {editing && (
+        <GoldenEditor
+          initial={golden?.expected ?? shown}
+          initialNote={golden?.note}
+          gazetteer={gazetteer}
+          saving={save.isPending || remove.isPending}
+          error={
+            save.error || remove.error
+              ? String(save.error ?? remove.error)
+              : undefined
+          }
+          onSave={(value) => save.mutate(value)}
+          onCancel={() => setEditing(false)}
+          onDelete={golden ? () => remove.mutate() : undefined}
+        />
+      )}
+      {golden && !editing && (
+        <Step title={`Golden answer${golden.note ? ` · ${golden.note}` : ""}`}>
+          <Resolution value={golden.expected} />
+        </Step>
+      )}
       <details>
         <summary className="cursor-pointer text-sm font-semibold">
           Steps

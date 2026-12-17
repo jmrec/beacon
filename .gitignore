@@ -18,6 +18,9 @@ todos.json
 
 docs/architecture/.likec4/
 
+# Output of pnpm resolver:eval (the golden records in evals/golden are committed)
+evals/reports/
+
 # Output of pnpm resolve:areas
 src/providers/beneco/resolved_outage_areas.json
 

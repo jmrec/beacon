@@ -124,7 +124,9 @@ model {
           `/dev/resolver`, dev builds only. Stored notices with the rules'
           reading, unread names, saved AI answer and merge. Playground runs
           one text through the rules and optionally the AI with a chosen
-          model, without saving.
+          model, without saving. "Check answer" opens an editor on the
+          answer shown (municipality and barangay scopes, sitios) and saves
+          it, as is or fixed, as a golden record.
         '''
       }
 
@@ -269,6 +271,23 @@ model {
         '''
       }
 
+      goldenEval = component "Golden eval script" {
+        #dev
+        technology "pnpm resolver:eval"
+        description '''
+          Runs every golden record through the rules and the AI, merged as
+          the map shows it, and scores the answer: exact matches, precision
+          and recall over municipalities and barangays in their
+          included/excluded role, sitio mismatches, failed calls, cost.
+          Puts each wrong entry on the step it came from: rules, not sent
+          (Luna was asked only about other names), Luna, the checks, or the
+          merge; the resolver returns Luna's answer from before the checks
+          for this.
+          Takes pairs from SQLITE_FILE or BENECO's mapping; writes a report
+          to evals/reports/.
+        '''
+      }
+
       pendingAliases = component "Pending aliases script" {
         technology "pnpm pending:aliases"
         description '''
@@ -282,7 +301,10 @@ model {
         #dev
         technology "server function"
         description '''
-          Dev-only `inspectResolver`, `tryResolver` and `getResolverLlm`.
+          Dev-only `inspectResolver`, `tryResolver`, `getResolverLlm`,
+          `getResolverGazetteer` and the golden-record functions
+          (`getGoldenRecords`, `saveGoldenRecord`, checked against the
+          gazetteer, and `deleteGoldenRecord`).
           Re-runs the code matcher on stored notices and joins saved AI
           answers. The playground checks and merges an AI answer like the
           poller does but never writes to the store.
@@ -304,6 +326,16 @@ model {
         refresh time, coverage start). History is never deleted. One server
         copy only. Without `SQLITE_FILE` the server falls back to an
         in-memory store and loses history on restart.
+      '''
+    }
+
+    goldenRecords = database "Golden records" {
+      #dev
+      technology "JSON files in the repo · evals/golden"
+      description '''
+        Notices checked by hand, one file per area key, with the answer the
+        map should show and whether it was fixed or accepted as shown. The
+        resolver's eval set; nothing in production reads them.
       '''
     }
   }
@@ -458,6 +490,9 @@ model {
   beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"
   beacon.server.resolverInspector -> beacon.sqlite "read advisories, pairs, saved AI answers"
   beacon.server.resolverInspector -> beacon.server.resolver "playground: ask with a chosen model"
+  beacon.server.resolverInspector -> beacon.goldenRecords "save, list, delete golden records"
+  beacon.server.goldenEval -> beacon.goldenRecords "read"
+  beacon.server.goldenEval -> beacon.server.resolverInspector "rules + AI per record"
 
   //
   // Summary edges for the context and container views

@@ -2,7 +2,19 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { llmEnv } from "../resolver/env.ts";
+import {
+  type GoldenRecord,
+  GoldenResolutionSchema,
+  goldenProblems,
+  toAreaResolution,
+} from "../resolver/golden.ts";
+import {
+  deleteGolden,
+  listGolden,
+  saveGolden,
+} from "../resolver/golden-files.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
+import { resolutionKey } from "../resolver/resolution-key.ts";
 import { getResolverInspector } from "./composition.ts";
 
 function assertDev() {
@@ -47,4 +59,65 @@ export const tryResolver = createServerFn({ method: "POST" })
       ...data,
       model: data.model || undefined,
     });
+  });
+
+const goldenInput = z.object({
+  text: z.string().trim().min(1).max(4000),
+  feeder: z.string().trim().max(60).optional(),
+  kind: z.enum(["unscheduled", "scheduled"]),
+  outageId: z.number().int().optional(),
+  expected: GoldenResolutionSchema,
+  edited: z.boolean(),
+  note: z.string().trim().max(2000).optional(),
+});
+
+const keyInput = z.object({ key: z.string().regex(/^[0-9a-f]{64}$/) });
+
+/** Golden records by area key. */
+export const getGoldenRecords = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Record<string, GoldenRecord>> => {
+    assertDev();
+    return Object.fromEntries((await listGolden()).map((r) => [r.key, r]));
+  },
+);
+
+export const getResolverGazetteer = createServerFn({ method: "GET" }).handler(
+  async () => {
+    assertDev();
+    return (await getResolverInspector()).gazetteer();
+  },
+);
+
+export const saveGoldenRecord = createServerFn({ method: "POST" })
+  .validator((data: z.input<typeof goldenInput>) => goldenInput.parse(data))
+  .handler(async ({ data }) => {
+    assertDev();
+    const expected = toAreaResolution(data.expected);
+    const problems = goldenProblems(
+      expected,
+      await (await getResolverInspector()).gazetteer(),
+    );
+    if (problems.length > 0) throw new Error(problems.join("; "));
+    const record: GoldenRecord = {
+      version: 1,
+      key: resolutionKey(data.text, data.feeder),
+      kind: data.kind,
+      outageId: data.outageId,
+      feeder: data.feeder || undefined,
+      text: data.text,
+      expected,
+      edited: data.edited,
+      note: data.note || undefined,
+      savedAt: new Date().toISOString(),
+    };
+    await saveGolden(record);
+    return record;
+  });
+
+export const deleteGoldenRecord = createServerFn({ method: "POST" })
+  .validator((data: z.input<typeof keyInput>) => keyInput.parse(data))
+  .handler(async ({ data }) => {
+    assertDev();
+    await deleteGolden(data.key);
+    return { ok: true };
   });
