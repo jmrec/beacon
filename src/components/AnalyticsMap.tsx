@@ -1,10 +1,6 @@
 import { cn } from "cn";
 import { Map as MapIcon } from "lucide-react";
-import type {
-  GeoJSONSource,
-  MapLayerMouseEvent,
-  Map as MapLibreMap,
-} from "maplibre-gl";
+import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AreaStat, OutageAnalytics } from "#/outages/analytics.ts";
 import {
@@ -20,9 +16,7 @@ import {
   addBenguetSource,
   BENGUET_BOUNDS,
   BENGUET_SOURCE,
-  DARK_STYLE_URL,
   LEVELS,
-  LIGHT_STYLE_URL,
 } from "./benguet-map.ts";
 import { MapControls, Map as MapView, useMap } from "./ui/map";
 import { Skeleton } from "./ui/skeleton";
@@ -72,9 +66,6 @@ function pickOf(level: Pick["level"], props: Record<string, unknown>): Pick {
       };
 }
 
-const firstSymbolLayer = (map: MapLibreMap) =>
-  map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-
 function Layers({
   data,
   view,
@@ -103,39 +94,29 @@ function Layers({
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
     });
-    const before = firstSymbolLayer(map);
     for (const level of AREA_LEVELS) {
       const base = { source: BENGUET_SOURCE, "source-layer": level.id };
-      map.addLayer(
-        {
-          ...base,
-          id: fillId(level.id),
-          type: "fill",
-          paint: { "fill-opacity": 0.78 },
-        },
-        before,
-      );
-      map.addLayer(
-        {
-          ...base,
-          id: lineId(level.id),
-          type: "line",
-          paint: { "line-width": level.id === "city" ? 1.2 : 0.6 },
-        },
-        before,
-      );
-      map.addLayer(
-        {
-          ...base,
-          id: pickId(level.id),
-          type: "line",
-          filter: ["==", ["get", level.pcodeKey], ""],
-          paint: { "line-width": 3 },
-        },
-        before,
-      );
+      map.addLayer({
+        ...base,
+        id: fillId(level.id),
+        type: "fill",
+        paint: { "fill-opacity": 0.78 },
+      });
+      map.addLayer({
+        ...base,
+        id: lineId(level.id),
+        type: "line",
+        paint: { "line-width": level.id === "city" ? 1.2 : 0.6 },
+      });
+      map.addLayer({
+        ...base,
+        id: pickId(level.id),
+        type: "line",
+        filter: ["==", ["get", level.pcodeKey], ""],
+        paint: { "line-width": 3 },
+      });
     }
-    map.addLayer({ id: HEAT, type: "heatmap", source: POINTS }, before);
+    map.addLayer({ id: HEAT, type: "heatmap", source: POINTS });
 
     const handlers = AREA_LEVELS.map((level) => {
       const id = fillId(level.id);
@@ -496,7 +477,7 @@ export default function AnalyticsMap({
       <section
         aria-label="Map of outage downtime by area. The ranked table below lists the same figures."
         className={cn(
-          "relative h-[26rem] overflow-hidden rounded-xl border border-(--line) transition-opacity sm:h-[34rem]",
+          "relative h-[26rem] overflow-hidden rounded-xl border border-(--line) bg-muted/40 transition-opacity sm:h-[34rem]",
           updating && "opacity-70",
         )}
       >
@@ -506,7 +487,7 @@ export default function AnalyticsMap({
           fitBoundsOptions={{ padding: 8 }}
           maxBounds={BENGUET_BOUNDS}
           loader={<MapSkeleton />}
-          styles={{ light: LIGHT_STYLE_URL, dark: DARK_STYLE_URL }}
+          blank
         >
           <MapControls position="bottom-right" showZoom />
           <Layers
