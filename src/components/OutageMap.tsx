@@ -15,7 +15,6 @@ import type {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
-import { env } from "../env";
 import { getPeriodLabel } from "../outages/outage-period";
 import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
@@ -29,12 +28,22 @@ import {
   tallyColor,
 } from "./area-overlay";
 import {
+  type AdminLevel,
+  addBenguetSource,
+  BENGUET_BOUNDS,
+  BENGUET_SOURCE,
+  CENTER,
+  DARK_STYLE_URL,
+  LEVELS,
+  LIGHT_STYLE_URL,
+  type PcodeKey,
+} from "./benguet-map.ts";
+import {
   type FeederCoverage,
   feederCoverage,
   useMappedBarangays,
 } from "./feeders.ts";
 import { setMapSetting, useMapSettings } from "./map-settings.ts";
-import { pmtilesUrl, registerPmtilesProtocol } from "./pmtiles-protocol";
 import { setSetting, useSettings } from "./settings.ts";
 import {
   affectedPcodesOf,
@@ -75,38 +84,8 @@ import {
 } from "./ui/tooltip";
 import { useIsMobile } from "./use-is-mobile";
 
-export const LEVEL_PCODE_MAP = {
-  barangay: "adm4_pcode",
-  city: "adm3_pcode",
-  province: "adm2_pcode",
-} as const;
-
-export const LEVELS = [
-  {
-    id: "barangay",
-    pcodeKey: LEVEL_PCODE_MAP.barangay,
-    label: "Barangay",
-    color: "#088",
-  },
-  {
-    id: "city",
-    pcodeKey: LEVEL_PCODE_MAP.city,
-    label: "City/Mun.",
-    color: "#088",
-  },
-  {
-    id: "province",
-    pcodeKey: LEVEL_PCODE_MAP.province,
-    label: "Province",
-    color: "#088",
-  },
-] as const;
-
-export type AdminLevel = (typeof LEVELS)[number]["id"];
-export type PcodeKey = (typeof LEVELS)[number]["pcodeKey"];
-
 const MAP_ID = {
-  source: "benguet",
+  source: BENGUET_SOURCE,
   boundaryFill: (level: AdminLevel) => `${level}-boundary-fill`,
   boundaryOutline: (level: AdminLevel) => `${level}-boundary-outline`,
   outageFill: (level: AdminLevel) => `${level}-area-fill`,
@@ -137,15 +116,8 @@ const OVERLAY_OPACITY: Record<AdminLevel, number> = {
   barangay: 0.4,
 };
 
-const CENTER: [number, number] = [120.594542, 16.410872];
 const INITIAL_ZOOM = 12;
 const MAX_ZOOM = 16;
-const LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
-const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
-const BENGUET_BOUNDS: [[number, number], [number, number]] = [
-  [119.711151, 16.060331],
-  [121.654358, 16.988502],
-];
 
 const FOCUS_DELAY_MS = 250;
 const FOCUS_PADDING = 48;
@@ -777,17 +749,6 @@ function setMineOutline(map: MapLibreMap, pcode: Pcode | null) {
       only(dark ? "#8de5db" : "#1f6f76"),
     );
   }
-}
-
-function addBenguetSource(map: MapLibreMap) {
-  if (map.getSource(MAP_ID.source)) return;
-  registerPmtilesProtocol();
-  map.addSource(MAP_ID.source, {
-    type: "vector",
-    url: pmtilesUrl(env.VITE_BOUNDARY_PMTILES_URL),
-    promoteId: LEVEL_PCODE_MAP,
-    encoding: "mlt",
-  });
 }
 
 function addBoundaryLevels(map: MapLibreMap) {

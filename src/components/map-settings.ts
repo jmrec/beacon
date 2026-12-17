@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import type { AdminLevel } from "./OutageMap.tsx";
+import type { AdminLevel } from "./benguet-map.ts";
 
 // Module-level, so never write to it on the server.
 export interface MapSettings {
