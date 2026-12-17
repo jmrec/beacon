@@ -112,9 +112,6 @@ importers:
 
   .:
     dependencies:
-      '@faker-js/faker':
-        specifier: ^10.3.0
-        version: 10.6.0
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: ^5.3.1
         version: 5.3.1
@@ -233,6 +230,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.4.5
         version: 2.4.5
+      '@faker-js/faker':
+        specifier: ^10.6.0
+        version: 10.6.0
       '@maplibre/mlt':
         specifier: 1.2.0
         version: 1.2.0

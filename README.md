@@ -56,6 +56,17 @@ docker compose run --rm --no-deps -v "$PWD:/restore" --entrypoint sh app \
 docker compose start app
 ```
 
+### Mock data
+
+To try the map, list and uptime page with fake history, seed a separate database. The seeder refuses a file that holds real advisories, or mock data already; to re-seed, delete `beacon-mock.db` (and its `-shm`, `-wal`) first.
+
+```sh
+pnpm seed:mock [--seed 1] [--days 28]   # writes SQLITE_FILE, default ./beacon-mock.db
+SQLITE_FILE=beacon-mock.db BENECO_FEED_FROZEN=true pnpm dev
+```
+
+Frozen feed matters: otherwise the poller withdraws the mock advisories that are not in BENECO's feed.
+
 ### Teaching the code new place names
 
 When the AI places a name the code couldn't read, adding it to `src/outages/areas/aliases.json` lets code read it next time, with no AI call. To list the AI's matches that aren't aliases yet, run this against a database file (a downloaded backup works):

@@ -288,6 +288,11 @@ model {
         '''
       }
 
+      seedMock = component "Mock data seeder" {
+        technology "tsx script (pnpm seed:mock)"
+        description "Dev only. Fills a separate SQLite file with seeded fake advisories (faker, ids from 900000000) written in BENECO's area format from the stored pairs (or the barangay-mapping fixture when the store has none); refuses a file that holds real advisories or mock data already. Run the app on it with BENECO_FEED_FROZEN=true."
+      }
+
       pendingAliases = component "Pending aliases script" {
         technology "pnpm pending:aliases"
         description '''
@@ -483,6 +488,7 @@ model {
   beacon.server.uptimeFn -> beacon.server.areaMatcher "judge notices per barangay"
   beacon.server.poller -> beacon.server.areaMatcher "find notices it cannot fully read"
   beacon.server.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
+  beacon.server.seedMock -> beacon.sqlite "upsert mock advisories, pairs, coverage"
   beacon.server.pendingAliases -> beacon.sqlite "read saved AI answers"
   beacon.server.pendingAliases -> beacon.server.areaMatcher "names not yet in aliases.json"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"

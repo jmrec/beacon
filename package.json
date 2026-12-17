@@ -22,13 +22,13 @@
     "c4:preview": "likec4 preview docs/architecture",
     "c4:check": "node .agents/hooks/likec4-docs/hook.mjs --all",
     "build:area-bounds": "tsx scripts/build-area-bounds.ts",
+    "seed:mock": "tsx scripts/seed-mock.ts",
     "pending:aliases": "tsx scripts/pending-aliases.ts",
     "resolve:areas": "tsx --env-file=.env.local scripts/test-area-resolver.ts",
     "resolver:eval": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-golden.ts",
     "tree": "pnpx file-tree-cli ."
   },
   "dependencies": {
-    "@faker-js/faker": "^10.3.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@js-temporal/polyfill": "^0.5.1",
     "@t3-oss/env-core": "^0.13.10",
@@ -70,6 +70,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
+    "@faker-js/faker": "^10.6.0",
     "@maplibre/mlt": "1.2.0",
     "@rolldown/plugin-babel": "^0.2.3",
     "@tailwindcss/typography": "^0.5.16",
