@@ -300,6 +300,15 @@ model {
     '''
   }
 
+  backupBucket = externalSystem "Backup bucket" {
+    #external
+    technology "S3-compatible (R2, B2, S3, MinIO) · SigV4 over HTTPS"
+    description '''
+      Receives one gzip of the SQLite file a day, `beacon-YYYY-MM-DD.db.gz`.
+      The server key can only PUT; a bucket lifecycle rule removes old copies.
+    '''
+  }
+
   llmProvider = externalSystem "LLM provider" {
     #external #llm
     technology "OpenRouter (default) / Gemini / DeepSeek / Together"
@@ -409,6 +418,7 @@ model {
 
   beacon.server.poller -> beacon.server.resolver "notices the code matcher could not fully read"
   beacon.server.poller -> beacon.sqlite "save checked AI answers"
+  beacon.server -> beacon.sqlite "snapshot nightly (backup)"
   beacon.server.resolver -> beacon.server.llmClient "chat()"
   beacon.server.llmClient -> llmProvider "chat completion + structured output"
 
@@ -431,6 +441,7 @@ model {
   beacon.server -> benecoPublicApi "fetches advisories" { #overview }
   beacon.server -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon.server -> beacon.sqlite "reads and writes advisories" { #overview }
+  beacon.server -> backupBucket "uploads a nightly gzip of the database" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }
 }

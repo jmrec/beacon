@@ -5,6 +5,11 @@ export const env = createEnv({
   server: {
     SERVER_URL: z.url().optional(),
     SQLITE_FILE: z.string().optional(),
+    BACKUP_S3_ENDPOINT: z.url().optional(),
+    BACKUP_S3_BUCKET: z.string().optional(),
+    BACKUP_S3_REGION: z.string().default("auto"),
+    BACKUP_S3_ACCESS_KEY_ID: z.string().optional(),
+    BACKUP_S3_SECRET_ACCESS_KEY: z.string().optional(),
 
     BENECO_UNSCHEDULED_OUTAGE_URL: z
       .url()
