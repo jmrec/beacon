@@ -28,7 +28,7 @@ src/providers/beneco/resolved_outage_areas.json
 .claude/worktrees/
 .pnpm-store/
 
-# Mock data from pnpm seed:mock
-beacon-mock.db
-beacon-mock.db-shm
-beacon-mock.db-wal
+# Local SQLite stores (beacon.db, beacon-mock.db from pnpm seed:mock) and their WAL files
+*.db
+*.db-shm
+*.db-wal
