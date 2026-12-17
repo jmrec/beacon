@@ -94,8 +94,18 @@ export function dayLabel(date: string): string {
 }
 
 export function hourLabel(hour: number): string {
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return "";
   const h = hour % 12 === 0 ? 12 : hour % 12;
   return `${h} ${hour < 12 ? "am" : "pm"}`;
+}
+
+// Recharts passes the hovered row as payload[0].payload; the tooltip label is
+// not the hour when the x-axis key is numeric.
+export function hourFromPayload(
+  payload: readonly { payload?: Record<string, unknown> }[] | undefined,
+): number {
+  const hour = payload?.[0]?.payload?.hour;
+  return typeof hour === "number" ? hour : Number.NaN;
 }
 
 export function peakHour(hourOfDay: readonly number[]): number | null {
