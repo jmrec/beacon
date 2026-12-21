@@ -364,7 +364,10 @@ function BarangayHistory({
           </h2>
           <p className="text-(--sea-ink-soft)">
             {barangay.municipality} · served by{" "}
-            {barangay.feeders.map(feederLabel).join(" and ")}
+            {new Intl.ListFormat("en", {
+              style: "long",
+              type: "conjunction",
+            }).format(barangay.feeders.map(feederLabel))}
           </p>
         </div>
         {barangay.pcode && (
