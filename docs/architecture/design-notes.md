@@ -38,8 +38,7 @@ branch.
 | --- | --- | --- |
 | `api.beneco.com.ph/wballoutages.php?period=&_t=` | Unscheduled: `id`, `feeder`, `timeoff`, `timerestored`, `status`, `duration`, `cause`, free-text `area` | Live. `period` is `today`, `this_week`, or `last_week`; `_t` busts caches. Times are local (PHT) |
 | `api.beneco.com.ph/wbscheduledoutages.php?period=&_t=` | Scheduled: `feeder`, `date`, `timeoff`, `timerestored`, `noofcons`, `cancelled`, `purpose`, free-text `areas` | Live. Text carries `<br />` and HTML entities |
-| `/adms/outages?mergePolygons=1&includeBarangays=1` | Merged footprint, `feederids`, affected barangays with `affected_consumers` and `overlap_area_m2` | No CORS; server-side only. `mergePolygons=0` gives per-feeder hulls but no barangays |
-| `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Names match ADMS exactly; ids differ from Beacon's current reference ids |
+| `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Mapped to PMTiles `adm4_pcode` via `src/outages/crosswalk/` |
 
 ## Attribution
 
@@ -49,25 +48,22 @@ Advisories decide when a feeder is out; the mapping decides which pairs.
   `FEEDER_03A`, `Circuit 2` to `CIRCUIT_02`, `Dalicno` to `FEEDER_DALICNO`.
   Of the 17 spellings seen across all periods, 15 match. `HEDCOR - Bakun` and
   `Kayapa Line` (4 rows) have no mapping and stay listed with their text.
-- Every pair on that feeder is **out** while the advisory is open. This
-  over-includes: "Parts of Gallano, Aringay" marks every barangay on the
-  feeder. The resolver may refine the free-text area later; until then the
-  advisory text is shown beside the pairs.
-
-When ADMS is fresh, it narrows this further.
-
-- Pair (F, B) is **out** when ADMS lists B and F is in `feederids` (needs a
-  fresh payload).
-- A listed barangay with no mapped feeder out is **affected, feeder unknown**.
-- A mapped barangay ADMS does not list stays **up**.
-
-Against the sampled outage: 47 barangays listed, 40 attribute cleanly (54
-pairs), 7 have consumers out but no mapped feeder out (e.g. Caponga, 917
-consumers), and 4 FEEDER_14 barangays are mapped but not listed.
-
-`overlap_area_m2` is shown as is, never as a ratio: the footprint is a buffer
-around lines, and ADMS gives no served area per barangay (Ampucao: 107 km²
-overlap, 23 consumers). `affected_consumers` is shown as a count.
+- Each advisory's free-text area is placed in three tiers:
+  1. **Code matcher (`rules`)** — `src/outages/areas/` reads the text first
+     against the gazetteer (tile barangays, BENECO pairs, and `aliases.json`).
+     When it understands the whole text and the feeder is mapped, only the
+     named barangays and their scopes are shaded.
+  2. **LLM resolver (`ai`)** — names the matcher cannot read are sent to the
+     LLM in the background after each poll (one call per unique area key,
+     newest first). Every proposed barangay is checked in code against the
+     gazetteer, named municipality, feeder membership, and notice text before
+     saving to `area_resolutions`. At read time, the saved AI answer is merged
+     with the matcher's reading; barangays placed only by AI are labelled
+     AI-matched.
+  3. **Feeder fallback (`feeder`)** — while an advisory has no resolved
+     barangays (or when the LLM is off or unavailable), every pair on the
+     normalized feeder is shaded as `partial` / `medium` (marked approximate).
+     Unmapped feeders and unmatched names remain listed as `unresolved`.
 
 ## One event, two advisories
 
@@ -121,9 +117,12 @@ and `overrides.json` pins 34 names that do not match.
   scheduled advisory inside its window. `resolvedRecently` is true for a
   restored unscheduled advisory overlapping the period; completed scheduled
   ones are not shaded.
-- Every barangay on the advisory's feeder is listed with scope `partial` and
-  confidence `medium`, because a feeder does not mean the whole barangay is out.
-  Unmapped feeders and unmatched barangays go to `unresolved`.
+- Each entry carries `placedBy`: `rules` (code matcher read the full area
+  text and shades only the named barangays with their scope), `ai` (saved AI
+  answer merged with what the matcher read, with `aiPcodes` marking areas
+  placed only by AI), or `feeder` fallback (every barangay on the feeder as
+  scope `partial` and confidence `medium`, marked approximate). Unmapped
+  feeders and unmatched names go to `unresolved`.
 - The period is the selected range in Philippine time (`today`, Monday-based
   `this_week`, previous Monday to Sunday for `last_week`).
 
@@ -135,6 +134,7 @@ pairs             feeder-barangay pairs, replaced on each daily refresh
 gaps              failed fetches, indexed by time
 meta              pairs refresh time; coverage start (only moves earlier)
 area_resolutions  saved AI answers keyed by area key, with gazetteer version
+cause_categories  saved LLM cause category per normalized wording (editable by hand)
 ```
 
 An advisory is rewritten whenever it changes, so `ongoing` becomes `restored`
@@ -170,7 +170,8 @@ logs that history is lost on restart.
   (daily bars). Bars end at now. Weeks are Monday to Sunday in Philippine time,
   matching the feeds' `this_week` and `last_week`.
 - The per-feeder report (`getUptime`) has one row per feeder plus the pair
-  list. No page shows it.
+  list; the Summary page (`/summary`) uses it to rank the least reliable
+  feeders.
 - A barangay's view (`getBarangayUptime`, the `/uptime` page) is one row built
   from the notices on its feeders, judged by the code area matcher: a notice
   that names the barangay is an outage; one whose area text the matcher cannot
@@ -186,15 +187,11 @@ logs that history is lost on restart.
 
 ## Payload traps
 
-- **Freshness.** A payload had `updated_at = 2026-09-02` while the public feed
-  was current to 2026-11-17. Stale payloads become gaps, not uptime.
-- `outage_details` is feed-level, identical across features.
-- `outage_id` is a row number (`..._feeder_protection_1..4`), not a stable id;
-  key open outages by pair.
 - `wballoutages.php` returns an error object instead of `[]` on empty days.
-- Primary lines (~19 MB for the service area) are not needed by this design.
-  `adms_energized` is the reliable flag if they are used later; `energized`
-  disagrees on ~2.8k rows.
+- Historical ADMS notes (why it was dropped in SRS 0.6): its payload froze at
+  `updated_at = 2026-09-02` while the public feed stayed current, `outage_id`
+  was an unstable row number (`..._feeder_protection_1..4`), `outage_details`
+  was duplicated feed-wide, and primary lines (~19 MB) were not needed.
 
 ## Poller
 
@@ -215,10 +212,8 @@ previous one is still going is skipped. Each run:
 4. After the advisories are stored, send notices the code matcher cannot fully
    read to the LLM (at most `LLM_MAX_PER_POLL`, newest first), and save each
    checked answer under its area key so the same text is never sent twice.
+5. Also in the background, the cause classifier sorts distinct unscheduled
+   cause wordings into fixed categories in batches (at most
+   `LLM_MAX_CAUSES_PER_POLL` per poll) and saves them in `cause_categories`.
 
 Default interval: every 5 minutes.
-
-## Open
-
-- Scheduled outages have no geometry in ADMS: list only, or keep the resolver
-  for them.

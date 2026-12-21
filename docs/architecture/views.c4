@@ -57,7 +57,7 @@ views {
     description "What the poller does every five minutes, one at a time."
     variant sequence
 
-    beacon.server.poller ->     beacon.server.poller -> beacon.server.advisoryClient "fetch this_week + last_week"
+    beacon.server.poller -> beacon.server.advisoryClient "fetch this_week + last_week"
     beacon.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php"
     beacon.server.advisoryClient <- benecoPublicApi "advisories with feeder, timeoff, timerestored"
     beacon.server.poller <- beacon.server.advisoryClient "normalized advisories"
@@ -81,7 +81,7 @@ views {
     description "The map reads advisories from SQLite and shades the barangays named in each advisory's area text, read by the code matcher plus saved AI answers, or its feeder's barangays when neither can place it."
     variant sequence
 
-    user -> beacon.web.map "opens /"
+    user -> beacon.web.map "opens /map"
     beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })"
     beacon.server.overlayFn -> beacon.sqlite "advisories overlapping the period, pairs"
     beacon.server.overlayFn <- beacon.sqlite "advisories, pairs"
