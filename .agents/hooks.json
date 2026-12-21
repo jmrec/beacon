@@ -1,0 +1,11 @@
+{
+  "likec4-docs": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/likec4-docs/hook.mjs --antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}

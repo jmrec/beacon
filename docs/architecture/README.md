@@ -33,6 +33,10 @@ can run `hook.mjs` directly; the per-agent files are only adapters:
 
 - **AGENTS.md-aware agents** (DSH, Codex, etc.) load the `Architecture docs
   (LikeC4)` section from [`AGENTS.md`](../../AGENTS.md) with every session.
+- **Antigravity** runs the `Stop` hook in
+  [`.agents/hooks.json`](../../.agents/hooks.json), invoking `hook.mjs` with
+  `--antigravity` to remind once when source changed without a
+  `docs/architecture/` update.
 - **Claude Code** runs the `PostToolUse` hook in
   [`.claude/settings.json`](../../.claude/settings.json) after `Edit` / `Write`;
   it calls the hook with `--claude` and injects a reminder only when source
