@@ -20,7 +20,6 @@ import {
   getBarangayUptime,
   getOutageOverlay,
 } from "#/outages/outage.functions.ts";
-import type { OutagePeriod } from "#/outages/types.ts";
 import type { UptimeWindow } from "#/outages/uptime.ts";
 import { uptimeLabel } from "#/outages/uptime-format.ts";
 
@@ -32,13 +31,7 @@ function mapLink(area: HomeArea): string {
   return JSON.stringify([node]);
 }
 
-export default function PinnedAreas({
-  period,
-  window,
-}: {
-  period: OutagePeriod;
-  window: UptimeWindow;
-}) {
+export default function PinnedAreas({ window }: { window: UptimeWindow }) {
   const hydrated = useHydrated();
   const pins = usePinnedAreas();
   const [adding, setAdding] = useState(false);
@@ -131,7 +124,6 @@ export default function PinnedAreas({
             <PinnedRow
               key={area.pcode}
               area={area}
-              period={period}
               window={window}
               onUnpin={() => unpin(area)}
             />
@@ -182,20 +174,18 @@ export default function PinnedAreas({
 
 function PinnedRow({
   area,
-  period,
   window,
   onUnpin,
 }: {
   onUnpin: () => void;
   area: HomeArea;
-  period: OutagePeriod;
   window: UptimeWindow;
 }) {
   const currentPcode = useHomeAreaPcode();
   // Same key as the current-area block, so the overlay is fetched once.
   const overlay = useQuery({
-    queryKey: ["outage-overlay", period],
-    queryFn: () => getOutageOverlay({ data: { period } }),
+    queryKey: ["outage-overlay", "today"],
+    queryFn: () => getOutageOverlay({ data: { period: "today" } }),
   });
   const isBarangay = areaLevelOf(area.pcode) === "barangay";
   const history = useQuery({

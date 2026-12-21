@@ -47,21 +47,15 @@ function SummaryPage() {
   return (
     <main className="page-wrap px-4 py-10 sm:py-14">
       <div className="flex max-w-3xl flex-col gap-10">
-        <HomeSection period={period} window={window} />
-        <PinnedAreas period={period} window={window} />
+        <HomeSection window={window} />
+        <PinnedAreas window={window} />
         <ReliabilitySection period={period} window={window} />
       </div>
     </main>
   );
 }
 
-function HomeSection({
-  period,
-  window,
-}: {
-  period: OutagePeriod;
-  window: UptimeWindow;
-}) {
+function HomeSection({ window }: { window: UptimeWindow }) {
   const hydrated = useHydrated();
   const home = useHomeArea();
   const [choosing, setChoosing] = useState(false);
@@ -74,7 +68,7 @@ function HomeSection({
       className="flex flex-col gap-6 border-b border-(--line) pb-10"
     >
       {home ? (
-        <HomeStatus home={home} period={period} window={window} />
+        <HomeStatus home={home} window={window} />
       ) : (
         <div className="flex flex-col items-start gap-4">
           <h2
@@ -144,20 +138,18 @@ function detailOf({ outage }: AreaOutage, feed: OutageFeed | undefined) {
 
 function HomeStatus({
   home,
-  period,
   window,
 }: {
   home: HomeArea;
-  period: OutagePeriod;
   window: UptimeWindow;
 }) {
   const overlay = useQuery({
-    queryKey: ["outage-overlay", period],
-    queryFn: () => getOutageOverlay({ data: { period } }),
+    queryKey: ["outage-overlay", "today"],
+    queryFn: () => getOutageOverlay({ data: { period: "today" } }),
   });
   const feed = useQuery({
-    queryKey: ["beneco", period],
-    queryFn: () => getOutageFeed({ data: { period } }),
+    queryKey: ["beneco", "today"],
+    queryFn: () => getOutageFeed({ data: { period: "today" } }),
   });
   const isBarangay = areaLevelOf(home.pcode) === "barangay";
   const history = useQuery({
@@ -224,7 +216,11 @@ function HomeStatus({
           items={status.ongoing}
           feed={feed.data}
           name={name}
-          describe={(o) => `Off ${dateTimeText(o?.startsAt) || "—"}`}
+          describe={(o) => {
+            const start = `Off ${dateTimeText(o?.startsAt) || "—"}`;
+            const end = dateTimeText(o?.endsAt);
+            return end ? `${start} · expected back ${end}` : start;
+          }}
         />
       )}
       {status && status.ongoing.length === 0 && status.restored.length > 0 && (
@@ -285,6 +281,7 @@ function OutageRows({
     <ul className="flex flex-col divide-y divide-(--line) rounded-xl border border-(--line) bg-(--surface-strong)">
       {items.map((item) => {
         const detail = detailOf(item, feed);
+        const purpose = detail?.purpose?.trim() ?? "";
         return (
           <li
             key={item.outage.key}
@@ -316,6 +313,11 @@ function OutageRows({
                   {describe(detail)}
                   {item.partial && ` · may cover only part of ${name}`}
                 </span>
+                {purpose && (
+                  <span className="line-clamp-2 text-xs text-(--sea-ink-soft)">
+                    {purpose}
+                  </span>
+                )}
               </div>
             </div>
             <Link
