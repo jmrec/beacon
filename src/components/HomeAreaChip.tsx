@@ -26,7 +26,14 @@ export default function HomeAreaChip() {
     if (!onMap)
       void navigate({
         to: "/map",
-        search: (prev) => ({ ...prev, v: undefined }),
+        search: (prev) => ({
+          ...prev,
+          v: home
+            ? JSON.stringify([
+                { kind: "area", pcode: home.pcode, labels: home.labels },
+              ])
+            : undefined,
+        }),
       });
   };
 

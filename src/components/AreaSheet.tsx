@@ -69,6 +69,8 @@ interface AreaOutageRow {
   outage: AreaOverlayOutage;
   area: string;
   schedule: string;
+  endTime: string;
+  purpose: string;
   status: StatusKey;
 }
 
@@ -110,6 +112,8 @@ function outageRow(outage: AreaOverlayOutage, feed: OutageFeed): AreaOutageRow {
     outage,
     area: item?.area || item?.feeder || `Outage #${outage.outageId}`,
     schedule: dateTimeText(item?.startsAt),
+    endTime: dateTimeText(item?.endsAt),
+    purpose: item?.purpose?.trim() ?? "",
     status: item ? statusKey(item.status) : "ongoing",
   };
 }
@@ -119,20 +123,32 @@ const outageHelper = createColumnHelper<typeof features, AreaOutageRow>();
 const outageColumns = outageHelper.columns([
   outageHelper.accessor("area", {
     header: "Outage",
-    cell: ({ row }) => (
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium">
-          {row.original.area}
-        </span>
-        {row.original.schedule || PLACED_TAG[row.original.outage.placedBy] ? (
-          <span className="break-words text-xs text-muted-foreground">
-            {[row.original.schedule, PLACED_TAG[row.original.outage.placedBy]]
-              .filter(Boolean)
-              .join(" · ")}
+    cell: ({ row }) => {
+      const timeRange =
+        row.original.schedule && row.original.endTime
+          ? `${row.original.schedule} – ${row.original.endTime}`
+          : row.original.schedule;
+      const meta = [timeRange, PLACED_TAG[row.original.outage.placedBy]]
+        .filter(Boolean)
+        .join(" · ");
+      return (
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-sm font-medium">
+            {row.original.area}
           </span>
-        ) : null}
-      </div>
-    ),
+          {meta ? (
+            <span className="break-words text-xs text-muted-foreground">
+              {meta}
+            </span>
+          ) : null}
+          {row.original.purpose ? (
+            <span className="line-clamp-2 text-xs text-muted-foreground">
+              {row.original.purpose}
+            </span>
+          ) : null}
+        </div>
+      );
+    },
   }),
   outageHelper.accessor("status", {
     header: "",
@@ -437,7 +453,7 @@ export default function AreaSheet({
         className={
           isMobile
             ? "h-dvh gap-0 overflow-hidden"
-            : "w-80 overflow-hidden lg:max-w-md"
+            : "top-[var(--header-height,4.375rem)] bottom-0 z-40 h-auto w-80 overflow-hidden lg:max-w-md"
         }
       >
         <SheetHeader className="shrink-0 border-b px-4 pb-3">
@@ -531,7 +547,9 @@ export default function AreaSheet({
                     ) : (
                       <House aria-hidden="true" />
                     )}
-                    Set as current area
+                    {homePcode === top.pcode
+                      ? "Current area"
+                      : "Set as current area"}
                   </Button>
                   <Button
                     type="button"
@@ -554,9 +572,11 @@ export default function AreaSheet({
                     ) : (
                       <Pin aria-hidden="true" />
                     )}
-                    {!isPinned && pinned.length >= MAX_PINNED_AREAS
-                      ? "Pin list full"
-                      : "Pin this area"}
+                    {isPinned
+                      ? "Pinned"
+                      : pinned.length >= MAX_PINNED_AREAS
+                        ? "Pin list full"
+                        : "Pin this area"}
                   </Button>
                 </div>
               )}
@@ -590,7 +610,7 @@ export default function AreaSheet({
                   ? "No active outages affecting this area."
                   : `${areaRows.length} active ${
                       areaRows.length === 1 ? "outage" : "outages"
-                    } · hover to preview on the map`}
+                    } · ${isMobile ? "tap for details" : "hover to preview on the map"}`}
               </p>
               {areaRows.length > 0 && (
                 <table
@@ -672,10 +692,12 @@ export default function AreaSheet({
                         <dd>{detail.consumers.toLocaleString()}</dd>
                       </>
                     )}
-                  {outageFocus.kind === "scheduled" && detail?.purpose && (
+                  {detail?.purpose?.trim() && (
                     <>
-                      <dt className="text-muted-foreground">Purpose</dt>
-                      <dd>{detail.purpose}</dd>
+                      <dt className="text-muted-foreground">
+                        {outageFocus.kind === "scheduled" ? "Purpose" : "Cause"}
+                      </dt>
+                      <dd>{detail.purpose.trim()}</dd>
                     </>
                   )}
                 </dl>
@@ -696,7 +718,8 @@ export default function AreaSheet({
                   : activeLevel === "city"
                     ? "city/municipality"
                     : "province"}{" "}
-                level · hover to preview, click to focus
+                level ·{" "}
+                {isMobile ? "tap to focus" : "hover to preview, click to focus"}
               </p>
               {affectedRows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
@@ -747,11 +770,11 @@ export default function AreaSheet({
                 </table>
               )}
             </div>
-          ) : (
+          ) : top?.kind === "outage" ? (
             <p className="text-sm text-muted-foreground">
               This outage is no longer active.
             </p>
-          )}
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>

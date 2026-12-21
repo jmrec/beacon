@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OutageFeed } from "#/outages/types";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import HomeAreaDialog from "../components/HomeAreaDialog.tsx";
@@ -70,8 +70,11 @@ function MapPage() {
   };
 
   const [fitArea, setFitArea] = useState<FitArea | null>(null);
-  const fitTo = (pcode: string) =>
-    setFitArea((prev) => ({ pcode, key: (prev?.key ?? 0) + 1 }));
+  const fitTo = useCallback(
+    (pcode: string) =>
+      setFitArea((prev) => ({ pcode, key: (prev?.key ?? 0) + 1 })),
+    [],
+  );
   const [asking, setAsking] = useState(false);
   const currentArea = useCurrentArea();
 
@@ -87,16 +90,24 @@ function MapPage() {
     } else if (shouldAskForHomeArea()) setAsking(true);
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fitTo only sets state
   useEffect(() => {
     const show = () => {
       takeShowHomeArea();
       const home = readHomeArea();
-      if (home) fitTo(home.pcode);
+      if (!home) return;
+      fitTo(home.pcode);
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          v: JSON.stringify([
+            { kind: "area", pcode: home.pcode, labels: home.labels },
+          ]),
+        }),
+      });
     };
     window.addEventListener(SHOW_HOME_AREA, show);
     return () => window.removeEventListener(SHOW_HOME_AREA, show);
-  }, []);
+  }, [navigate, fitTo]);
 
   const { data } = useQuery<MapData>({
     queryKey: ["beneco-map", period],

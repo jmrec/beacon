@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { Building2, MapPin, Search } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { listUptimeBarangays } from "#/outages/outage.functions.ts";
@@ -35,6 +36,7 @@ export default function HomeAreaDialog({
 }) {
   const id = useId();
   const [query, setQuery] = useState("");
+  const onMap = useLocation({ select: (l) => l.pathname === "/map" });
   const barangays = useQuery({
     queryKey: ["uptime-barangays"],
     queryFn: () => listUptimeBarangays(),
@@ -162,7 +164,11 @@ export default function HomeAreaDialog({
             onClick={onSkip}
             className="cursor-pointer"
           >
-            {changing ? "Cancel" : "Skip, show the whole map"}
+            {changing
+              ? "Cancel"
+              : onMap
+                ? "Skip, show the whole map"
+                : "Skip for now"}
           </Button>
         </DialogFooter>
       </DialogContent>

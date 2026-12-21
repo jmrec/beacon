@@ -1,6 +1,11 @@
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { Menu, Settings } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
 import HomeAreaChip from "./HomeAreaChip.tsx";
@@ -40,12 +45,32 @@ const GITHUB_URL = "https://github.com/jmrec/beacon";
 
 export default function Header() {
   const { period } = useSearch({ from: "__root__" });
+  const pathname = useLocation({ select: (l) => l.pathname });
   const navigate = useNavigate();
+  const headerRef = useRef<HTMLElement>(null);
   const setPeriod = (next: OutagePeriod) =>
     void navigate({ to: ".", search: (prev) => ({ ...prev, period: next }) });
 
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const sync = () =>
+      document.documentElement.style.setProperty(
+        "--header-height",
+        `${el.offsetHeight}px`,
+      );
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg"
+    >
       <nav className="flex items-center justify-between gap-3 py-2 lg:py-4">
         <div className="flex min-w-0 items-center gap-1">
           <MobileMenu />
@@ -73,21 +98,23 @@ export default function Header() {
 
         <div className="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
           <HomeAreaChip />
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
-            <span className="hidden lg:inline">Period</span>
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
-              className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-input/30"
-              aria-label="Outage period"
-            >
-              {PERIOD_OPTIONS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {pathname !== "/uptime" && (
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
+              <span className="hidden lg:inline">Period</span>
+              <select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
+                className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-input/30"
+                aria-label="Outage period"
+              >
+                {PERIOD_OPTIONS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="hidden items-center gap-2 lg:flex">
             <a
