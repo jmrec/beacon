@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
-import type { ColDef, GridApi } from "ag-grid-community";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import type {
+  CellKeyDownEvent,
+  ColDef,
+  GridApi,
+  RowClickedEvent,
+} from "ag-grid-community";
 import {
   AllCommunityModule,
   enableDevValidations,
@@ -31,6 +36,7 @@ import { dateTimeText, flagText } from "../outages/outage-time";
 import type { Outage, OutageFeed } from "../outages/types";
 import type { SheetNode } from "./sheet";
 import { Badge } from "./ui/badge";
+import { useIsMobile } from "./use-is-mobile";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") {
@@ -61,7 +67,7 @@ const defaultColDef = {
   filter: false,
 };
 
-type View = "all" | "scheduled";
+type View = "all" | "unscheduled" | "scheduled";
 
 function toRow(outage: Outage): OutageRow {
   const scheduled = outage.kind === "scheduled";
@@ -72,6 +78,7 @@ function toRow(outage: Outage): OutageRow {
     type: scheduled ? "Scheduled" : "Unscheduled",
     feeder: outage.feeder,
     area: outage.area,
+    purpose: outage.purpose?.trim() ?? "",
     start: outage.startsAt ? new Date(outage.startsAt) : null,
     end: outage.endsAt ? new Date(outage.endsAt) : null,
     status: statusKey(outage.status),
@@ -87,11 +94,31 @@ interface OutageRow {
   type: "Unscheduled" | "Scheduled";
   feeder: string;
   area: string;
+  purpose: string;
   start: Date | null;
   end: Date | null;
   status: StatusKey;
   consumers: number | null;
   flag?: string;
+}
+
+function outageMapSearch(row: OutageRow) {
+  const node: SheetNode = {
+    kind: "outage",
+    outageId: row.outageId,
+    scheduled: row.scheduled,
+  };
+  return { v: JSON.stringify([node]) };
+}
+
+function applyStatusFilter(api: GridApi, nextStatus: string) {
+  const model =
+    nextStatus === "all"
+      ? null
+      : { filterType: "text", type: "equals", filter: nextStatus };
+  void api
+    .setColumnFilterModel("status", model)
+    .then(() => api.onFilterChanged());
 }
 
 const EMPTY_ROWS: OutageRow[] = [];
@@ -138,15 +165,10 @@ function StatusCell({ data }: { data?: OutageRow }) {
 
 function MapCell({ data }: { data?: OutageRow }) {
   if (!data) return null;
-  const node: SheetNode = {
-    kind: "outage",
-    outageId: data.outageId,
-    scheduled: data.scheduled,
-  };
   return (
     <Link
       to="/map"
-      search={{ v: JSON.stringify([node]) }}
+      search={outageMapSearch(data)}
       aria-label={`View ${data.feeder} outage on the map`}
       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
     >
@@ -201,12 +223,21 @@ const colDefs: ColDef<OutageRow>[] = [
     filterParams: { buttons: ["reset"] },
     minWidth: 200,
   },
+  {
+    field: "purpose",
+    headerName: "Cause / Purpose",
+    flex: 1.5,
+    filter: true,
+    filterParams: { buttons: ["reset"] },
+    minWidth: 180,
+  },
   dateColumn("start", "Start"),
   dateColumn("end", "End"),
   {
     field: "status",
     headerName: "Status",
-    width: 130,
+    width: 180,
+    minWidth: 170,
     filter: true,
     filterParams: {
       buttons: ["reset"],
@@ -235,6 +266,8 @@ const colDefs: ColDef<OutageRow>[] = [
 
 export default function OutageList() {
   const { period } = useSearch({ from: "__root__" });
+  const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [view, setView] = useState<View>("all");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("all");
@@ -257,21 +290,23 @@ export default function OutageList() {
     [rows],
   );
 
-  const viewRows = useMemo(
-    () =>
-      view === "scheduled" ? rows.filter((r) => r.type === "Scheduled") : rows,
-    [rows, view],
-  );
+  const viewRows = useMemo(() => {
+    if (view === "scheduled") return rows.filter((r) => r.type === "Scheduled");
+    if (view === "unscheduled")
+      return rows.filter((r) => r.type === "Unscheduled");
+    return rows;
+  }, [rows, view]);
 
-  const mirror = useMemo(() => {
+  const matchesFilters = useMemo(() => {
     const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const m = (r: OutageRow) => {
+    return (r: OutageRow) => {
       if (status !== "all" && r.status !== status) return false;
       if (tokens.length === 0) return true;
       const hay = [
         r.type,
         r.feeder,
         r.area,
+        r.purpose,
         dateTimeText(r.start),
         dateTimeText(r.end),
         r.status,
@@ -281,30 +316,72 @@ export default function OutageList() {
         .toLowerCase();
       return tokens.every((t) => hay.includes(t));
     };
-    return {
-      all: rows.filter(m).length,
-      scheduled: rows.filter((r) => r.type === "Scheduled" && m(r)).length,
-    };
-  }, [rows, search, status]);
+  }, [search, status]);
+
+  const mirror = useMemo(
+    () => ({
+      all: rows.filter(matchesFilters).length,
+      unscheduled: rows.filter(
+        (r) => r.type === "Unscheduled" && matchesFilters(r),
+      ).length,
+      scheduled: rows.filter((r) => r.type === "Scheduled" && matchesFilters(r))
+        .length,
+    }),
+    [rows, matchesFilters],
+  );
+
+  const mobileRows = useMemo(
+    () => viewRows.filter(matchesFilters),
+    [viewRows, matchesFilters],
+  );
 
   useEffect(() => {
     const api = gridApiRef.current;
     if (!api) return;
-    const model =
-      status === "all"
-        ? null
-        : { filterType: "text", type: "equals", filter: status };
-    api.setColumnFilterModel("status", model).then(() => api.onFilterChanged());
+    applyStatusFilter(api, status);
   }, [status]);
 
-  const allCount = view === "all" ? resultCount : mirror.all;
-  const scheduledCount = view === "scheduled" ? resultCount : mirror.scheduled;
+  useEffect(() => {
+    if (isMobile) gridApiRef.current = null;
+  }, [isMobile]);
+
+  const allCount = !isMobile && view === "all" ? resultCount : mirror.all;
+  const unscheduledCount =
+    !isMobile && view === "unscheduled" ? resultCount : mirror.unscheduled;
+  const scheduledCount =
+    !isMobile && view === "scheduled" ? resultCount : mirror.scheduled;
+
+  const openOutageOnMap = (row: OutageRow) => {
+    void navigate({ to: "/map", search: outageMapSearch(row) });
+  };
+
+  const handleRowClicked = (event: RowClickedEvent<OutageRow>) => {
+    if (!event.data) return;
+    const target = event.event?.target;
+    if (target instanceof Element && target.closest("a, button")) return;
+    openOutageOnMap(event.data);
+  };
+
+  const handleCellKeyDown = (event: CellKeyDownEvent<OutageRow>) => {
+    if (!event.data) return;
+    const keyEvent = event.event as KeyboardEvent | undefined;
+    if (keyEvent?.key !== "Enter") return;
+    const target = keyEvent.target;
+    if (target instanceof Element && target.closest("a, button")) return;
+    keyEvent.preventDefault();
+    openOutageOnMap(event.data);
+  };
 
   return (
-    <div className="flex flex-col gap-8">
-      <p className="text-sm text-[var(--sea-ink-soft)]">
-        Power interruptions reported by BENECO.
-      </p>
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <div className="flex flex-col gap-1">
+        <h1 className="display-title text-3xl font-bold tracking-[-0.02em] text-[var(--sea-ink)]">
+          Outages
+        </h1>
+        <p className="text-sm text-[var(--sea-ink-soft)]">
+          Power interruptions reported by BENECO.
+        </p>
+      </div>
 
       {isLoading && (
         <p className="text-sm text-[var(--sea-ink-soft)]">Loading outages…</p>
@@ -324,6 +401,7 @@ export default function OutageList() {
                 view={view}
                 onChange={setView}
                 allCount={allCount}
+                unscheduledCount={unscheduledCount}
                 scheduledCount={scheduledCount}
               />
               <div className="relative min-w-55 flex-1">
@@ -352,6 +430,12 @@ export default function OutageList() {
             </div>
             {viewRows.length === 0 ? (
               <EmptyNote text="No outages in this view." />
+            ) : isMobile ? (
+              mobileRows.length === 0 ? (
+                <EmptyNote text="No outages match your filters." />
+              ) : (
+                <MobileOutageCards rows={mobileRows} />
+              )
             ) : (
               <GridShell>
                 <AgGridReact
@@ -360,8 +444,14 @@ export default function OutageList() {
                   columnDefs={colDefs}
                   defaultColDef={defaultColDef}
                   quickFilterText={search}
+                  rowClass="cursor-pointer"
+                  onRowClicked={handleRowClicked}
+                  onCellKeyDown={handleCellKeyDown}
                   onGridReady={(params) => {
                     gridApiRef.current = params.api;
+                    if (status !== "all") {
+                      applyStatusFilter(params.api, status);
+                    }
                     setResultCount(params.api.getDisplayedRowCount());
                   }}
                   onModelUpdated={(event) =>
@@ -378,23 +468,75 @@ export default function OutageList() {
   );
 }
 
+function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)]">
+      {rows.map((row) => (
+        <li key={row.id} className="flex flex-col gap-2 px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <TypeCell value={row.type} />
+              <Badge variant="secondary" className={STATUS_TONE[row.status]}>
+                {STATUS_LABEL[row.status]}
+              </Badge>
+              {row.flag && <FlagBadge reason={row.flag} />}
+            </div>
+            <Link
+              to="/map"
+              search={outageMapSearch(row)}
+              aria-label={`View ${row.feeder} outage on the map`}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
+            >
+              <MapPin className="size-3.5" aria-hidden="true" />
+              Map
+            </Link>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-semibold text-[var(--sea-ink)]">
+              {row.feeder}
+            </span>
+            <span className="break-words text-sm text-[var(--sea-ink)]">
+              {row.area}
+            </span>
+            {row.purpose && (
+              <span className="break-words text-xs text-[var(--sea-ink-soft)]">
+                {row.purpose}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--sea-ink-soft)]">
+            {row.start && <span>Start: {dateTimeText(row.start)}</span>}
+            {row.end && <span>End: {dateTimeText(row.end)}</span>}
+            {row.consumers != null && (
+              <span>{row.consumers.toLocaleString()} consumers</span>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ViewTabs({
   view,
   onChange,
   allCount,
+  unscheduledCount,
   scheduledCount,
 }: {
   view: View;
   onChange: (view: View) => void;
   allCount: number;
+  unscheduledCount: number;
   scheduledCount: number;
 }) {
   const tabs: { key: View; label: string; count: number }[] = [
     { key: "all", label: "All", count: allCount },
+    { key: "unscheduled", label: "Unscheduled", count: unscheduledCount },
     { key: "scheduled", label: "Scheduled", count: scheduledCount },
   ];
   return (
-    <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1">
       {tabs.map((tab) => {
         const active = view === tab.key;
         return (
@@ -403,7 +545,7 @@ function ViewTabs({
             type="button"
             onClick={() => onChange(tab.key)}
             aria-pressed={active}
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
               active
                 ? "bg-[var(--sea-ink)] text-[var(--foam)]"
                 : "text-[var(--sea-ink-soft)] hover:text-[var(--sea-ink)]"
@@ -503,13 +645,13 @@ function Overview({ data }: { data: OutageFeed }) {
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
       {stats.map((stat) => {
         const Icon = stat.icon;
         return (
           <div
             key={stat.label}
-            className="rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] p-3"
+            className="rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] p-2.5 sm:p-3"
           >
             <div className="flex items-center gap-2">
               <span
