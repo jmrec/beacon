@@ -10,13 +10,67 @@ export interface MapSettings {
   legendOpen: boolean;
 }
 
-export const mapSettings = createStore<MapSettings>({
-  showBaseMap: false,
+const KEY = "beacon:map-settings";
+const ADMIN_LEVELS = new Set<AdminLevel>(["barangay", "city", "province"]);
+
+export const DEFAULT_MAP_SETTINGS: MapSettings = {
+  showBaseMap: true,
   showBoundaries: true,
   showResolvedOutages: true,
   activeLevel: "barangay",
   legendOpen: false,
-});
+};
+
+export function parseMapSettings(raw: string | null): MapSettings {
+  if (!raw) return DEFAULT_MAP_SETTINGS;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out = { ...DEFAULT_MAP_SETTINGS };
+    for (const key of [
+      "showBaseMap",
+      "showBoundaries",
+      "showResolvedOutages",
+      "legendOpen",
+    ] as const) {
+      if (typeof parsed[key] === "boolean") {
+        out[key] = parsed[key];
+      }
+    }
+    if (
+      typeof parsed.activeLevel === "string" &&
+      ADMIN_LEVELS.has(parsed.activeLevel as AdminLevel)
+    ) {
+      out.activeLevel = parsed.activeLevel as AdminLevel;
+    }
+    return out;
+  } catch {
+    return DEFAULT_MAP_SETTINGS;
+  }
+}
+
+export const mapSettings = createStore<MapSettings>(DEFAULT_MAP_SETTINGS);
+
+let hydrated = false;
+
+/** Load saved map settings once on the client, then persist future changes. */
+export function hydrateMapSettings(): void {
+  if (hydrated || typeof window === "undefined") return;
+  hydrated = true;
+  try {
+    mapSettings.setState(() =>
+      parseMapSettings(window.localStorage.getItem(KEY)),
+    );
+  } catch {
+    // Storage can be blocked; keep defaults.
+  }
+  mapSettings.subscribe((value) => {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(value));
+    } catch {
+      // Storage can be full or blocked; the setting still applies.
+    }
+  });
+}
 
 export function useMapSettings(): MapSettings {
   return useSelector(mapSettings);

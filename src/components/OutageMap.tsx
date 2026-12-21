@@ -43,7 +43,11 @@ import {
   feederCoverage,
   useMappedBarangays,
 } from "./feeders.ts";
-import { setMapSetting, useMapSettings } from "./map-settings.ts";
+import {
+  hydrateMapSettings,
+  setMapSetting,
+  useMapSettings,
+} from "./map-settings.ts";
 import { setSetting, useSettings } from "./settings.ts";
 import {
   affectedPcodesOf,
@@ -1097,6 +1101,10 @@ export default function OutageMap({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   useEffect(() => {
+    hydrateMapSettings();
+  }, []);
+
+  useEffect(() => {
     const level = fitArea && areaLevelOf(fitArea.pcode);
     if (level) setMapSetting("activeLevel", level);
   }, [fitArea]);
@@ -1615,7 +1623,7 @@ export default function OutageMap({
       {labels && hoveredInfo && !peeked && (
         <div
           ref={popupRef}
-          className="pointer-events-none absolute z-50 flex flex-col gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-sm"
+          className="pointer-events-none absolute z-30 flex flex-col gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-sm"
           style={{
             left:
               popupSide === "left"
