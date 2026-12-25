@@ -41,8 +41,17 @@ pushes) to the user.
   with `BENECO_FEED_FROZEN=true` and mock data, and make no real LLM or BENECO
   calls. If an agent is blocked by a permission, route the work to the agent
   built for it or ask the user; do not work around the block.
-- **Model in Antigravity (`agy`):** invoke project subagents with
-  `Model: "Gemini Helium (High)"` unless the user asks for another model.
+- **Model in Antigravity (`agy`):** invoke native project subagents with
+  `Model: "Gemini Helium (High)"` unless the user asks for another model
+  (for delegated roles, see `## Delegation` below).
+
+## Delegation
+
+- **Executor:** `delegate-dsh`
+- **Model overlay:** `~/.dsh/models/deepseek-v4.1-flash.yml`
+- **Delegate for:** implementation plans, non-trivial edits/refactors, test-fix loops, and read-only diff/QA reviews (roles: `backend-engineer`, `frontend-engineer`, `qa-engineer`)
+- **Keep native:** planning, architecture, final diff verification, and browser/MCP/throwaway-copy roles (`mutation-tester`, `security-tester`, `accessibility-tester`)
+- **Role rule:** when delegating a project role (`.agents/agents/<role>.md` or `.claude/agents/<role>.md`), instruct the executor to follow that role file directly and not delegate or invoke subagents.
 
 ### Good enough: definition of done
 
