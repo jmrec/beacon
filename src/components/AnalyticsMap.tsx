@@ -15,11 +15,13 @@ import {
 import areaBounds from "./area-bounds.json";
 import {
   addBenguetSource,
-  BENGUET_BOUNDS,
   BENGUET_SOURCE,
+  boundsForUtility,
   cityNameFor,
   LEVELS,
+  PHILIPPINES_BOUNDS,
   provinceNameFor,
+  utilityFilterForLevel,
 } from "./benguet-map.ts";
 import { MapControls, Map as MapView, useMap } from "./ui/map";
 import { Skeleton } from "./ui/skeleton";
@@ -84,18 +86,22 @@ function Layers({
   data,
   view,
   breaks,
+  utilityId,
   onHover,
   onSelect,
 }: {
   data: OutageAnalytics;
   view: AnalyticsView;
   breaks: Breaks;
+  utilityId: string;
   onHover: (pick: Pick | null) => void;
   onSelect: (pick: Pick) => void;
 }) {
   const { map, isLoaded, resolvedTheme } = useMap();
   const viewRef = useRef(view);
   viewRef.current = view;
+  const utilityIdRef = useRef(utilityId);
+  utilityIdRef.current = utilityId;
   const onHoverRef = useRef(onHover);
   onHoverRef.current = onHover;
   const onSelectRef = useRef(onSelect);
@@ -113,16 +119,19 @@ function Layers({
         source: BENGUET_SOURCE,
         "source-layer": level.sourceLayer,
       };
+      const filter = utilityFilterForLevel(utilityIdRef.current, level.id);
       map.addLayer({
         ...base,
         id: fillId(level.id),
         type: "fill",
+        filter,
         paint: { "fill-opacity": 0.78 },
       });
       map.addLayer({
         ...base,
         id: lineId(level.id),
         type: "line",
+        filter,
         paint: { "line-width": level.id === "city" ? 1.2 : 0.6 },
       });
       map.addLayer({
@@ -187,6 +196,17 @@ function Layers({
     };
   }, [map, isLoaded]);
 
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    for (const level of AREA_LEVELS) {
+      const filter = utilityFilterForLevel(utilityId, level.id);
+      if (map.getLayer(fillId(level.id)))
+        map.setFilter(fillId(level.id), filter);
+      if (map.getLayer(lineId(level.id)))
+        map.setFilter(lineId(level.id), filter);
+    }
+  }, [map, isLoaded, utilityId]);
+
   // Fit to where the outages are; the whole province is too wide on a phone.
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -209,10 +229,10 @@ function Layers({
             [box[0], box[1]],
             [box[2], box[3]],
           ]
-        : BENGUET_BOUNDS,
+        : boundsForUtility(utilityId),
       { padding: 24, maxZoom: 12, duration: 0 },
     );
-  }, [map, isLoaded, data.barangays]);
+  }, [map, isLoaded, data.barangays, utilityId]);
 
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer(HEAT)) return;
@@ -240,6 +260,19 @@ function Layers({
         "line-color",
         dark ? "rgba(215,236,232,0.35)" : "rgba(23,58,64,0.35)",
       );
+      if (level.id === "barangay") {
+        map.setPaintProperty(lineId(level.id), "line-opacity", [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          8,
+          0,
+          10,
+          0.35,
+          12,
+          0.7,
+        ]);
+      }
       // Heatmap shows only municipality borders for orientation; the others are noise.
       map.setLayoutProperty(
         lineId(level.id),
@@ -444,11 +477,13 @@ export default function AnalyticsMap({
   view,
   onViewChange,
   updating,
+  utilityId = "beneco",
 }: {
   data: OutageAnalytics;
   view: AnalyticsView;
   onViewChange: (view: AnalyticsView) => void;
   updating: boolean;
+  utilityId?: string;
 }) {
   const [hover, setHover] = useState<Pick | null>(null);
   const [selected, setSelected] = useState<Pick | null>(null);
@@ -507,9 +542,9 @@ export default function AnalyticsMap({
       >
         <MapView
           className="absolute inset-0 h-full w-full"
-          bounds={BENGUET_BOUNDS}
+          bounds={boundsForUtility(utilityId)}
           fitBoundsOptions={{ padding: 8 }}
-          maxBounds={BENGUET_BOUNDS}
+          maxBounds={PHILIPPINES_BOUNDS}
           loader={<MapSkeleton />}
           blank
         >
@@ -518,6 +553,7 @@ export default function AnalyticsMap({
             data={data}
             view={view}
             breaks={breaks}
+            utilityId={utilityId}
             onHover={setHover}
             onSelect={setSelected}
           />

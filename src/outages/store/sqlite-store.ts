@@ -71,6 +71,7 @@ export class SqliteOutageStore implements OutageStore {
     this.db.exec("PRAGMA journal_mode = WAL");
     this.migrate();
     this.db.exec(SCHEMA);
+    this.migrateCoverageStart();
   }
 
   close(): void {
@@ -166,19 +167,24 @@ export class SqliteOutageStore implements OutageStore {
     };
   }
 
-  async extendCoverage(from: Date): Promise<void> {
+  async extendCoverage(from: Date, utilityId?: string): Promise<void> {
+    const key = `coverage_start:${utilityId ?? DEFAULT_UTILITY_ID}`;
     // One statement, so concurrent calls cannot move it later; ISO UTC strings compare in time order.
     this.db
       .prepare(
-        `INSERT INTO meta (key, value) VALUES ('coverage_start', ?)
+        `INSERT INTO meta (key, value) VALUES (?, ?)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value
          WHERE excluded.value < meta.value`,
       )
-      .run(from.toISOString());
+      .run(key, from.toISOString());
   }
 
-  async loadCoverageStart(): Promise<Date | null> {
-    const value = this.getMeta("coverage_start");
+  async loadCoverageStart(utilityId?: string): Promise<Date | null> {
+    const id = utilityId ?? DEFAULT_UTILITY_ID;
+    let value = this.getMeta(`coverage_start:${id}`);
+    if (!value && id === DEFAULT_UTILITY_ID) {
+      value = this.getMeta("coverage_start");
+    }
     return value ? new Date(value) : null;
   }
 
@@ -321,6 +327,15 @@ export class SqliteOutageStore implements OutageStore {
         `);
       }
     });
+  }
+
+  private migrateCoverageStart(): void {
+    const legacy = this.getMeta("coverage_start");
+    if (legacy === null) return;
+    const key = `coverage_start:${DEFAULT_UTILITY_ID}`;
+    const existing = this.getMeta(key);
+    if (existing === null || legacy < existing) this.setMeta(key, legacy);
+    this.db.prepare("DELETE FROM meta WHERE key = 'coverage_start'").run();
   }
 
   private getMeta(key: string): string | null {

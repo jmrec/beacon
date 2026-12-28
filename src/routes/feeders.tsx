@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { ChevronRight, MapPin, Search, Zap } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import {
@@ -9,6 +9,7 @@ import {
   useMappedBarangays,
 } from "#/components/feeders.ts";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { getUtility } from "#/outages/utilities.ts";
 
 export const Route = createFileRoute("/feeders")({
   component: FeedersPage,
@@ -38,8 +39,61 @@ const areaLink = (barangay: MappedBarangay) =>
   ]);
 
 function FeedersPage() {
+  const { u } = useSearch({ from: "__root__" });
+  const utility = getUtility(u);
+  if (utility && !utility.capabilities.feeders) {
+    return <FeedersUnavailable shortName={utility.shortName} />;
+  }
+  return (
+    <FeedersDirectory u={u} utilityName={utility?.shortName ?? "BENECO"} />
+  );
+}
+
+function FeedersUnavailable({ shortName }: { shortName: string }) {
+  return (
+    <main className="page-wrap px-4 py-10 sm:py-14">
+      <div className="flex max-w-3xl flex-col gap-8">
+        <h1 className="display-title text-4xl font-bold text-(--sea-ink) text-balance sm:text-5xl">
+          Feeders
+        </h1>
+        <section className="flex flex-col items-start gap-4 rounded-xl border border-(--line) bg-(--surface-strong) p-5 sm:p-6">
+          <p className="max-w-[60ch] text-(--sea-ink)">
+            {shortName} does not publish a feeder-to-barangay directory, so
+            feeder views are not available for {shortName}.
+          </p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link
+              to="/map"
+              search={(prev) => prev}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+            >
+              <MapPin aria-hidden="true" className="size-4" />
+              Open the map
+            </Link>
+            <Link
+              to="/outages"
+              search={(prev) => prev}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+            >
+              <Zap aria-hidden="true" className="size-4" />
+              See outages
+            </Link>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function FeedersDirectory({
+  u,
+  utilityName,
+}: {
+  u: string;
+  utilityName: string;
+}) {
   const id = useId();
-  const barangays = useMappedBarangays();
+  const barangays = useMappedBarangays(u);
   const [query, setQuery] = useState("");
   const feeders = useMemo(
     () => feederCoverage(barangays.data ?? []),
@@ -58,7 +112,7 @@ function FeedersPage() {
           </h1>
           <p className="max-w-[60ch] text-(--sea-ink-soft)">
             Outage notices name feeders, the lines that carry power to an area.
-            This is BENECO's list of which barangays each feeder reaches.{" "}
+            This is {utilityName}'s list of which barangays each feeder reaches.{" "}
             {FEEDER_CAVEAT}
           </p>
         </div>
@@ -137,8 +191,8 @@ function FeedersPage() {
               Not on the map
             </h2>
             <p className="text-sm text-(--sea-ink-soft)">
-              BENECO lists these barangays, but we couldn't match them to a
-              boundary, so the map can't shade them.
+              {utilityName} lists these barangays, but we couldn't match them to
+              a boundary, so the map can't shade them.
             </p>
             <p className="text-sm text-(--sea-ink)">
               {unplaced

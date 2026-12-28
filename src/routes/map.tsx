@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OutageFeed } from "#/outages/types";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import HomeAreaDialog from "../components/HomeAreaDialog.tsx";
 import {
+  isAreaForUtility,
   readHomeArea,
   SHOW_HOME_AREA,
   saveHomeArea,
@@ -55,6 +60,7 @@ export const Route = createFileRoute("/map")({
 
 function MapPage() {
   const search = Route.useSearch();
+  const { u } = useSearch({ from: "__root__" });
   const navigate = useNavigate({ from: Route.fullPath });
   const { period } = search;
 
@@ -86,7 +92,8 @@ function MapPage() {
     if (nodes.length > 0 || search.f) return;
     const home = readHomeArea();
     if (home) {
-      if (asked || settings.state.fitOnMapOpen) fitTo(home.pcode);
+      if (isAreaForUtility(home, u) && (asked || settings.state.fitOnMapOpen))
+        fitTo(home.pcode);
     } else if (shouldAskForHomeArea()) setAsking(true);
   }, []);
 
@@ -110,16 +117,19 @@ function MapPage() {
   }, [navigate, fitTo]);
 
   const { data } = useQuery<MapData>({
-    queryKey: ["beneco-map", period],
+    queryKey: ["beneco-map", period, u],
     queryFn: async () => {
       const [resolvedAreas, outages] = await Promise.all([
-        getOutageOverlay({ data: { period } }),
-        getOutageFeed({ data: { period } }).catch(() => EMPTY_FEED),
+        getOutageOverlay({ data: { period, utilityId: u } }),
+        getOutageFeed({ data: { period, utilityId: u } }).catch(
+          () => EMPTY_FEED,
+        ),
       ]);
       return { resolvedAreas, outages };
     },
     // Keep the previous period's map visible while the new period loads.
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === u ? previous : undefined,
   });
 
   useEffect(() => {
@@ -135,6 +145,7 @@ function MapPage() {
       <section className="h-full w-full overflow-hidden">
         <OutageMap
           resolvedAreas={data?.resolvedAreas ?? []}
+          utilityId={u}
           period={period}
           outages={data?.outages ?? EMPTY_FEED}
           nodes={nodes}
@@ -153,7 +164,7 @@ function MapPage() {
       <HomeAreaDialog
         open={asking}
         onChoose={(area) => {
-          saveHomeArea(area);
+          saveHomeArea({ ...area, utilityId: area.utilityId ?? u });
           setAsking(false);
           fitTo(area.pcode);
         }}

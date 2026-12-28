@@ -1,8 +1,14 @@
+import psgcGazetteer from "../../data/psgc-gazetteer.json";
 import type { BarangayScope } from "../../resolver/area-types.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
-import { buildCrosswalk, type Crosswalk } from "../crosswalk/crosswalk.ts";
+import {
+  buildCrosswalk,
+  type Crosswalk,
+  type CrosswalkEntry,
+} from "../crosswalk/crosswalk.ts";
 import type { PairSet } from "../store/types.ts";
+import { DEFAULT_UTILITY_ID, getUtility } from "../utilities.ts";
 import { AreaMatcher, type MatchResult } from "./matcher.ts";
 
 export interface ServedBarangay {
@@ -81,29 +87,98 @@ export function buildReference(
   };
 }
 
-export class ReferenceCache {
-  private cached: { refreshedAt: number; value: AreaReference } | null = null;
+export function buildUtilityReference(
+  utilityId: string,
+  pairs: readonly FeederBarangayPair[] = [],
+): AreaReference {
+  const utility = getUtility(utilityId);
+  if (utility?.capabilities.feeders) return buildReference(pairs);
+  if (!utility) {
+    const crosswalk: Crosswalk = {
+      entries: new Map<number, CrosswalkEntry>(),
+      unmatched: [],
+    };
+    return {
+      crosswalk,
+      matcher: new AreaMatcher({
+        pairs: [],
+        crosswalk,
+        tiles: [],
+        municipalities: [],
+      }),
+      barangays: [],
+      mappedFeeders: new Set<string>(),
+    };
+  }
 
-  get(pairSet: PairSet | null): AreaReference {
+  const municipalities = new Set(utility.municipalities);
+  const scopedBarangays = psgcGazetteer.barangays.filter((b) =>
+    municipalities.has(b.cityPcode),
+  );
+  const crosswalk: Crosswalk = {
+    entries: new Map<number, CrosswalkEntry>(),
+    unmatched: [],
+  };
+  const matcher = new AreaMatcher({
+    pairs: [],
+    crosswalk,
+    tiles: scopedBarangays,
+    municipalities: utility.municipalities,
+  });
+  const barangays = scopedBarangays
+    .map((b) => ({
+      id: Number(b.pcode),
+      name: b.barangay,
+      benecoName: b.barangay,
+      municipality: b.city,
+      pcode: b.pcode,
+      feeders: [] as string[],
+    }))
+    .sort(
+      (a, b) =>
+        a.municipality.localeCompare(b.municipality) ||
+        a.name.localeCompare(b.name),
+    );
+  return {
+    crosswalk,
+    matcher,
+    barangays,
+    mappedFeeders: new Set<string>(),
+  };
+}
+
+export class ReferenceCache {
+  private readonly cached = new Map<
+    string,
+    { refreshedAt: number; value: AreaReference }
+  >();
+
+  get(pairSet: PairSet | null, utilityId = DEFAULT_UTILITY_ID): AreaReference {
     const refreshedAt = pairSet?.refreshedAt.getTime() ?? 0;
-    if (this.cached?.refreshedAt === refreshedAt) return this.cached.value;
-    const value = buildReference(pairSet?.pairs ?? []);
-    this.cached = { refreshedAt, value };
+    const hit = this.cached.get(utilityId);
+    if (hit?.refreshedAt === refreshedAt) return hit.value;
+    const value = buildUtilityReference(utilityId, pairSet?.pairs ?? []);
+    this.cached.set(utilityId, { refreshedAt, value });
     return value;
   }
 }
 
-/** The code matcher's reading of an advisory, or null when it is not tried: no area text, or a feeder BENECO's mapping does not know. */
+/** The code matcher's reading of an advisory, or null when it is not tried: no area text, or a feeder the utility's mapping does not know. */
 export function matchAdvisory(
   reference: AreaReference,
   advisory: Advisory,
 ): MatchResult | null {
-  if (!advisory.area || !advisory.feeder) return null;
-  if (!reference.mappedFeeders.has(advisory.feeder)) return null;
-  return reference.matcher.match({
-    feeder: advisory.feeder,
-    text: advisory.area,
-  });
+  if (!advisory.area) return null;
+  if (reference.mappedFeeders.size > 0) {
+    if (!advisory.feeder || !reference.mappedFeeders.has(advisory.feeder)) {
+      return null;
+    }
+    return reference.matcher.match({
+      feeder: advisory.feeder,
+      text: advisory.area,
+    });
+  }
+  return reference.matcher.match({ feeder: null, text: advisory.area });
 }
 
 export function reachOf(
@@ -111,7 +186,10 @@ export function reachOf(
   advisory: Advisory,
   barangay: ServedBarangay,
 ): Reach {
-  if (!advisory.feeder || !barangay.feeders.includes(advisory.feeder)) {
+  if (
+    reference.mappedFeeders.size > 0 &&
+    (!advisory.feeder || !barangay.feeders.includes(advisory.feeder))
+  ) {
     return { kind: "elsewhere" };
   }
   const match = matchAdvisory(reference, advisory);

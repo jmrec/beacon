@@ -4,6 +4,13 @@ import { isPsgc } from "../lib/psgc.ts";
 
 export const DEFAULT_UTILITY_ID = "beneco";
 
+const utilityCapabilitiesSchema = z.object({
+  feeders: z.boolean(),
+  unscheduled: z.boolean(),
+});
+
+export type UtilityCapabilities = z.infer<typeof utilityCapabilitiesSchema>;
+
 const utilityConfigSchema = z
   .object({
     id: z
@@ -20,7 +27,7 @@ const utilityConfigSchema = z
     municipalities: z
       .array(z.string().refine(isPsgc, "must be a 10-digit PSGC"))
       .min(1),
-    hasFeeders: z.boolean(),
+    capabilities: utilityCapabilitiesSchema,
     schedule: z.string().min(1),
     active: z.boolean(),
     provenance: z.object({

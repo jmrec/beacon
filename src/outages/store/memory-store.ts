@@ -14,7 +14,7 @@ export class InMemoryOutageStore implements OutageStore {
   private readonly advisories = new Map<string, Advisory>();
   private readonly gaps: Gap[] = [];
   private pairSet: PairSet | null = null;
-  private coverageStart: Date | null = null;
+  private readonly coverageStarts = new Map<string, number>();
   private readonly resolutions = new Map<string, SavedResolution>();
   private readonly causes = new Map<string, SavedCause>();
 
@@ -61,14 +61,16 @@ export class InMemoryOutageStore implements OutageStore {
     return this.pairSet ? structuredClone(this.pairSet) : null;
   }
 
-  async extendCoverage(from: Date): Promise<void> {
-    if (!this.coverageStart || from < this.coverageStart) {
-      this.coverageStart = new Date(from);
-    }
+  async extendCoverage(from: Date, utilityId?: string): Promise<void> {
+    const key = utilityId ?? DEFAULT_UTILITY_ID;
+    const ms = from.getTime();
+    const current = this.coverageStarts.get(key);
+    if (current === undefined || ms < current) this.coverageStarts.set(key, ms);
   }
 
-  async loadCoverageStart(): Promise<Date | null> {
-    return this.coverageStart ? new Date(this.coverageStart) : null;
+  async loadCoverageStart(utilityId?: string): Promise<Date | null> {
+    const ms = this.coverageStarts.get(utilityId ?? DEFAULT_UTILITY_ID);
+    return ms === undefined ? null : new Date(ms);
   }
 
   async recordGap(gap: Gap): Promise<void> {

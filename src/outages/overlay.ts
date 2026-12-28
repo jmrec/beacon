@@ -34,7 +34,7 @@ export class OverlayService {
       this.store.listAdvisories(periodRange(period, now), utilityId),
       this.store.loadPairs(),
     ]);
-    const reference = this.reference.get(pairSet);
+    const reference = this.reference.get(pairSet, utilityId);
 
     const active = linkTwins(advisories, now).flatMap((advisory) => {
       const ongoing = isDowntimeAt(advisory, now);
@@ -46,7 +46,12 @@ export class OverlayService {
       return [{ advisory, flags: { ongoing, resolvedRecently } }];
     });
 
-    return placeAdvisories(this.store, reference, pairSet?.pairs ?? [], active);
+    return placeAdvisories(
+      this.store,
+      reference,
+      reference.mappedFeeders.size === 0 ? [] : (pairSet?.pairs ?? []),
+      active,
+    );
   }
 }
 

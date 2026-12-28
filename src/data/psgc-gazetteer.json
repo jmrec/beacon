@@ -1,7 +1,4327 @@
 {
   "psgcVersion": "Q2_2024",
-  "syncedAt": "2026-12-28T11:51:30.702Z",
+  "syncedAt": "2026-12-28T12:31:02.461Z",
   "barangays": [
+    {
+      "pcode": "0500501001",
+      "barangay": "Baclayon",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501002",
+      "barangay": "Banao",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501003",
+      "barangay": "Bariw",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501004",
+      "barangay": "Basud",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501005",
+      "barangay": "Bayandong",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501006",
+      "barangay": "Bonga",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501008",
+      "barangay": "Buang",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501009",
+      "barangay": "Cabasan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501010",
+      "barangay": "Cagbulacao",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501011",
+      "barangay": "Cagraray",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501012",
+      "barangay": "Cajogutan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501013",
+      "barangay": "Cawayan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501014",
+      "barangay": "Damacan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501015",
+      "barangay": "Gubat Ilawod",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501016",
+      "barangay": "Gubat Iraya",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501017",
+      "barangay": "Hindi",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501018",
+      "barangay": "Igang",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501019",
+      "barangay": "Langaton",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501020",
+      "barangay": "Manaet",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501021",
+      "barangay": "Mapulang Daga",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501022",
+      "barangay": "Mataas",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501023",
+      "barangay": "Misibis",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501024",
+      "barangay": "Nahapunan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501025",
+      "barangay": "Namanday",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501026",
+      "barangay": "Namantao",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501027",
+      "barangay": "Napao",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501028",
+      "barangay": "Panarayon",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501029",
+      "barangay": "Pigcobohan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501030",
+      "barangay": "Pili Ilawod",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501031",
+      "barangay": "Pili Iraya",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501032",
+      "barangay": "Barangay 1",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501033",
+      "barangay": "Barangay 10",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501034",
+      "barangay": "Barangay 11",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501035",
+      "barangay": "Barangay 12",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501036",
+      "barangay": "Barangay 13",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501037",
+      "barangay": "Barangay 14",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501038",
+      "barangay": "Barangay 2",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501039",
+      "barangay": "Barangay 3",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501040",
+      "barangay": "Barangay 4",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501041",
+      "barangay": "Barangay 5",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501042",
+      "barangay": "Barangay 6",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501043",
+      "barangay": "Barangay 7",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501044",
+      "barangay": "Barangay 8",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501045",
+      "barangay": "Barangay 9",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501046",
+      "barangay": "Pongco",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501048",
+      "barangay": "Busdac",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501049",
+      "barangay": "San Pablo",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501050",
+      "barangay": "San Pedro",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501051",
+      "barangay": "Sogod",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501052",
+      "barangay": "Sula",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501053",
+      "barangay": "Tambilagao",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501054",
+      "barangay": "Tambongon",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501055",
+      "barangay": "Tanagan",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501056",
+      "barangay": "Uson",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501057",
+      "barangay": "Vinisitahan-Basud",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500501058",
+      "barangay": "Vinisitahan-Napao",
+      "cityPcode": "0500501000",
+      "city": "Bacacay"
+    },
+    {
+      "pcode": "0500502001",
+      "barangay": "Anoling",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502002",
+      "barangay": "Baligang",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502003",
+      "barangay": "Bantonan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502004",
+      "barangay": "Bariw",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502006",
+      "barangay": "Binanderahan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502007",
+      "barangay": "Binitayan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502009",
+      "barangay": "Bongabong",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502010",
+      "barangay": "CabagÃ±an",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502011",
+      "barangay": "Cabraran PequeÃ±o",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502012",
+      "barangay": "Calabidongan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502013",
+      "barangay": "Comun",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502014",
+      "barangay": "Cotmon",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502015",
+      "barangay": "Del Rosario",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502016",
+      "barangay": "Gapo",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502017",
+      "barangay": "Gotob",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502018",
+      "barangay": "Ilawod",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502019",
+      "barangay": "Iluluan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502021",
+      "barangay": "Libod",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502022",
+      "barangay": "Ligban",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502023",
+      "barangay": "Mabunga",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502024",
+      "barangay": "Magogon",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502025",
+      "barangay": "Manawan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502026",
+      "barangay": "Maninila",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502027",
+      "barangay": "Mina",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502028",
+      "barangay": "Miti",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502029",
+      "barangay": "Palanog",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502030",
+      "barangay": "Panoypoy",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502031",
+      "barangay": "Pariaan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502032",
+      "barangay": "Quinartilan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502033",
+      "barangay": "Quirangay",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502034",
+      "barangay": "Quitinday",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502035",
+      "barangay": "Salugan",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502036",
+      "barangay": "Solong",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502037",
+      "barangay": "Sua",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502038",
+      "barangay": "Sumlang",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502039",
+      "barangay": "Tagaytay",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502040",
+      "barangay": "Tagoytoy",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502041",
+      "barangay": "Taladong",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502042",
+      "barangay": "Taloto",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502043",
+      "barangay": "Taplacon",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502044",
+      "barangay": "Tinago",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502045",
+      "barangay": "Tumpa",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502046",
+      "barangay": "Barangay 1",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502047",
+      "barangay": "Barangay 2",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502048",
+      "barangay": "Barangay 3",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502049",
+      "barangay": "Barangay 4",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502050",
+      "barangay": "Barangay 5",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502051",
+      "barangay": "Barangay 6",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502052",
+      "barangay": "Barangay 7",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500502053",
+      "barangay": "Caguiba",
+      "cityPcode": "0500502000",
+      "city": "Camalig"
+    },
+    {
+      "pcode": "0500503001",
+      "barangay": "Alcala",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503002",
+      "barangay": "Alobo",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503003",
+      "barangay": "Anislag",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503004",
+      "barangay": "Bagumbayan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503005",
+      "barangay": "Balinad",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503006",
+      "barangay": "BaÃ±adero",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503007",
+      "barangay": "BaÃ±ag",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503008",
+      "barangay": "Bascaran",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503009",
+      "barangay": "Bigao",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503010",
+      "barangay": "Binitayan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503011",
+      "barangay": "Bongalon",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503012",
+      "barangay": "Budiao",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503013",
+      "barangay": "Burgos",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503014",
+      "barangay": "Busay",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503015",
+      "barangay": "Cullat",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503016",
+      "barangay": "Canarom",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503017",
+      "barangay": "Dela Paz",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503018",
+      "barangay": "Dinoronan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503019",
+      "barangay": "Gabawan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503020",
+      "barangay": "Gapo",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503021",
+      "barangay": "Ibaugan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503022",
+      "barangay": "Ilawod Area Pob.",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503023",
+      "barangay": "Inarado",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503024",
+      "barangay": "Kidaco",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503025",
+      "barangay": "Kilicao",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503026",
+      "barangay": "Kimantong",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503027",
+      "barangay": "Kinawitan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503028",
+      "barangay": "Kiwalo",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503029",
+      "barangay": "Lacag",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503030",
+      "barangay": "Mabini",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503031",
+      "barangay": "Malabog",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503032",
+      "barangay": "Malobago",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503033",
+      "barangay": "Maopi",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503034",
+      "barangay": "Market Area Pob.",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503035",
+      "barangay": "Maroroy",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503036",
+      "barangay": "Matnog",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503037",
+      "barangay": "Mayon",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503038",
+      "barangay": "Mi-isi",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503039",
+      "barangay": "Nabasan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503040",
+      "barangay": "Namantao",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503041",
+      "barangay": "Pandan",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503042",
+      "barangay": "PeÃ±afrancia",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503044",
+      "barangay": "Sagpon",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503045",
+      "barangay": "Salvacion",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503046",
+      "barangay": "San Rafael",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503047",
+      "barangay": "San Ramon",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503048",
+      "barangay": "San Roque",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503049",
+      "barangay": "San Vicente Grande",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503050",
+      "barangay": "San Vicente PequeÃ±o",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503051",
+      "barangay": "Sipi",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503052",
+      "barangay": "Tabon-tabon",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503053",
+      "barangay": "Tagas",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503054",
+      "barangay": "Talahib",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500503055",
+      "barangay": "Villahermosa",
+      "cityPcode": "0500503000",
+      "city": "Daraga"
+    },
+    {
+      "pcode": "0500504001",
+      "barangay": "Agpay",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504002",
+      "barangay": "Balite",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504003",
+      "barangay": "Banao",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504004",
+      "barangay": "Batbat",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504005",
+      "barangay": "Binogsacan Lower",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504006",
+      "barangay": "Bololo",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504007",
+      "barangay": "Bubulusan",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504008",
+      "barangay": "Marcial O. RaÃ±ola",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504009",
+      "barangay": "Calzada",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504010",
+      "barangay": "Catomag",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504011",
+      "barangay": "DoÃ±a Mercedes",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504012",
+      "barangay": "DoÃ±a Tomasa",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504013",
+      "barangay": "Ilawod",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504014",
+      "barangay": "Inamnan PequeÃ±o",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504015",
+      "barangay": "Inamnan Grande",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504016",
+      "barangay": "Inascan",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504017",
+      "barangay": "Iraya",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504018",
+      "barangay": "Lomacao",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504021",
+      "barangay": "Maguiron",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504022",
+      "barangay": "Maipon",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504023",
+      "barangay": "Malabnig",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504024",
+      "barangay": "Malipo",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504025",
+      "barangay": "Malobago",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504026",
+      "barangay": "Maninila",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504027",
+      "barangay": "Mapaco",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504029",
+      "barangay": "Masarawag",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504030",
+      "barangay": "Mauraro",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504031",
+      "barangay": "Minto",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504032",
+      "barangay": "Morera",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504033",
+      "barangay": "Muladbucad PequeÃ±o",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504034",
+      "barangay": "Muladbucad Grande",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504035",
+      "barangay": "Ongo",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504036",
+      "barangay": "Palanas",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504038",
+      "barangay": "Poblacion",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504040",
+      "barangay": "Pood",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504041",
+      "barangay": "Quitago",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504042",
+      "barangay": "Quibongbongan",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504043",
+      "barangay": "San Francisco",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504044",
+      "barangay": "San Jose",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504045",
+      "barangay": "San Rafael",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504046",
+      "barangay": "Sinungtan",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504047",
+      "barangay": "Tandarora",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504048",
+      "barangay": "Travesia",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500504049",
+      "barangay": "Binogsacan Upper",
+      "cityPcode": "0500504000",
+      "city": "Guinobatan"
+    },
+    {
+      "pcode": "0500505003",
+      "barangay": "Bagacay",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505004",
+      "barangay": "Rizal Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505005",
+      "barangay": "Mabini Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505006",
+      "barangay": "Plaza Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505007",
+      "barangay": "Magsaysay Pob",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505008",
+      "barangay": "Calzada Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505009",
+      "barangay": "Quitinday Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505010",
+      "barangay": "White Deer Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505011",
+      "barangay": "Bautista",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505012",
+      "barangay": "Cabraran",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505013",
+      "barangay": "Del Rosario",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505014",
+      "barangay": "Estrella",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505015",
+      "barangay": "Florista",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505016",
+      "barangay": "Mamlad",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505017",
+      "barangay": "Maogog",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505018",
+      "barangay": "Mercado Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505019",
+      "barangay": "Salvacion",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505020",
+      "barangay": "San Isidro",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505021",
+      "barangay": "San Roque",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505022",
+      "barangay": "San Vicente",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505023",
+      "barangay": "Sinagaran",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505024",
+      "barangay": "Villa Paz",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500505025",
+      "barangay": "Aurora Pob.",
+      "cityPcode": "0500505000",
+      "city": "Jovellar"
+    },
+    {
+      "pcode": "0500506001",
+      "barangay": "Bgy. 47 - Arimbay",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506002",
+      "barangay": "Bgy. 64 - Bagacay",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506003",
+      "barangay": "Bgy. 48 - Bagong Abre",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506004",
+      "barangay": "Bgy. 66 - Banquerohan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506005",
+      "barangay": "Bgy. 1 - Em's Barrio",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506007",
+      "barangay": "Bgy. 11 - Maoyod Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506008",
+      "barangay": "Bgy. 12 - Tula-tula",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506009",
+      "barangay": "Bgy. 13 - Ilawod West Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506010",
+      "barangay": "Bgy. 14 - Ilawod Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506011",
+      "barangay": "Bgy. 15 - Ilawod East Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506012",
+      "barangay": "Bgy. 16 - Kawit-East Washington Drive",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506013",
+      "barangay": "Bgy. 17 - Rizal Street., Ilawod",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506015",
+      "barangay": "Bgy. 19 - CabagÃ±an",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506016",
+      "barangay": "Bgy. 2 - Em's Barrio South",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506017",
+      "barangay": "Bgy. 18 - CabagÃ±an West",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506018",
+      "barangay": "Bgy. 21 - Binanuahan West",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506019",
+      "barangay": "Bgy. 22 - Binanuahan East",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506020",
+      "barangay": "Bgy. 23 - Imperial Court Subd.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506021",
+      "barangay": "Bgy. 20 - CabagÃ±an East",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506022",
+      "barangay": "Bgy. 25 - Lapu-lapu",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506023",
+      "barangay": "Bgy. 26 - Dinagaan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506024",
+      "barangay": "Bgy. 27 - Victory Village South",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506025",
+      "barangay": "Bgy. 28 - Victory Village North",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506026",
+      "barangay": "Bgy. 29 - Sabang",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506027",
+      "barangay": "Bgy. 3 - Em's Barrio East",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506028",
+      "barangay": "Bgy. 36 - Kapantawan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506029",
+      "barangay": "Bgy. 30 - Pigcale",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506030",
+      "barangay": "Bgy. 31 - Centro-Baybay",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506032",
+      "barangay": "Bgy. 33 - PNR-PeÃ±aranda St.-Iraya",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506033",
+      "barangay": "Bgy. 34 - Oro Site-Magallanes St.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506034",
+      "barangay": "Bgy. 35 - Tinago",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506035",
+      "barangay": "Bgy. 37 - Bitano",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506037",
+      "barangay": "Bgy. 39 - Bonot",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506038",
+      "barangay": "Bgy. 4 - Sagpon Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506039",
+      "barangay": "Bgy. 5 - Sagmin Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506040",
+      "barangay": "Bgy. 6 - BaÃ±adero Pob.",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506041",
+      "barangay": "Bgy. 7 - BaÃ±o",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506042",
+      "barangay": "Bgy. 8 - Bagumbayan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506043",
+      "barangay": "Bgy. 9 - Pinaric",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506044",
+      "barangay": "Bgy. 67 - Bariis",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506045",
+      "barangay": "Bgy. 49 - Bigaa",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506046",
+      "barangay": "Bgy. 41 - Bogtong",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506047",
+      "barangay": "Bgy. 53 - Bonga",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506048",
+      "barangay": "Bgy. 69 - Buenavista",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506049",
+      "barangay": "Bgy. 51 - Buyuan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506050",
+      "barangay": "Bgy. 70 - Cagbacong",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506051",
+      "barangay": "Bgy. 40 - Cruzada",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506052",
+      "barangay": "Bgy. 57 - Dap-dap",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506053",
+      "barangay": "Bgy. 45 - Dita",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506054",
+      "barangay": "Bgy. 55 - Estanza",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506055",
+      "barangay": "Bgy. 38 - Gogon",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506056",
+      "barangay": "Bgy. 62 - Homapon",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506057",
+      "barangay": "Bgy. 65 - Imalnod",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506058",
+      "barangay": "Bgy. 54 - Mabinit",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506059",
+      "barangay": "Bgy. 63 - Mariawa",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506060",
+      "barangay": "Bgy. 61 - Maslog",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506061",
+      "barangay": "Bgy. 50 - Padang",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506062",
+      "barangay": "Bgy. 44 - Pawa",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506063",
+      "barangay": "Bgy. 59 - Puro",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506064",
+      "barangay": "Bgy. 42 - Rawis",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506065",
+      "barangay": "Bgy. 68 - San Francisco",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506066",
+      "barangay": "Bgy. 46 - San Joaquin",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506067",
+      "barangay": "Bgy. 32 - San Roque",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506069",
+      "barangay": "Bgy. 43 - Tamaoyan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506070",
+      "barangay": "Bgy. 56 - Taysan",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506071",
+      "barangay": "Bgy. 52 - Matanag",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506072",
+      "barangay": "Bgy. 10 - Cabugao",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506073",
+      "barangay": "Bgy. 24 - Rizal Street",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506074",
+      "barangay": "Bgy. 58 - Buragwis",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500506077",
+      "barangay": "Bgy. 60 - Lamba",
+      "cityPcode": "0500506000",
+      "city": "City of Legazpi"
+    },
+    {
+      "pcode": "0500507001",
+      "barangay": "Alongong",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507002",
+      "barangay": "Apud",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507003",
+      "barangay": "Bacolod",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507004",
+      "barangay": "Zone I",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507005",
+      "barangay": "Zone II",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507006",
+      "barangay": "Zone III",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507007",
+      "barangay": "Zone IV",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507008",
+      "barangay": "Zone V",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507009",
+      "barangay": "Zone VI",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507010",
+      "barangay": "Zone VII",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507011",
+      "barangay": "Bariw",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507012",
+      "barangay": "Bonbon",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507013",
+      "barangay": "Buga",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507014",
+      "barangay": "Bulusan",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507015",
+      "barangay": "Burabod",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507016",
+      "barangay": "Caguscos",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507017",
+      "barangay": "East Carisac",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507018",
+      "barangay": "West Carisac",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507019",
+      "barangay": "Harigue",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507020",
+      "barangay": "Libtong",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507021",
+      "barangay": "Linao",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507022",
+      "barangay": "Mabayawas",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507023",
+      "barangay": "Macabugos",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507024",
+      "barangay": "Magallang",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507025",
+      "barangay": "Malabiga",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507026",
+      "barangay": "Marayag",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507027",
+      "barangay": "Matara",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507028",
+      "barangay": "Molosbolos",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507029",
+      "barangay": "Natasan",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507030",
+      "barangay": "Nogpo",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507031",
+      "barangay": "Pantao",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507033",
+      "barangay": "Rawis",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507034",
+      "barangay": "Sagrada Familia",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507035",
+      "barangay": "Salvacion",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507036",
+      "barangay": "Sampongan",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507037",
+      "barangay": "San Agustin",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507038",
+      "barangay": "San Antonio",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507039",
+      "barangay": "San Isidro",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507040",
+      "barangay": "San Jose",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507041",
+      "barangay": "San Pascual",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507042",
+      "barangay": "San Ramon",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507043",
+      "barangay": "San Vicente",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507044",
+      "barangay": "Santa Cruz",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507045",
+      "barangay": "NiÃ±o Jesus",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507046",
+      "barangay": "Talin-talin",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507047",
+      "barangay": "Tambo",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500507049",
+      "barangay": "Villa Petrona",
+      "cityPcode": "0500507000",
+      "city": "Libon"
+    },
+    {
+      "pcode": "0500508001",
+      "barangay": "Abella",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508002",
+      "barangay": "Allang",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508003",
+      "barangay": "Amtic",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508004",
+      "barangay": "Bacong",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508005",
+      "barangay": "Bagumbayan",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508006",
+      "barangay": "Balanac",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508007",
+      "barangay": "Baligang",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508008",
+      "barangay": "Barayong",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508009",
+      "barangay": "Basag",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508010",
+      "barangay": "Batang",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508011",
+      "barangay": "Bay",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508012",
+      "barangay": "Binanowan",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508013",
+      "barangay": "Binatagan",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508014",
+      "barangay": "Bobonsuran",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508015",
+      "barangay": "Bonga",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508016",
+      "barangay": "Busac",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508017",
+      "barangay": "Busay",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508018",
+      "barangay": "Cabarian",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508019",
+      "barangay": "Calzada",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508020",
+      "barangay": "Catburawan",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508021",
+      "barangay": "Cavasi",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508022",
+      "barangay": "Culliat",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508023",
+      "barangay": "Dunao",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508024",
+      "barangay": "Francia",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508025",
+      "barangay": "Guilid",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508026",
+      "barangay": "Herrera",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508027",
+      "barangay": "Layon",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508028",
+      "barangay": "Macalidong",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508029",
+      "barangay": "Mahaba",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508030",
+      "barangay": "Malama",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508031",
+      "barangay": "Maonon",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508032",
+      "barangay": "Nasisi",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508033",
+      "barangay": "Nabonton",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508034",
+      "barangay": "Oma-oma",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508035",
+      "barangay": "Palapas",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508036",
+      "barangay": "Pandan",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508037",
+      "barangay": "Paulba",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508038",
+      "barangay": "Paulog",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508039",
+      "barangay": "Pinamaniquian",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508040",
+      "barangay": "Pinit",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508042",
+      "barangay": "Ranao-ranao",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508043",
+      "barangay": "San Vicente",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508044",
+      "barangay": "Santa Cruz",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508045",
+      "barangay": "Tagpo",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508046",
+      "barangay": "Tambo",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508047",
+      "barangay": "Tandarura",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508048",
+      "barangay": "Tastas",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508049",
+      "barangay": "Tinago",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508050",
+      "barangay": "Tinampo",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508051",
+      "barangay": "Tiongson",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508052",
+      "barangay": "Tomolin",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508053",
+      "barangay": "Tuburan",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508054",
+      "barangay": "Tula-tula Grande",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508055",
+      "barangay": "Tula-tula PequeÃ±o",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500508056",
+      "barangay": "Tupas",
+      "cityPcode": "0500508000",
+      "city": "City of Ligao"
+    },
+    {
+      "pcode": "0500509001",
+      "barangay": "Binitayan",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509002",
+      "barangay": "Calbayog",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509003",
+      "barangay": "Canaway",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509004",
+      "barangay": "Barangay I",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509005",
+      "barangay": "Barangay II",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509006",
+      "barangay": "Barangay III",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509007",
+      "barangay": "Barangay IV",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509008",
+      "barangay": "Barangay V",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509009",
+      "barangay": "Salvacion",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509010",
+      "barangay": "San Antonio Santicon",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509011",
+      "barangay": "San Antonio Sulong",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509012",
+      "barangay": "San Francisco",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509013",
+      "barangay": "San Isidro Ilawod",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509014",
+      "barangay": "San Isidro Iraya",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509015",
+      "barangay": "San Jose",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509016",
+      "barangay": "San Roque",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509017",
+      "barangay": "Santa Cruz",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500509018",
+      "barangay": "Santa Teresa",
+      "cityPcode": "0500509000",
+      "city": "Malilipot"
+    },
+    {
+      "pcode": "0500510001",
+      "barangay": "Awang",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510002",
+      "barangay": "Bagatangki",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510003",
+      "barangay": "Balading",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510004",
+      "barangay": "Balza",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510005",
+      "barangay": "Bariw",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510006",
+      "barangay": "Baybay",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510007",
+      "barangay": "Bulang",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510008",
+      "barangay": "Burabod",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510009",
+      "barangay": "Cabunturan",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510010",
+      "barangay": "Comun",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510011",
+      "barangay": "Diaro",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510012",
+      "barangay": "Estancia",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510013",
+      "barangay": "Jonop",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510014",
+      "barangay": "Labnig",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510015",
+      "barangay": "Libod",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510016",
+      "barangay": "Malolos",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510017",
+      "barangay": "Matalipni",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510018",
+      "barangay": "Ogob",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510019",
+      "barangay": "Pawa",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510020",
+      "barangay": "Payahan",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510021",
+      "barangay": "Poblacion",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510022",
+      "barangay": "Bagumbayan",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510023",
+      "barangay": "Quinarabasahan",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510024",
+      "barangay": "Santa Elena",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510025",
+      "barangay": "Soa",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510026",
+      "barangay": "Sugcad",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510027",
+      "barangay": "Tagoytoy",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510028",
+      "barangay": "Tanawan",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500510029",
+      "barangay": "Tuliw",
+      "cityPcode": "0500510000",
+      "city": "Malinao"
+    },
+    {
+      "pcode": "0500511001",
+      "barangay": "Balabagon",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511002",
+      "barangay": "Balasbas",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511003",
+      "barangay": "Bamban",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511004",
+      "barangay": "Buyo",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511005",
+      "barangay": "Cabacongan",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511006",
+      "barangay": "Cabit",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511007",
+      "barangay": "Cawayan",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511008",
+      "barangay": "Cawit",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511009",
+      "barangay": "Holugan",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511010",
+      "barangay": "It-Ba",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511011",
+      "barangay": "Malobago",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511012",
+      "barangay": "Manumbalay",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511013",
+      "barangay": "Nagotgot",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511015",
+      "barangay": "Pawa",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500511018",
+      "barangay": "Tinapian",
+      "cityPcode": "0500511000",
+      "city": "Manito"
+    },
+    {
+      "pcode": "0500512001",
+      "barangay": "Badbad",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512002",
+      "barangay": "Badian",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512003",
+      "barangay": "Bagsa",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512004",
+      "barangay": "Bagumbayan",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512005",
+      "barangay": "Balogo",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512008",
+      "barangay": "Banao",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512009",
+      "barangay": "Bangiawon",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512010",
+      "barangay": "Bongoran",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512011",
+      "barangay": "Bogtong",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512012",
+      "barangay": "Busac",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512013",
+      "barangay": "Cadawag",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512014",
+      "barangay": "Cagmanaba",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512015",
+      "barangay": "Calaguimit",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512016",
+      "barangay": "Calpi",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512017",
+      "barangay": "Calzada",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512018",
+      "barangay": "Camagong",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512019",
+      "barangay": "Casinagan",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512020",
+      "barangay": "Centro Poblacion",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512021",
+      "barangay": "Coliat",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512022",
+      "barangay": "Del Rosario",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512023",
+      "barangay": "Gumabao",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512024",
+      "barangay": "Ilaor Norte",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512025",
+      "barangay": "Ilaor Sur",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512026",
+      "barangay": "Iraya Norte",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512027",
+      "barangay": "Iraya Sur",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512028",
+      "barangay": "Manga",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512029",
+      "barangay": "Maporong",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512030",
+      "barangay": "Maramba",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512031",
+      "barangay": "Moroponros",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512032",
+      "barangay": "Matambo",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512033",
+      "barangay": "Mayag",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512034",
+      "barangay": "Mayao",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512035",
+      "barangay": "Nagas",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512036",
+      "barangay": "San Pascual",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512037",
+      "barangay": "Obaliw-Rinas",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512038",
+      "barangay": "Pistola",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512039",
+      "barangay": "Ramay",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512040",
+      "barangay": "Rizal",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512041",
+      "barangay": "Saban",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512042",
+      "barangay": "San Agustin",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512043",
+      "barangay": "San Antonio",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512044",
+      "barangay": "San Isidro",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512045",
+      "barangay": "San Jose",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512046",
+      "barangay": "San Juan",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512047",
+      "barangay": "San Miguel",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512049",
+      "barangay": "San Ramon",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512050",
+      "barangay": "San Vicente",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512051",
+      "barangay": "Talisay",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512052",
+      "barangay": "Talongog",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512053",
+      "barangay": "Tapel",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512054",
+      "barangay": "Tobgon",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512055",
+      "barangay": "Tobog",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500512056",
+      "barangay": "Tablon",
+      "cityPcode": "0500512000",
+      "city": "Oas"
+    },
+    {
+      "pcode": "0500513001",
+      "barangay": "Agol",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513002",
+      "barangay": "Alabangpuro",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513003",
+      "barangay": "Basicao Coastal",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513004",
+      "barangay": "Basicao Interior",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513005",
+      "barangay": "Banawan",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513006",
+      "barangay": "Binodegahan",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513007",
+      "barangay": "Buenavista",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513008",
+      "barangay": "Buyo",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513009",
+      "barangay": "Caratagan",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513010",
+      "barangay": "Cuyaoyao",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513011",
+      "barangay": "Flores",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513012",
+      "barangay": "Lawinon",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513013",
+      "barangay": "Macasitas",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513014",
+      "barangay": "Malapay",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513015",
+      "barangay": "Malidong",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513016",
+      "barangay": "Mamlad",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513017",
+      "barangay": "Marigondon",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513018",
+      "barangay": "Matanglad",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513019",
+      "barangay": "Nablangbulod",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513020",
+      "barangay": "Oringon",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513021",
+      "barangay": "Palapas",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513022",
+      "barangay": "Panganiran",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513023",
+      "barangay": "Barangay I",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513024",
+      "barangay": "Barangay II",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513025",
+      "barangay": "Barangay III",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513026",
+      "barangay": "Barangay IV",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513027",
+      "barangay": "Barangay V",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513028",
+      "barangay": "Rawis",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513029",
+      "barangay": "Salvacion",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513030",
+      "barangay": "Santo Cristo",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513031",
+      "barangay": "Sukip",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513032",
+      "barangay": "Tibabo",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500513033",
+      "barangay": "La Medalla",
+      "cityPcode": "0500513000",
+      "city": "Pio Duran"
+    },
+    {
+      "pcode": "0500514001",
+      "barangay": "Agos",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514002",
+      "barangay": "Alnay",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514003",
+      "barangay": "Alomon",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514004",
+      "barangay": "Amoguis",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514005",
+      "barangay": "Anopol",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514006",
+      "barangay": "Apad",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514007",
+      "barangay": "Balaba",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514008",
+      "barangay": "Balangibang",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514009",
+      "barangay": "Balinad",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514010",
+      "barangay": "Basud",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514011",
+      "barangay": "Binagbangan",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514012",
+      "barangay": "Buyo",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514013",
+      "barangay": "Centro Occidental",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514014",
+      "barangay": "Centro Oriental",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514015",
+      "barangay": "Cepres",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514016",
+      "barangay": "Cotmon",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514017",
+      "barangay": "Cotnogan",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514018",
+      "barangay": "Danao",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514019",
+      "barangay": "Gabon",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514020",
+      "barangay": "Gamot",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514022",
+      "barangay": "Itaran",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514023",
+      "barangay": "Kinale",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514024",
+      "barangay": "Kinuartilan",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514025",
+      "barangay": "La Medalla",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514026",
+      "barangay": "La Purisima",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514027",
+      "barangay": "Lanigay",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514028",
+      "barangay": "Lidong",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514029",
+      "barangay": "Lourdes",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514030",
+      "barangay": "Magpanambo",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514031",
+      "barangay": "Magurang",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514032",
+      "barangay": "Matacon",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514033",
+      "barangay": "Maynaga",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514034",
+      "barangay": "Maysua",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514035",
+      "barangay": "Mendez",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514036",
+      "barangay": "Napo",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514037",
+      "barangay": "Pinagdapugan",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514039",
+      "barangay": "Ponso",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514040",
+      "barangay": "Salvacion",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514041",
+      "barangay": "San Roque",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514042",
+      "barangay": "Santicon",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514043",
+      "barangay": "Santa Cruz",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514044",
+      "barangay": "Santa Teresita",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514045",
+      "barangay": "Sugcad",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500514046",
+      "barangay": "Ubaliw",
+      "cityPcode": "0500514000",
+      "city": "Polangui"
+    },
+    {
+      "pcode": "0500515003",
+      "barangay": "Bagaobawan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515004",
+      "barangay": "Batan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515005",
+      "barangay": "Bilbao",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515006",
+      "barangay": "Binosawan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515007",
+      "barangay": "Bogtong",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515008",
+      "barangay": "Buenavista",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515009",
+      "barangay": "Buhatan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515010",
+      "barangay": "Calanaga",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515011",
+      "barangay": "Caracaran",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515012",
+      "barangay": "Carogcog",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515013",
+      "barangay": "Dap-dap",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515014",
+      "barangay": "Gaba",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515015",
+      "barangay": "Galicia",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515016",
+      "barangay": "Guadalupe",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515017",
+      "barangay": "Hamorawon",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515018",
+      "barangay": "Lagundi",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515019",
+      "barangay": "Liguan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515020",
+      "barangay": "Linao",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515021",
+      "barangay": "Malobago",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515022",
+      "barangay": "Mananao",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515023",
+      "barangay": "Mancao",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515024",
+      "barangay": "Manila",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515025",
+      "barangay": "Masaga",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515026",
+      "barangay": "Morocborocan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515027",
+      "barangay": "Nagcalsot",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515028",
+      "barangay": "Pagcolbon",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515029",
+      "barangay": "Poblacion",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515030",
+      "barangay": "Sagrada",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515031",
+      "barangay": "San Ramon",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515032",
+      "barangay": "Santa Barbara",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515033",
+      "barangay": "Tinocawan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515034",
+      "barangay": "Tinopan",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515035",
+      "barangay": "Viga",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500515036",
+      "barangay": "Villahermosa",
+      "cityPcode": "0500515000",
+      "city": "Rapu-Rapu"
+    },
+    {
+      "pcode": "0500516001",
+      "barangay": "Alimsog",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516002",
+      "barangay": "Buhatan",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516003",
+      "barangay": "Calayucay",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516004",
+      "barangay": "Fidel Surtida",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516005",
+      "barangay": "Lidong",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516006",
+      "barangay": "Bagong San Roque",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516008",
+      "barangay": "San Juan Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516009",
+      "barangay": "Santo Domingo Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516010",
+      "barangay": "San Pedro Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516011",
+      "barangay": "San Vicente Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516012",
+      "barangay": "San Rafael Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516013",
+      "barangay": "Del Rosario Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516015",
+      "barangay": "San Francisco Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516017",
+      "barangay": "Nagsiya Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516018",
+      "barangay": "Salvacion",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516019",
+      "barangay": "San Andres",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516020",
+      "barangay": "San Fernando",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516021",
+      "barangay": "San Isidro",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516022",
+      "barangay": "San Roque",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516023",
+      "barangay": "Santa Misericordia",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516024",
+      "barangay": "Santo NiÃ±o",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516025",
+      "barangay": "Market Site Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500516026",
+      "barangay": "Pandayan Pob.",
+      "cityPcode": "0500516000",
+      "city": "Santo Domingo"
+    },
+    {
+      "pcode": "0500517001",
+      "barangay": "Agnas",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517002",
+      "barangay": "Bacolod",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517003",
+      "barangay": "Bangkilingan",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517004",
+      "barangay": "Bantayan",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517005",
+      "barangay": "Baranghawon",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517006",
+      "barangay": "Basagan",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517007",
+      "barangay": "Basud",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517008",
+      "barangay": "BogÃ±abong",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517009",
+      "barangay": "Bombon",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517010",
+      "barangay": "Bonot",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517011",
+      "barangay": "San Isidro",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517012",
+      "barangay": "Buang",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517013",
+      "barangay": "Buhian",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517014",
+      "barangay": "CabagÃ±an",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517015",
+      "barangay": "Cobo",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517016",
+      "barangay": "Comon",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517017",
+      "barangay": "Cormidal",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517018",
+      "barangay": "Divino Rostro",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517019",
+      "barangay": "Fatima",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517020",
+      "barangay": "Guinobat",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517021",
+      "barangay": "Hacienda",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517022",
+      "barangay": "Magapo",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517023",
+      "barangay": "Mariroc",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517024",
+      "barangay": "Matagbac",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517025",
+      "barangay": "Oras",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517026",
+      "barangay": "Oson",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517027",
+      "barangay": "Panal",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517029",
+      "barangay": "Pawa",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517030",
+      "barangay": "Pinagbobong",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517031",
+      "barangay": "Quinale Cabasan",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517032",
+      "barangay": "Quinastillojan",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517033",
+      "barangay": "Rawis",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517034",
+      "barangay": "Sagurong",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517035",
+      "barangay": "Salvacion",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517036",
+      "barangay": "San Antonio",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517037",
+      "barangay": "San Carlos",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517038",
+      "barangay": "San Juan",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517039",
+      "barangay": "San Lorenzo",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517040",
+      "barangay": "San Ramon",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517041",
+      "barangay": "San Roque",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517042",
+      "barangay": "San Vicente",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517044",
+      "barangay": "Santo Cristo",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517045",
+      "barangay": "Sua-Igot",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517046",
+      "barangay": "Tabiguian",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517048",
+      "barangay": "Tagas",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517049",
+      "barangay": "Tayhi",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500517050",
+      "barangay": "Visita",
+      "cityPcode": "0500517000",
+      "city": "City of Tabaco"
+    },
+    {
+      "pcode": "0500518001",
+      "barangay": "Bagumbayan",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518002",
+      "barangay": "Bariis",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518003",
+      "barangay": "Baybay",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518004",
+      "barangay": "Belen",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518005",
+      "barangay": "Biyong",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518006",
+      "barangay": "Bolo",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518007",
+      "barangay": "Cale",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518008",
+      "barangay": "Cararayan",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518009",
+      "barangay": "Coro-coro",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518010",
+      "barangay": "Dap-dap",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518011",
+      "barangay": "Gajo",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518012",
+      "barangay": "Joroan",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518013",
+      "barangay": "Libjo",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518014",
+      "barangay": "Libtong",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518017",
+      "barangay": "Matalibong",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518018",
+      "barangay": "Maynonong",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518019",
+      "barangay": "Mayong",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518020",
+      "barangay": "Misibis",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518021",
+      "barangay": "Naga",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518023",
+      "barangay": "Nagas",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518024",
+      "barangay": "Oyama",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518025",
+      "barangay": "Putsan",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518026",
+      "barangay": "San Bernardo",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518027",
+      "barangay": "Sogod",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
+    {
+      "pcode": "0500518028",
+      "barangay": "Tigbi",
+      "cityPcode": "0500518000",
+      "city": "Tiwi"
+    },
     {
       "pcode": "1401101001",
       "barangay": "Abiang",

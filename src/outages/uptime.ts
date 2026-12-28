@@ -13,6 +13,7 @@ import {
   totalMs,
 } from "./intervals.ts";
 import type { Gap, OutageStore } from "./store/types.ts";
+import { DEFAULT_UTILITY_ID, getUtility } from "./utilities.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -210,21 +211,28 @@ export class UptimeService {
     this.plannedHorizonMs = options.plannedHorizonMs ?? 14 * DAY;
   }
 
-  async listBarangays(): Promise<UptimeBarangay[]> {
-    return this.reference.get(await this.store.loadPairs()).barangays;
+  async listBarangays(utilityId?: string): Promise<UptimeBarangay[]> {
+    const pairSet = await this.store.loadPairs();
+    return this.reference.get(pairSet, utilityId).barangays;
   }
 
-  async getUptime(window: UptimeWindow): Promise<UptimeReport> {
+  async getUptime(
+    window: UptimeWindow,
+    utilityId?: string,
+  ): Promise<UptimeReport> {
     const frame = this.frameOf(window);
     const range = { from: new Date(frame.from), to: frame.now };
 
     const [advisories, gaps, coverageStart, pairSet] = await Promise.all([
-      this.store.listAdvisories(range),
-      this.store.listGaps(range),
-      this.store.loadCoverageStart(),
+      this.store.listAdvisories(range, utilityId),
+      this.store.listGaps(range, utilityId),
+      this.store.loadCoverageStart(utilityId),
       this.store.loadPairs(),
     ]);
-    const pairs = pairSet?.pairs ?? [];
+    const nonFeeder =
+      getUtility(utilityId ?? DEFAULT_UTILITY_ID)?.capabilities.feeders ===
+      false;
+    const pairs = nonFeeder ? [] : (pairSet?.pairs ?? []);
     const unknown = this.unknownOf(frame, gaps, coverageStart);
 
     const byFeeder = new Map<string, Advisory[]>();
@@ -248,10 +256,9 @@ export class UptimeService {
       ]);
     }
 
-    const feederIds = new Set([
-      ...pairs.map((p) => p.feeder),
-      ...byFeeder.keys(),
-    ]);
+    const feederIds = new Set(
+      nonFeeder ? [] : [...pairs.map((p) => p.feeder), ...byFeeder.keys()],
+    );
     const feeders = [...feederIds].sort().map((feeder) => {
       const down = downtimeOf(byFeeder.get(feeder) ?? [], frame);
       const noData = subtract(unknown, down);
@@ -275,24 +282,25 @@ export class UptimeService {
       feeders,
       pairs,
       unmapped,
-      planned: (await this.upcomingScheduled(frame)).map(toPlanned),
+      planned: (await this.upcomingScheduled(frame, utilityId)).map(toPlanned),
     };
   }
 
   async getBarangayUptime(
     window: UptimeWindow,
     pcode: string,
+    utilityId: string = DEFAULT_UTILITY_ID,
   ): Promise<BarangayUptime | null> {
     const frame = this.frameOf(window);
     const range = { from: new Date(frame.from), to: frame.now };
 
     const [advisories, gaps, coverageStart, pairSet] = await Promise.all([
-      this.store.listAdvisories(range),
-      this.store.listGaps(range),
-      this.store.loadCoverageStart(),
+      this.store.listAdvisories(range, utilityId),
+      this.store.listGaps(range, utilityId),
+      this.store.loadCoverageStart(utilityId),
       this.store.loadPairs(),
     ]);
-    const reference = this.reference.get(pairSet);
+    const reference = this.reference.get(pairSet, utilityId);
     const barangay = reference.barangays.find((b) => b.pcode === pcode);
     if (!barangay) return null;
 
@@ -332,7 +340,7 @@ export class UptimeService {
     const observedMs =
       frame.to - frame.from - totalMs(merge([...noData, ...possible]));
 
-    const planned = (await this.upcomingScheduled(frame)).flatMap(
+    const planned = (await this.upcomingScheduled(frame, utilityId)).flatMap(
       (advisory) => {
         const reach = reachFor(advisory);
         return reach ? [{ ...toPlanned(advisory), reach }] : [];
@@ -382,11 +390,15 @@ export class UptimeService {
 
   private async upcomingScheduled(
     frame: Frame,
+    utilityId: string = DEFAULT_UTILITY_ID,
   ): Promise<(Advisory & { startsAt: Date })[]> {
-    const upcoming = await this.store.listAdvisories({
-      from: frame.now,
-      to: new Date(frame.to + this.plannedHorizonMs),
-    });
+    const upcoming = await this.store.listAdvisories(
+      {
+        from: frame.now,
+        to: new Date(frame.to + this.plannedHorizonMs),
+      },
+      utilityId,
+    );
     return upcoming
       .filter(
         (a): a is Advisory & { startsAt: Date } =>

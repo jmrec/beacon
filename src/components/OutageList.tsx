@@ -34,6 +34,7 @@ import {
 } from "../outages/outage-status";
 import { dateTimeText, flagText } from "../outages/outage-time";
 import type { Outage, OutageFeed } from "../outages/types";
+import { getUtility } from "../outages/utilities";
 import type { SheetNode } from "./sheet";
 import { Badge } from "./ui/badge";
 import { useIsMobile } from "./use-is-mobile";
@@ -273,7 +274,11 @@ function buildColDefs(showFeeder: boolean): ColDef<OutageRow>[] {
 }
 
 export default function OutageList() {
-  const { period } = useSearch({ from: "__root__" });
+  const { period, u } = useSearch({ from: "__root__" });
+  const utility = getUtility(u);
+  const capabilities = utility?.capabilities;
+  const utilityName = utility?.shortName ?? "BENECO";
+  const unscheduledEnabled = capabilities?.unscheduled !== false;
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [view, setView] = useState<View>("all");
@@ -284,8 +289,8 @@ export default function OutageList() {
   const gridApiRef = useRef<GridApi | null>(null);
 
   const { data, isLoading, isError } = useQuery<OutageFeed>({
-    queryKey: ["beneco", period],
-    queryFn: () => getOutageFeed({ data: { period } }),
+    queryKey: ["beneco", period, u],
+    queryFn: () => getOutageFeed({ data: { period, utilityId: u } }),
   });
 
   const rows = useMemo<OutageRow[]>(() => {
@@ -299,16 +304,35 @@ export default function OutageList() {
   );
 
   const statusOptions = useMemo(
-    () => STATUS_ORDER.filter((k) => rows.some((r) => r.status === k)),
-    [rows],
+    () =>
+      STATUS_ORDER.filter(
+        (k) =>
+          rows.some((r) => r.status === k) &&
+          (unscheduledEnabled || k !== "restored"),
+      ),
+    [rows, unscheduledEnabled],
   );
 
+  const activeView =
+    !unscheduledEnabled && view === "unscheduled" ? "all" : view;
+
+  useEffect(() => {
+    if (!unscheduledEnabled && view === "unscheduled") setView("all");
+  }, [unscheduledEnabled, view]);
+
+  useEffect(() => {
+    if (status !== "all" && !statusOptions.includes(status as StatusKey)) {
+      setStatus("all");
+    }
+  }, [status, statusOptions]);
+
   const viewRows = useMemo(() => {
-    if (view === "scheduled") return rows.filter((r) => r.type === "Scheduled");
-    if (view === "unscheduled")
+    if (activeView === "scheduled")
+      return rows.filter((r) => r.type === "Scheduled");
+    if (activeView === "unscheduled")
       return rows.filter((r) => r.type === "Unscheduled");
     return rows;
-  }, [rows, view]);
+  }, [rows, activeView]);
 
   const matchesFilters = useMemo(() => {
     const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -392,8 +416,14 @@ export default function OutageList() {
           Outages
         </h1>
         <p className="text-sm text-[var(--sea-ink-soft)]">
-          Power interruptions reported by BENECO.
+          Power interruptions reported by {utilityName}.
         </p>
+        {capabilities?.unscheduled === false && (
+          <p className="text-xs text-[var(--sea-ink-soft)]">
+            Scheduled notices only — live unscheduled outages are not published
+            yet.
+          </p>
+        )}
       </div>
 
       {isLoading && (
@@ -407,15 +437,16 @@ export default function OutageList() {
 
       {!isLoading && !isError && data && (
         <>
-          <Overview data={data} />
+          <Overview data={data} showUnscheduled={unscheduledEnabled} />
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <ViewTabs
-                view={view}
+                view={activeView}
                 onChange={setView}
                 allCount={allCount}
                 unscheduledCount={unscheduledCount}
                 scheduledCount={scheduledCount}
+                showUnscheduled={unscheduledEnabled}
               />
               <div className="relative min-w-55 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--sea-ink-soft)]" />
@@ -538,16 +569,26 @@ function ViewTabs({
   allCount,
   unscheduledCount,
   scheduledCount,
+  showUnscheduled,
 }: {
   view: View;
   onChange: (view: View) => void;
   allCount: number;
   unscheduledCount: number;
   scheduledCount: number;
+  showUnscheduled: boolean;
 }) {
   const tabs: { key: View; label: string; count: number }[] = [
     { key: "all", label: "All", count: allCount },
-    { key: "unscheduled", label: "Unscheduled", count: unscheduledCount },
+    ...(showUnscheduled
+      ? [
+          {
+            key: "unscheduled" as const,
+            label: "Unscheduled",
+            count: unscheduledCount,
+          },
+        ]
+      : []),
     { key: "scheduled", label: "Scheduled", count: scheduledCount },
   ];
   return (
@@ -602,7 +643,13 @@ function EmptyNote({ text }: { text: string }) {
   );
 }
 
-function Overview({ data }: { data: OutageFeed }) {
+function Overview({
+  data,
+  showUnscheduled,
+}: {
+  data: OutageFeed;
+  showUnscheduled: boolean;
+}) {
   const total = data.unscheduled.length + data.scheduled.length;
   const ongoing = [...data.unscheduled, ...data.scheduled].filter(
     (o) => o.status.state === "ongoing",
@@ -627,12 +674,16 @@ function Overview({ data }: { data: OutageFeed }) {
       icon: Power,
       iconClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
     },
-    {
-      label: "Unscheduled",
-      value: String(data.unscheduled.length),
-      icon: Zap,
-      iconClass: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-    },
+    ...(showUnscheduled
+      ? [
+          {
+            label: "Unscheduled",
+            value: String(data.unscheduled.length),
+            icon: Zap,
+            iconClass: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+          },
+        ]
+      : []),
     {
       label: "Ongoing",
       value: String(ongoing),

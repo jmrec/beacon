@@ -30,8 +30,8 @@ export interface AdvisoryStore {
 export interface ReferenceStore {
   savePairs(set: PairSet): Promise<void>;
   loadPairs(): Promise<PairSet | null>;
-  extendCoverage(from: Date): Promise<void>;
-  loadCoverageStart(): Promise<Date | null>;
+  extendCoverage(from: Date, utilityId?: string): Promise<void>;
+  loadCoverageStart(utilityId?: string): Promise<Date | null>;
 }
 
 export interface GapStore {

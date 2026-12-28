@@ -8,6 +8,11 @@ import { Menu, Settings } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
+import {
+  getUtility,
+  listActiveUtilities,
+  type UtilityConfig,
+} from "#/outages/utilities.ts";
 import HomeAreaChip from "./HomeAreaChip.tsx";
 import {
   parseStartPage,
@@ -44,7 +49,13 @@ const NAV = [
 const GITHUB_URL = "https://github.com/jmrec/beacon";
 
 export default function Header() {
-  const { period } = useSearch({ from: "__root__" });
+  const { period, u } = useSearch({ from: "__root__" });
+  const utility = getUtility(u);
+  const utilities = listActiveUtilities();
+  const nav =
+    utility?.capabilities.feeders === false
+      ? NAV.filter((item) => item.to !== "/feeders")
+      : NAV;
   const pathname = useLocation({ select: (l) => l.pathname });
   const navigate = useNavigate();
   const headerRef = useRef<HTMLElement>(null);
@@ -73,7 +84,7 @@ export default function Header() {
     >
       <nav className="flex items-center justify-between gap-3 py-2 lg:py-4">
         <div className="flex min-w-0 items-center gap-1">
-          <MobileMenu />
+          <MobileMenu utilities={utilities} nav={nav} />
           <Link
             to="/"
             className="shrink-0 px-2 py-1.5 text-sm font-semibold tracking-tight text-[var(--sea-ink)] no-underline lg:px-4 lg:py-2 lg:text-base"
@@ -83,7 +94,7 @@ export default function Header() {
         </div>
 
         <div className="hidden items-center gap-x-4 text-sm font-semibold lg:flex">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -98,6 +109,12 @@ export default function Header() {
 
         <div className="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
           <HomeAreaChip />
+          {utilities.length >= 2 && (
+            <div className="hidden items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)] lg:flex">
+              <span>Utility</span>
+              <UtilitySelect utilities={utilities} />
+            </div>
+          )}
           {pathname !== "/uptime" && (
             <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
               <span className="hidden lg:inline">Period</span>
@@ -161,7 +178,13 @@ function SettingsMenu() {
   );
 }
 
-function MobileMenu() {
+function MobileMenu({
+  utilities,
+  nav,
+}: {
+  utilities: readonly UtilityConfig[];
+  nav: typeof NAV;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -185,7 +208,7 @@ function MobileMenu() {
 
         <div className="flex flex-col gap-6 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <li key={item.to}>
                 <Link
                   to={item.to}
@@ -206,6 +229,18 @@ function MobileMenu() {
 
           <StartPageChoice />
 
+          {utilities.length >= 2 && (
+            <div className="flex items-center justify-between border-t border-[var(--line)] px-3 pt-4">
+              <span className="text-sm font-semibold text-[var(--sea-ink)]">
+                Utility
+              </span>
+              <UtilitySelect
+                utilities={utilities}
+                onSelect={() => setOpen(false)}
+              />
+            </div>
+          )}
+
           <div className="flex items-center justify-between border-t border-[var(--line)] px-3 pt-4">
             <span className="text-sm font-semibold text-[var(--sea-ink)]">
               Theme
@@ -225,6 +260,46 @@ function MobileMenu() {
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+function UtilitySelect({
+  utilities,
+  onSelect,
+}: {
+  utilities: readonly UtilityConfig[];
+  onSelect?: () => void;
+}) {
+  const { u } = useSearch({ from: "__root__" });
+  const navigate = useNavigate();
+  return (
+    <select
+      value={u}
+      onChange={(e) => {
+        const next = e.target.value;
+        void navigate({
+          to: ".",
+          search: (prev) => {
+            const {
+              v: _v,
+              f: _f,
+              b: _b,
+              ...rest
+            } = prev as Record<string, unknown>;
+            return { ...rest, u: next };
+          },
+        });
+        onSelect?.();
+      }}
+      className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-input/30"
+      aria-label="Utility"
+    >
+      {utilities.map((utility) => (
+        <option key={utility.id} value={utility.id}>
+          {utility.shortName}
+        </option>
+      ))}
+    </select>
   );
 }
 

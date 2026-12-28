@@ -17,6 +17,7 @@ import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { getPeriodLabel } from "../outages/outage-period";
+import { getUtility } from "../outages/utilities";
 import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
 import areaBounds from "./area-bounds.json";
@@ -31,15 +32,17 @@ import {
 import {
   type AdminLevel,
   addBenguetSource,
-  BENGUET_BOUNDS,
   BENGUET_SOURCE,
+  boundsForUtility,
   CENTER,
   cityNameFor,
   DARK_STYLE_URL,
   LEVELS,
   LIGHT_STYLE_URL,
   type PcodeKey,
+  PHILIPPINES_BOUNDS,
   provinceNameFor,
+  utilityFilterForLevel,
 } from "./benguet-map.ts";
 import {
   type FeederCoverage,
@@ -101,10 +104,11 @@ const MAP_ID = {
   selectShadow: (level: AdminLevel) => `${level}-select-shadow`,
   mineHalo: (level: AdminLevel) => `${level}-mine-halo`,
   mineOutline: (level: AdminLevel) => `${level}-mine-outline`,
+  serviceAreaOutline: "service-area-outline",
 } as const;
 
-const CUSTOM_LAYER_IDS = new Set(
-  LEVELS.flatMap((level) => [
+const CUSTOM_LAYER_IDS = new Set([
+  ...LEVELS.flatMap((level) => [
     MAP_ID.boundaryFill(level.id),
     MAP_ID.boundaryOutline(level.id),
     MAP_ID.outageFill(level.id),
@@ -115,7 +119,8 @@ const CUSTOM_LAYER_IDS = new Set(
     MAP_ID.mineOutline(level.id),
     highlightFillId(level.id),
   ]),
-);
+  MAP_ID.serviceAreaOutline,
+]);
 
 const OVERLAY_OPACITY: Record<AdminLevel, number> = {
   province: 0.35,
@@ -265,6 +270,20 @@ function FitOnce({ selection }: { selection: MapHighlight | null }) {
   return null;
 }
 
+function FitToUtility({ utilityId }: { utilityId: string }) {
+  const { map, isLoaded } = useMap();
+  // Fit on first load and whenever the utility changes. A matching home or
+  // sheet area fits after this, so an explicit selection still wins.
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    map.fitBounds(boundsForUtility(utilityId), {
+      padding: FOCUS_PADDING,
+      duration: 600,
+    });
+  }, [map, isLoaded, utilityId]);
+  return null;
+}
+
 function FitToFeeder({ feeder }: { feeder: FeederCoverage | null }) {
   const { map, isLoaded } = useMap();
   const id = feeder?.id;
@@ -364,6 +383,31 @@ function updateBoundaryVisibility(
     ]) {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
     }
+  }
+  if (map.getLayer(MAP_ID.serviceAreaOutline)) {
+    map.setLayoutProperty(
+      MAP_ID.serviceAreaOutline,
+      "visibility",
+      visible ? "visible" : "none",
+    );
+  }
+}
+
+function updateBoundaryFilters(map: MapLibreMap, utilityId: string) {
+  for (const level of LEVELS) {
+    const filter = utilityFilterForLevel(utilityId, level.id);
+    for (const id of [
+      MAP_ID.boundaryFill(level.id),
+      MAP_ID.boundaryOutline(level.id),
+    ]) {
+      if (map.getLayer(id)) map.setFilter(id, filter);
+    }
+  }
+  if (map.getLayer(MAP_ID.serviceAreaOutline)) {
+    map.setFilter(
+      MAP_ID.serviceAreaOutline,
+      utilityFilterForLevel(utilityId, "city"),
+    );
   }
 }
 
@@ -567,7 +611,7 @@ function setAreaOpacity(
 
 const SELECTED_OPACITY = 0.85;
 const SPOTLIGHT_DIM = 0.45;
-const BOUNDARY_FILL_OPACITY = 0.1;
+const BOUNDARY_FILL_OPACITY = 0.05;
 const SELECTED_TINT_OPACITY = 0.3;
 
 const isDark = () => document.documentElement.classList.contains("dark");
@@ -786,7 +830,7 @@ function addBoundaryLevels(map: MapLibreMap) {
         type: "fill",
         source: MAP_ID.source,
         "source-layer": level.sourceLayer,
-        paint: { "fill-color": level.color, "fill-opacity": 0.1 },
+        paint: { "fill-color": level.color, "fill-opacity": 0.05 },
       });
     }
     if (!map.getLayer(MAP_ID.boundaryOutline(level.id))) {
@@ -795,9 +839,86 @@ function addBoundaryLevels(map: MapLibreMap) {
         type: "line",
         source: MAP_ID.source,
         "source-layer": level.sourceLayer,
-        paint: { "line-color": level.color, "line-width": 1 },
+        paint: {
+          "line-color": level.color,
+          ...(level.id === "barangay"
+            ? {
+                "line-opacity": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  8,
+                  0,
+                  10,
+                  0.35,
+                  12,
+                  0.7,
+                ],
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  9,
+                  0.4,
+                  12,
+                  0.8,
+                  15,
+                  1.2,
+                ],
+              }
+            : level.id === "city"
+              ? {
+                  "line-opacity": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    6,
+                    0.25,
+                    8,
+                    0.55,
+                    11,
+                    0.85,
+                  ],
+                  "line-width": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    6,
+                    0.7,
+                    10,
+                    1.3,
+                    14,
+                    1.8,
+                  ],
+                }
+              : {
+                  "line-opacity": 0.85,
+                  "line-width": [
+                    "interpolate",
+                    ["linear"],
+                    ["zoom"],
+                    5,
+                    1,
+                    9,
+                    1.8,
+                  ],
+                }),
+        },
       });
     }
+  }
+  if (!map.getLayer(MAP_ID.serviceAreaOutline)) {
+    map.addLayer({
+      id: MAP_ID.serviceAreaOutline,
+      type: "line",
+      source: MAP_ID.source,
+      "source-layer": "PH_Adm3_MuniCities",
+      paint: {
+        "line-color": "#088",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.0, 11, 1.6],
+        "line-opacity": 0.65,
+      },
+    });
   }
 }
 
@@ -816,6 +937,9 @@ function removeBoundaryLayers(map: MapLibreMap) {
     ]) {
       if (map.getLayer(id)) map.removeLayer(id);
     }
+  }
+  if (map.getLayer(MAP_ID.serviceAreaOutline)) {
+    map.removeLayer(MAP_ID.serviceAreaOutline);
   }
   if (map.getSource(MAP_ID.source)) map.removeSource(MAP_ID.source);
 }
@@ -872,6 +996,7 @@ type MapSelection = {
 };
 
 type BoundaryLayersProps = {
+  utilityId: string;
   activeLevel: AdminLevel;
   showBaseMap: boolean;
   showBoundaries: boolean;
@@ -885,6 +1010,7 @@ type BoundaryLayersProps = {
 };
 
 function BoundaryLayers({
+  utilityId,
   activeLevel,
   showBaseMap,
   showBoundaries,
@@ -898,6 +1024,8 @@ function BoundaryLayers({
 }: BoundaryLayersProps) {
   const { map, isLoaded } = useMap();
 
+  const utilityIdRef = useRef(utilityId);
+  utilityIdRef.current = utilityId;
   const activeLevelRef = useRef(activeLevel);
   activeLevelRef.current = activeLevel;
   const showBaseMapRef = useRef(showBaseMap);
@@ -926,6 +1054,7 @@ function BoundaryLayers({
 
     addBenguetSource(m);
     addBoundaryLevels(m);
+    updateBoundaryFilters(m, utilityIdRef.current);
     refreshBoundaries(m, {
       activeLevel: activeLevelRef.current,
       showBaseMap: showBaseMapRef.current,
@@ -1022,6 +1151,11 @@ function BoundaryLayers({
 
   useEffect(() => {
     if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
+    updateBoundaryFilters(map, utilityId);
+  }, [map, isLoaded, utilityId]);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
     const sel =
       selected && selected.level === activeLevel ? selected.pcodes : null;
     refreshBoundaries(map, {
@@ -1080,6 +1214,7 @@ function BoundaryLayers({
 
 export default function OutageMap({
   resolvedAreas,
+  utilityId = "beneco",
   period,
   outages,
   nodes,
@@ -1091,6 +1226,7 @@ export default function OutageMap({
   onFeederChange,
 }: {
   resolvedAreas?: AreaOverlayOutage[];
+  utilityId?: string;
   period: OutagePeriod;
   outages?: OutageFeed;
   nodes: SheetNode[];
@@ -1122,6 +1258,11 @@ export default function OutageMap({
     setMapSetting("legendOpen", v);
   const setActiveLevel = (v: AdminLevel) => setMapSetting("activeLevel", v);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const utility = getUtility(utilityId);
+  const capabilities = utility?.capabilities;
+  const feedersEnabled = capabilities?.feeders !== false;
+  const unscheduledEnabled = capabilities?.unscheduled !== false;
+  const utilityName = utility?.shortName ?? utilityId;
 
   useEffect(() => {
     hydrateMapSettings();
@@ -1134,12 +1275,14 @@ export default function OutageMap({
   const [hoveredInfo, setHoveredInfo] = useState<HoverInfo>(null);
   const [highlight, setHighlight] = useState<MapHighlight | null>(null);
 
-  const mappedBarangays = useMappedBarangays();
+  const mappedBarangays = useMappedBarangays(utilityId);
   const feeders = useMemo(
     () => feederCoverage(mappedBarangays.data ?? []),
     [mappedBarangays.data],
   );
-  const shownFeeder = feeders.find((f) => f.id === feeder) ?? null;
+  const shownFeeder = feedersEnabled
+    ? (feeders.find((f) => f.id === feeder) ?? null)
+    : null;
   const feederHighlight = useMemo<MapHighlight | null>(() => {
     if (!shownFeeder) return null;
     const pcodes = [
@@ -1254,7 +1397,8 @@ export default function OutageMap({
     }));
   }, [selectedPcode]);
 
-  const feedersOpen = nodes[nodes.length - 1]?.kind === "feeders";
+  const feedersOpen =
+    feedersEnabled && nodes[nodes.length - 1]?.kind === "feeders";
   const toggleFeeders = () =>
     onNodesChange(
       feedersOpen ? nodes.slice(0, -1) : pushNode(nodes, { kind: "feeders" }),
@@ -1301,7 +1445,7 @@ export default function OutageMap({
         center={CENTER}
         zoom={INITIAL_ZOOM}
         maxZoom={MAX_ZOOM}
-        maxBounds={BENGUET_BOUNDS}
+        maxBounds={PHILIPPINES_BOUNDS}
         loading={loading}
         loader={<MapSkeleton />}
         styles={{ light: LIGHT_STYLE_URL, dark: DARK_STYLE_URL }}
@@ -1314,6 +1458,7 @@ export default function OutageMap({
           className={showBaseMap ? undefined : "bottom-3"}
         />
         <BoundaryLayers
+          utilityId={utilityId}
           activeLevel={activeLevel}
           showBaseMap={showBaseMap}
           showBoundaries={showBoundaries}
@@ -1325,6 +1470,7 @@ export default function OutageMap({
           onHover={setHoveredInfo}
           onSelect={handleSelect}
         />
+        <FitToUtility utilityId={utilityId} />
         <FitToArea area={fitArea} />
         <FitToArea area={clickFit} />
         <FitOnce selection={openedOnOutage ? mapSelected : null} />
@@ -1418,18 +1564,20 @@ export default function OutageMap({
             </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <MapButton
-                pressed={feedersOpen || shownFeeder !== null}
-                aria-label={feedersLabel}
-                onClick={toggleFeeders}
-              >
-                <Cable />
-              </MapButton>
-            </TooltipTrigger>
-            <TooltipContent side="left">{feedersLabel}</TooltipContent>
-          </Tooltip>
+          {feedersEnabled && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <MapButton
+                  pressed={feedersOpen || shownFeeder !== null}
+                  aria-label={feedersLabel}
+                  onClick={toggleFeeders}
+                >
+                  <Cable />
+                </MapButton>
+              </TooltipTrigger>
+              <TooltipContent side="left">{feedersLabel}</TooltipContent>
+            </Tooltip>
+          )}
 
           <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <DropdownMenuTrigger asChild>
@@ -1511,14 +1659,16 @@ export default function OutageMap({
       </TooltipProvider>
 
       <div className="absolute right-2 top-3 z-10 flex flex-col gap-1.5 lg:hidden">
-        <MapButton
-          pressed={feedersOpen || shownFeeder !== null}
-          aria-label={feedersLabel}
-          onClick={toggleFeeders}
-          className={cn(MAP_BUTTON_FRAME, "order-last")}
-        >
-          <Cable />
-        </MapButton>
+        {feedersEnabled && (
+          <MapButton
+            pressed={feedersOpen || shownFeeder !== null}
+            aria-label={feedersLabel}
+            onClick={toggleFeeders}
+            className={cn(MAP_BUTTON_FRAME, "order-last")}
+          >
+            <Cable />
+          </MapButton>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <MapButton
@@ -1543,12 +1693,14 @@ export default function OutageMap({
               >
                 Boundaries
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={showResolvedOutages}
-                onCheckedChange={setShowResolvedOutages}
-              >
-                Resolved outages
-              </DropdownMenuCheckboxItem>
+              {unscheduledEnabled && (
+                <DropdownMenuCheckboxItem
+                  checked={showResolvedOutages}
+                  onCheckedChange={setShowResolvedOutages}
+                >
+                  Resolved outages
+                </DropdownMenuCheckboxItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
@@ -1614,10 +1766,12 @@ export default function OutageMap({
               <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
               <span>Active outage</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="size-3 shrink-0 rounded-full bg-[#22c55e]" />
-              <span>Resolved outage within period</span>
-            </div>
+            {unscheduledEnabled && (
+              <div className="flex items-center gap-2">
+                <span className="size-3 shrink-0 rounded-full bg-[#22c55e]" />
+                <span>Resolved outage within period</span>
+              </div>
+            )}
             <Separator />
             <p>Solid = Whole area</p>
             <p>Striped = Partial area</p>
@@ -1630,6 +1784,12 @@ export default function OutageMap({
             <p className="text-muted-foreground text-xs">
               Period: {getPeriodLabel(period)}
             </p>
+            {capabilities?.unscheduled === false && (
+              <p className="text-muted-foreground text-xs">
+                Scheduled notices only — live unscheduled outages are not
+                available for {utilityName} yet.
+              </p>
+            )}
           </CardFooter>
         </Card>
       </div>

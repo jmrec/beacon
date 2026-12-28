@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import {
   createColumnHelper,
   tableFeatures,
@@ -22,6 +22,7 @@ import {
 } from "#/outages/outage-status";
 import { dateTimeText, flagText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
+import { getUtility } from "#/outages/utilities.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
 import type { AreaOverlayOutage, PlacedBy } from "./area-overlay.ts";
@@ -223,11 +224,20 @@ function FeederList({
   feeders,
   shown,
   onShow,
+  feedersEnabled,
 }: {
   feeders: readonly FeederCoverage[];
   shown: string | null;
   onShow: (feeder: string | null) => void;
+  feedersEnabled: boolean;
 }) {
+  if (!feedersEnabled) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Feeder views are not available for this utility.
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       {feeders.length === 0 ? (
@@ -313,6 +323,8 @@ export default function AreaSheet({
 }) {
   const open = nodes.length > 0;
   const isMobile = useIsMobile();
+  const { u } = useSearch({ from: "__root__" });
+  const feedersEnabled = getUtility(u)?.capabilities.feeders !== false;
   const homePcode = useHomeAreaPcode();
   const pinned = usePinnedAreas();
   const { fitOnOutageHover, fitOnAreaHover } = useSettings();
@@ -516,6 +528,7 @@ export default function AreaSheet({
             <FeederList
               feeders={feeders}
               shown={shownFeeder}
+              feedersEnabled={feedersEnabled}
               onShow={(feeder) => {
                 onShowFeeder(feeder);
                 if (feeder && isMobile) onNodesChange([]);
@@ -535,7 +548,11 @@ export default function AreaSheet({
                         saveHomeArea(
                           homePcode === top.pcode
                             ? null
-                            : { pcode: top.pcode, labels: top.labels },
+                            : {
+                                pcode: top.pcode,
+                                labels: top.labels,
+                                utilityId: u,
+                              },
                         )
                           ? null
                           : top.pcode,
@@ -562,8 +579,11 @@ export default function AreaSheet({
                       // "full" can't happen: the button is disabled at the cap.
                       const ok = isPinned
                         ? unpinArea(top.pcode)
-                        : pinArea({ pcode: top.pcode, labels: top.labels }) !==
-                          "failed";
+                        : pinArea({
+                            pcode: top.pcode,
+                            labels: top.labels,
+                            utilityId: u,
+                          }) !== "failed";
                       setFailed(ok ? null : top.pcode);
                     }}
                     className="cursor-pointer"
@@ -596,7 +616,7 @@ export default function AreaSheet({
                   Power history for {top.labels.primary}
                 </Link>
               )}
-              {areaLevelOf(top.pcode) === "barangay" && (
+              {feedersEnabled && areaLevelOf(top.pcode) === "barangay" && (
                 <ServedBy
                   feeders={feeders.filter((f) => f.pcodes.includes(top.pcode))}
                   shown={shownFeeder}

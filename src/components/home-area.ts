@@ -9,6 +9,27 @@ import type { AreaLabels } from "./sheet.ts";
 export interface HomeArea {
   pcode: string;
   labels: AreaLabels;
+  utilityId?: string;
+}
+
+export function homeAreaUtilityId(area: HomeArea): string {
+  return area.utilityId ?? "beneco";
+}
+
+export function isAreaForUtility(area: HomeArea, utilityId: string): boolean {
+  return homeAreaUtilityId(area) === utilityId;
+}
+
+function storedArea(area: HomeArea): HomeArea {
+  return {
+    pcode: area.pcode,
+    labels: area.labels,
+    ...(area.utilityId ? { utilityId: area.utilityId } : {}),
+  };
+}
+
+function parseStoredUtilityId(raw: unknown): string | undefined {
+  return typeof raw === "string" && raw.length > 0 ? raw : undefined;
 }
 
 const KEY = "beacon:home-area";
@@ -105,10 +126,7 @@ export function readHomeArea(): HomeArea | null {
 export function saveHomeArea(area: HomeArea | null): boolean {
   try {
     if (area) {
-      window.localStorage.setItem(
-        KEY,
-        JSON.stringify({ pcode: area.pcode, labels: area.labels }),
-      );
+      window.localStorage.setItem(KEY, JSON.stringify(storedArea(area)));
     } else {
       window.localStorage.removeItem(KEY);
     }
@@ -152,7 +170,12 @@ function parseHomeArea(raw: string | null): HomeArea | null {
         : undefined;
     if (!pcode || !canBeHomeArea(pcode)) return null;
     if (typeof parsed.labels?.primary !== "string") return null;
-    return { pcode, labels: parsed.labels };
+    const utilityId = parseStoredUtilityId(parsed.utilityId);
+    return {
+      pcode,
+      labels: parsed.labels,
+      ...(utilityId ? { utilityId } : {}),
+    };
   } catch {
     return null;
   }
@@ -193,7 +216,12 @@ export function parsePinnedAreas(raw: string | null): HomeArea[] {
       )
         continue;
       seen.add(pcode);
-      out.push({ pcode, labels: item.labels });
+      const utilityId = parseStoredUtilityId(item.utilityId);
+      out.push({
+        pcode,
+        labels: item.labels,
+        ...(utilityId ? { utilityId } : {}),
+      });
     }
     return out.slice(0, MAX_PINNED_AREAS);
   } catch {
@@ -226,9 +254,7 @@ export function pinArea(area: HomeArea): PinResult {
   if (list.some((a) => a.pcode === area.pcode)) return "exists";
   if (!canBeHomeArea(area.pcode)) return "failed";
   if (list.length >= MAX_PINNED_AREAS) return "full";
-  return writePins([...list, { pcode: area.pcode, labels: area.labels }])
-    ? "added"
-    : "failed";
+  return writePins([...list, storedArea(area)]) ? "added" : "failed";
 }
 
 export function unpinArea(pcode: string): boolean {

@@ -1,4 +1,5 @@
 import { env } from "../env.ts";
+import { BrownoutbaClient } from "../providers/brownoutba/client.ts";
 import { classifyCauses } from "../resolver/cause-llm.ts";
 import { llmEnv } from "../resolver/env.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
@@ -17,12 +18,13 @@ import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { SqliteOutageStore } from "./store/sqlite-store.ts";
 import type { OutageStore } from "./store/types.ts";
 import { UptimeService } from "./uptime.ts";
+import { listActiveUtilities, type UtilityConfig } from "./utilities.ts";
 
 interface Runtime {
   store: OutageStore;
   persistent: boolean;
   close(): void;
-  poller: OutagePoller;
+  pollers: OutagePoller[];
   overlay: OverlayService;
   feed: OutageFeedService;
   uptime: UptimeService;
@@ -80,6 +82,54 @@ function createCauseClassifier(
   });
 }
 
+function createPoller(
+  utility: UtilityConfig,
+  store: OutageStore,
+): OutagePoller | undefined {
+  const base = {
+    store,
+    utilityId: utility.id,
+    schedule: utility.schedule,
+    frozen: env.BENECO_FEED_FROZEN,
+  };
+  if (utility.sourceType === "beneco-adms") {
+    return new OutagePoller({
+      ...base,
+      areas: createAreaFallback(store),
+      causes: createCauseClassifier(store),
+      advisories: new AdvisoryClient({
+        unscheduledUrl: env.BENECO_UNSCHEDULED_OUTAGE_URL,
+        scheduledUrl: env.BENECO_SCHEDULED_OUTAGE_URL,
+      }),
+      mapping: new BenecoMappingClient({
+        url: env.BENECO_BARANGAY_MAPPING_URL,
+      }),
+    });
+  }
+  if (utility.sourceType === "brownoutba" && utility.providerSlug) {
+    return new OutagePoller({
+      ...base,
+      advisories: new BrownoutbaClient({
+        providerSlug: utility.providerSlug,
+        utilityId: utility.id,
+      }),
+      mapping: undefined,
+      periods: ["this_week"],
+      causes: createCauseClassifier(store),
+    });
+  }
+  console.warn(
+    `[outages] no poller for utility ${utility.id} (${utility.sourceType})`,
+  );
+  return undefined;
+}
+
+function startPollers(pollers: readonly OutagePoller[]): Promise<void> {
+  return Promise.allSettled(pollers.map((poller) => poller.start())).then(
+    () => undefined,
+  );
+}
+
 function getRuntime(): Runtime {
   if (runtime) return runtime;
   const { store, persistent, close } = createStore();
@@ -88,6 +138,9 @@ function getRuntime(): Runtime {
       "[outages] BENECO_FEED_FROZEN with an in-memory store: nothing will ever be shown",
     );
   }
+  const pollers = listActiveUtilities()
+    .map((utility) => createPoller(utility, store))
+    .filter((poller): poller is OutagePoller => poller !== undefined);
   runtime = {
     store,
     persistent,
@@ -100,19 +153,7 @@ function getRuntime(): Runtime {
       store,
       resolve: llmEnv.LLM_API_KEY ? resolveArea : undefined,
     }),
-    poller: new OutagePoller({
-      store,
-      frozen: env.BENECO_FEED_FROZEN,
-      areas: createAreaFallback(store),
-      causes: createCauseClassifier(store),
-      advisories: new AdvisoryClient({
-        unscheduledUrl: env.BENECO_UNSCHEDULED_OUTAGE_URL,
-        scheduledUrl: env.BENECO_SCHEDULED_OUTAGE_URL,
-      }),
-      mapping: new BenecoMappingClient({
-        url: env.BENECO_BARANGAY_MAPPING_URL,
-      }),
-    }),
+    pollers,
   };
   return runtime;
 }
@@ -121,8 +162,8 @@ export async function getOutageServices(): Promise<
   Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics">
 > {
   const current = getRuntime();
-  const firstPoll = current.poller.start();
-  if (!current.persistent) await firstPoll;
+  const firstPolls = startPollers(current.pollers);
+  if (!current.persistent) await firstPolls;
   return {
     overlay: current.overlay,
     feed: current.feed,
@@ -133,19 +174,19 @@ export async function getOutageServices(): Promise<
 
 export async function getResolverInspector(): Promise<ResolverInspector> {
   const current = getRuntime();
-  const firstPoll = current.poller.start();
-  if (!current.persistent) await firstPoll;
+  const firstPolls = startPollers(current.pollers);
+  if (!current.persistent) await firstPolls;
   return current.inspector;
 }
 
 export function startOutagePoller(): { close(): Promise<void> } {
   const current = getRuntime();
-  void current.poller.start();
+  void startPollers(current.pollers);
   const stopBackup = startNightlyBackup(env);
   return {
     async close() {
       await stopBackup();
-      await current.poller.stop();
+      await Promise.allSettled(current.pollers.map((poller) => poller.stop()));
       current.close();
       runtime = undefined;
     },

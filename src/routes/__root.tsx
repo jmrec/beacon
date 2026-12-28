@@ -13,6 +13,7 @@ import Footer from "../components/Footer";
 import Header from "../components/Header";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import { periodSearchSchema } from "../outages/outage-period";
+import { DEFAULT_UTILITY_ID } from "../outages/utilities";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {
@@ -25,8 +26,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   validateSearch: periodSearchSchema,
   search: {
     middlewares: [
-      retainSearchParams(["period"]),
-      stripSearchParams({ period: "today" }),
+      retainSearchParams(["period", "u"]),
+      stripSearchParams({ period: "today", u: DEFAULT_UTILITY_ID }),
     ],
   },
   head: () => ({
@@ -76,6 +77,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static inline theme script, no user input */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>

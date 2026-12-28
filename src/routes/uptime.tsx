@@ -1,9 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { MapPin, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { useHomeArea } from "#/components/home-area.ts";
+import { provinceNameFor } from "#/components/benguet-map.ts";
+import { isAreaForUtility, useHomeArea } from "#/components/home-area.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
 import UptimeStrip from "#/components/UptimeStrip.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
@@ -25,6 +31,7 @@ import {
   feederLabel,
   uptimeLabel,
 } from "#/outages/uptime-format.ts";
+import { getUtility, type UtilityCapabilities } from "#/outages/utilities.ts";
 
 const WINDOWS: { value: UptimeWindow; label: string; span: string }[] = [
   { value: "24h", label: "24 hours", span: "1 hour" },
@@ -83,26 +90,34 @@ function findBarangays(
 
 function UptimePage() {
   const { b, w } = Route.useSearch();
+  const { u } = useSearch({ from: "__root__" });
   const window = w ?? DEFAULT_WINDOW;
   const navigate = useNavigate({ from: Route.fullPath });
+  const utility = getUtility(u);
+  const utilityName = utility?.shortName ?? "BENECO";
 
   const barangays = useQuery({
-    queryKey: ["uptime-barangays"],
-    queryFn: () => listUptimeBarangays(),
+    queryKey: ["uptime-barangays", u],
+    queryFn: () => listUptimeBarangays({ data: { utilityId: u } }),
     staleTime: 60 * 60 * 1000,
   });
   const history = useQuery({
-    queryKey: ["uptime", b, window],
+    queryKey: ["uptime", b, window, u],
     queryFn: () =>
-      b ? getBarangayUptime({ data: { window, pcode: b } }) : null,
+      b
+        ? getBarangayUptime({ data: { window, pcode: b, utilityId: u } })
+        : null,
     enabled: !!b,
-    placeholderData: (previous, query) =>
-      query?.queryKey[1] === b ? previous : undefined,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === b && previousQuery?.queryKey[3] === u
+        ? previous
+        : undefined,
   });
 
   const home = useHomeArea();
+  const homeArea = home && isAreaForUtility(home, u) ? home : null;
   const homeBarangay =
-    home && areaLevelOf(home.pcode) === "barangay" ? home : null;
+    homeArea && areaLevelOf(homeArea.pcode) === "barangay" ? homeArea : null;
   useEffect(() => {
     if (!b && homeBarangay) {
       void navigate({
@@ -136,8 +151,8 @@ function UptimePage() {
             Power history
           </h1>
           <p className="max-w-[60ch] text-(--sea-ink-soft)">
-            How often a barangay lost power, from the outage notices BENECO
-            posts.
+            How often a barangay lost power, from the outage notices{" "}
+            {utilityName} posts.
           </p>
         </div>
 
@@ -146,7 +161,11 @@ function UptimePage() {
           disabled={!barangays.data}
           onSelect={select}
           hasSelection={!!history.data}
-          suggest={home && !homeBarangay ? home.labels.primary : undefined}
+          suggest={
+            homeArea && !homeBarangay ? homeArea.labels.primary : undefined
+          }
+          utilityName={utilityName}
+          utilityId={u}
         />
 
         {homeBarangay && b && b !== homeBarangay.pcode && (
@@ -184,8 +203,8 @@ function UptimePage() {
           <HistorySkeleton />
         ) : b && history.data === null ? (
           <p className="text-(--sea-ink-soft)">
-            That barangay isn't in BENECO's service list. Search for it by name
-            above.
+            That barangay isn't in {utilityName}'s service list. Search for it
+            by name above.
           </p>
         ) : history.data ? (
           <BarangayHistory
@@ -193,6 +212,8 @@ function UptimePage() {
             window={window}
             onWindowChange={setWindow}
             updating={history.isFetching}
+            utilityName={utilityName}
+            capabilities={utility?.capabilities}
           />
         ) : null}
       </div>
@@ -206,12 +227,16 @@ function BarangaySearch({
   hasSelection,
   onSelect,
   suggest,
+  utilityName,
+  utilityId,
 }: {
   barangays: readonly UptimeBarangay[];
   disabled: boolean;
   hasSelection: boolean;
   onSelect: (barangay: UptimeBarangay) => void;
   suggest?: string;
+  utilityName: string;
+  utilityId: string;
 }) {
   const id = useId();
   const listRef = useRef<HTMLUListElement>(null);
@@ -254,7 +279,11 @@ function BarangaySearch({
           disabled={disabled}
           value={query}
           placeholder={
-            disabled ? "Loading barangays…" : "Irisan, Bangao, La Trinidad…"
+            disabled
+              ? "Loading barangays…"
+              : utilityId === "beneco"
+                ? "Irisan, Bangao, La Trinidad…"
+                : "Search barangays…"
           }
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -278,7 +307,7 @@ function BarangaySearch({
         <div aria-live="polite">
           {matches.length === 0 ? (
             <p className="px-1 py-2 text-sm text-(--sea-ink-soft)">
-              No barangay in BENECO's service area matches "{query.trim()}".
+              {`No barangay in ${utilityName}'s service area matches "${query.trim()}".`}
             </p>
           ) : (
             <ul
@@ -327,13 +356,16 @@ function BarangaySearch({
 }
 
 function mapLink(barangay: UptimeBarangay) {
+  const place = [barangay.municipality, provinceNameFor(barangay.pcode)]
+    .filter(Boolean)
+    .join(", ");
   return JSON.stringify([
     {
       kind: "area",
       pcode: barangay.pcode,
       labels: {
         primary: barangay.name,
-        secondary: `${barangay.municipality}, Benguet`,
+        secondary: place,
       },
     },
   ]);
@@ -344,11 +376,15 @@ function BarangayHistory({
   window,
   onWindowChange,
   updating,
+  utilityName,
+  capabilities,
 }: {
   report: BarangayUptime;
   window: UptimeWindow;
   onWindowChange: (next: UptimeWindow) => void;
   updating: boolean;
+  utilityName: string;
+  capabilities?: UtilityCapabilities;
 }) {
   const { barangay } = report;
   const span = WINDOWS.find((x) => x.value === window)?.span ?? "";
@@ -371,11 +407,17 @@ function BarangayHistory({
             {barangay.name}
           </h2>
           <p className="text-(--sea-ink-soft)">
-            {barangay.municipality} · served by{" "}
-            {new Intl.ListFormat("en", {
-              style: "long",
-              type: "conjunction",
-            }).format(barangay.feeders.map(feederLabel))}
+            {barangay.municipality}
+            {barangay.feeders.length > 0 && capabilities?.feeders !== false && (
+              <>
+                {" "}
+                · served by{" "}
+                {new Intl.ListFormat("en", {
+                  style: "long",
+                  type: "conjunction",
+                }).format(barangay.feeders.map(feederLabel))}
+              </>
+            )}
           </p>
         </div>
         {barangay.pcode && (
@@ -389,6 +431,13 @@ function BarangayHistory({
           </Link>
         )}
       </div>
+
+      {capabilities?.unscheduled === false && (
+        <p className="rounded-lg border border-(--line) bg-(--surface) px-3 py-2 text-xs text-(--sea-ink-soft)">
+          These figures reflect scheduled notices only — live unscheduled
+          outages are not included yet.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <fieldset className="flex rounded-lg border border-(--line) bg-(--surface) p-0.5">
@@ -447,10 +496,10 @@ function BarangayHistory({
 
       <div className="flex max-w-[65ch] flex-col gap-1.5 text-sm text-(--sea-ink-soft)">
         <p>
-          An outage counts when BENECO's notice names {barangay.name}. Notices
-          on its feeders that don't say clearly which areas were hit show as
-          possible outages and are left out of the percentage. Notices that name
-          only other places aren't shown.
+          An outage counts when {utilityName}'s notice names {barangay.name}.
+          Notices on its feeders that don't say clearly which areas were hit
+          show as possible outages and are left out of the percentage. Notices
+          that name only other places aren't shown.
         </p>
         {startedLate && report.coverageStart && (
           <p>
@@ -462,7 +511,7 @@ function BarangayHistory({
       </div>
 
       <Notices notices={report.notices} />
-      <ComingUp planned={report.planned} />
+      <ComingUp planned={report.planned} utilityName={utilityName} />
     </section>
   );
 }
@@ -582,7 +631,13 @@ const plannedTime = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
-function ComingUp({ planned }: { planned: BarangayPlanned[] }) {
+function ComingUp({
+  planned,
+  utilityName,
+}: {
+  planned: BarangayPlanned[];
+  utilityName: string;
+}) {
   return (
     <div className="flex flex-col gap-3 pt-2">
       <h3 className="text-lg font-semibold text-(--sea-ink)">
@@ -590,7 +645,7 @@ function ComingUp({ planned }: { planned: BarangayPlanned[] }) {
       </h3>
       {planned.length === 0 ? (
         <p className="text-sm text-(--sea-ink-soft)">
-          BENECO hasn't announced any planned outages here.
+          {utilityName} hasn't announced any planned outages here.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">

@@ -214,12 +214,12 @@ export class AnalyticsService {
       await Promise.all([
         this.store.listAdvisories(range, utilityId),
         this.store.listGaps(range, utilityId),
-        this.store.loadCoverageStart(),
+        this.store.loadCoverageStart(utilityId),
         this.store.loadPairs(),
         this.store.loadCauses(),
         this.loadCentroids(),
       ]);
-    const reference = this.reference.get(pairSet);
+    const reference = this.reference.get(pairSet, utilityId);
 
     const advisories = linkTwins(listed, now);
     const rows = advisories.flatMap((advisory) => {
@@ -237,7 +237,7 @@ export class AnalyticsService {
     const placed = await placeAdvisories(
       this.store,
       reference,
-      pairSet?.pairs ?? [],
+      reference.mappedFeeders.size === 0 ? [] : (pairSet?.pairs ?? []),
       rows.map(({ advisory }) => ({
         advisory,
         flags: { ongoing: false, resolvedRecently: false },

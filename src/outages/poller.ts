@@ -246,7 +246,10 @@ export class OutagePoller {
       .filter((_, index) => results[index].status === "fulfilled")
       .map((period) => periodRange(period, now).from.getTime());
     if (covered.length > 0) {
-      await this.store.extendCoverage(new Date(Math.min(...covered)));
+      await this.store.extendCoverage(
+        new Date(Math.min(...covered)),
+        this.utilityId,
+      );
     }
     const withdrawn = results.every((result) => result.status === "fulfilled")
       ? await this.withdrawMissing(byKey)

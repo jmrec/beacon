@@ -1,10 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useHydrated,
+  useSearch,
+} from "@tanstack/react-router";
 import { ArrowRight, CircleCheck, MapPin, Zap, ZapOff } from "lucide-react";
 import { useState } from "react";
 import HomeAreaDialog from "#/components/HomeAreaDialog.tsx";
 import {
   type HomeArea,
+  homeAreaUtilityId,
+  isAreaForUtility,
   saveHomeArea,
   useHomeArea,
 } from "#/components/home-area.ts";
@@ -31,6 +38,7 @@ import { dateTimeText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { BarangayUptime, UptimeWindow } from "#/outages/uptime.ts";
 import { feederLabel, uptimeLabel } from "#/outages/uptime-format.ts";
+import { getUtility } from "#/outages/utilities.ts";
 
 export const Route = createFileRoute("/summary")({
   head: () => ({ meta: [{ title: "Summary · Beacon" }] }),
@@ -42,20 +50,40 @@ const LINK =
 
 function SummaryPage() {
   const { period } = Route.useSearch();
+  const { u } = useSearch({ from: "__root__" });
   const window = summaryWindow(period);
+  const utility = getUtility(u);
 
   return (
     <main className="page-wrap px-4 py-10 sm:py-14">
       <div className="flex max-w-3xl flex-col gap-10">
-        <HomeSection window={window} />
+        <div className="flex flex-col gap-5">
+          {utility && !utility.capabilities.unscheduled && (
+            <p
+              role="note"
+              className="rounded-xl border border-(--line) bg-(--surface-strong) px-4 py-3 text-sm text-(--sea-ink-soft)"
+            >
+              {utility.shortName} currently provides scheduled advisories only —
+              live unscheduled outages are not available yet. An empty "Today"
+              view does not mean there are no outages.
+            </p>
+          )}
+          <HomeSection window={window} utilityId={u} />
+        </div>
         <PinnedAreas window={window} />
-        <ReliabilitySection period={period} window={window} />
+        <ReliabilitySection period={period} window={window} utilityId={u} />
       </div>
     </main>
   );
 }
 
-function HomeSection({ window }: { window: UptimeWindow }) {
+function HomeSection({
+  window,
+  utilityId,
+}: {
+  window: UptimeWindow;
+  utilityId: string;
+}) {
   const hydrated = useHydrated();
   const home = useHomeArea();
   const [choosing, setChoosing] = useState(false);
@@ -67,8 +95,14 @@ function HomeSection({ window }: { window: UptimeWindow }) {
       aria-labelledby="home-heading"
       className="flex flex-col gap-6 border-b border-(--line) pb-10"
     >
-      {home ? (
-        <HomeStatus home={home} window={window} />
+      {home && isAreaForUtility(home, utilityId) ? (
+        <HomeStatus home={home} window={window} utilityId={utilityId} />
+      ) : home ? (
+        <CrossUtilityHome
+          home={home}
+          utilityId={utilityId}
+          onChoose={() => setChoosing(true)}
+        />
       ) : (
         <div className="flex flex-col items-start gap-4">
           <h2
@@ -90,12 +124,46 @@ function HomeSection({ window }: { window: UptimeWindow }) {
       <HomeAreaDialog
         open={choosing}
         onChoose={(area) => {
-          saveHomeArea(area);
+          saveHomeArea({ ...area, utilityId: area.utilityId ?? utilityId });
           setChoosing(false);
         }}
         onSkip={() => setChoosing(false)}
       />
     </section>
+  );
+}
+
+function CrossUtilityHome({
+  home,
+  utilityId,
+  onChoose,
+}: {
+  home: HomeArea;
+  utilityId: string;
+  onChoose: () => void;
+}) {
+  const savedUtilityId = homeAreaUtilityId(home);
+  const savedUtility =
+    getUtility(savedUtilityId)?.shortName ?? savedUtilityId.toUpperCase();
+  const activeUtility =
+    getUtility(utilityId)?.shortName ?? utilityId.toUpperCase();
+  return (
+    <div className="flex flex-col items-start gap-3" role="note">
+      <h2
+        id="home-heading"
+        className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance"
+      >
+        {home.labels.primary}
+      </h2>
+      <p className="max-w-[60ch] text-(--sea-ink-soft)">
+        Your saved area is in {savedUtility}. Switch utility or pick an area in{" "}
+        {activeUtility}.
+      </p>
+      <Button variant="outline" onClick={onChoose}>
+        <MapPin aria-hidden="true" />
+        Pick an area in {activeUtility}
+      </Button>
+    </div>
   );
 }
 
@@ -139,27 +207,32 @@ function detailOf({ outage }: AreaOutage, feed: OutageFeed | undefined) {
 function HomeStatus({
   home,
   window,
+  utilityId,
 }: {
   home: HomeArea;
   window: UptimeWindow;
+  utilityId: string;
 }) {
   const overlay = useQuery({
-    queryKey: ["outage-overlay", "today"],
-    queryFn: () => getOutageOverlay({ data: { period: "today" } }),
+    queryKey: ["outage-overlay", "today", utilityId],
+    queryFn: () => getOutageOverlay({ data: { period: "today", utilityId } }),
   });
   const feed = useQuery({
-    queryKey: ["beneco", "today"],
-    queryFn: () => getOutageFeed({ data: { period: "today" } }),
+    queryKey: ["beneco", "today", utilityId],
+    queryFn: () => getOutageFeed({ data: { period: "today", utilityId } }),
   });
   const isBarangay = areaLevelOf(home.pcode) === "barangay";
   const history = useQuery({
-    queryKey: ["barangay-uptime", window, home.pcode],
-    queryFn: () => getBarangayUptime({ data: { window, pcode: home.pcode } }),
+    queryKey: ["barangay-uptime", window, home.pcode, utilityId],
+    queryFn: () =>
+      getBarangayUptime({ data: { window, pcode: home.pcode, utilityId } }),
     enabled: isBarangay,
   });
 
   const name = home.labels.primary;
   const status = overlay.data ? areaStatus(overlay.data, home.pcode) : null;
+  const scheduledOnly =
+    getUtility(utilityId)?.capabilities.unscheduled === false;
 
   return (
     <>
@@ -175,7 +248,9 @@ function HomeStatus({
                 {status
                   ? status.ongoing.length > 0
                     ? `Outage in ${name} now`
-                    : `No outage in ${name} right now`
+                    : scheduledOnly
+                      ? `No scheduled outage in ${name} right now`
+                      : `No outage in ${name} right now`
                   : name}
               </h2>
             ) : (
@@ -403,16 +478,22 @@ function HomeHistory({
 function ReliabilitySection({
   period,
   window,
+  utilityId,
 }: {
   period: OutagePeriod;
   window: UptimeWindow;
+  utilityId: string;
 }) {
   const text = WINDOW_TEXT[window as "24h" | "7d"];
+  const capabilities = getUtility(utilityId)?.capabilities;
+  const feedersEnabled = capabilities?.feeders !== false;
   const report = useQuery({
-    queryKey: ["uptime", window],
-    queryFn: () => getUptime({ data: { window } }),
+    queryKey: ["uptime", window, utilityId],
+    queryFn: () => getUptime({ data: { window, utilityId } }),
+    enabled: feedersEnabled,
   });
   const ranked = report.data ? leastReliable(report.data.feeders) : [];
+  if (!feedersEnabled) return null;
   if (report.data && report.data.feeders.length === 0) return null;
 
   return (

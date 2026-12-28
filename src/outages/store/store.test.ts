@@ -194,6 +194,25 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(await store.loadCoverageStart()).toEqual(at("2026-11-20T00:00:00Z"));
   });
 
+  it("tracks coverage starts independently per utility", async () => {
+    await store.extendCoverage(at("2026-11-20T00:00:00Z"), "beneco");
+    await store.extendCoverage(at("2026-11-25T00:00:00Z"), "aleco");
+    expect(await store.loadCoverageStart("beneco")).toEqual(
+      at("2026-11-20T00:00:00Z"),
+    );
+    expect(await store.loadCoverageStart("aleco")).toEqual(
+      at("2026-11-25T00:00:00Z"),
+    );
+    expect(await store.loadCoverageStart("other-coop")).toBeNull();
+    await store.extendCoverage(at("2026-11-15T00:00:00Z"), "aleco");
+    expect(await store.loadCoverageStart("beneco")).toEqual(
+      at("2026-11-20T00:00:00Z"),
+    );
+    expect(await store.loadCoverageStart("aleco")).toEqual(
+      at("2026-11-15T00:00:00Z"),
+    );
+  });
+
   it("tracks open advisories and updates them when restored", async () => {
     await store.upsertAdvisories([
       advisory({ id: 1, state: "ongoing", endsAt: null }),

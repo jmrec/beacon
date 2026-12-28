@@ -20,7 +20,10 @@
       "1401114000",
       "1430300000"
     ],
-    "hasFeeders": true,
+    "capabilities": {
+      "feeders": true,
+      "unscheduled": true
+    },
     "schedule": "*/5 * * * *",
     "active": true,
     "provenance": {
@@ -55,13 +58,16 @@
       "0500517000",
       "0500518000"
     ],
-    "hasFeeders": false,
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
     "schedule": "*/15 * * * *",
-    "active": false,
+    "active": true,
     "provenance": {
       "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
       "verifiedAt": "2026-12-28",
-      "notes": "Albay province 18 municipalities/cities; pilot utility disabled by default"
+      "notes": "Albay province 18 municipalities/cities; multi-utility pilot enabled"
     }
   }
 ]

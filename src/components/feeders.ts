@@ -54,10 +54,10 @@ export function feederCoverage(
     );
 }
 
-export function useMappedBarangays() {
+export function useMappedBarangays(utilityId?: string) {
   return useQuery({
-    queryKey: ["uptime-barangays"],
-    queryFn: () => listUptimeBarangays(),
+    queryKey: ["uptime-barangays", utilityId],
+    queryFn: () => listUptimeBarangays({ data: { utilityId } }),
     staleTime: 60 * 60 * 1000,
   });
 }

@@ -1,5 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { cn } from "cn";
 import { Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
@@ -38,6 +43,7 @@ import {
 } from "#/outages/outage.functions.ts";
 import { dateTimeText } from "#/outages/outage-time.ts";
 import { durationLabel, feederLabel } from "#/outages/uptime-format.ts";
+import { getUtility } from "#/outages/utilities.ts";
 
 const DEFAULT_WINDOW: AnalyticsWindow = "30d";
 const WINDOW_LABEL: Record<AnalyticsWindow, string> = {
@@ -61,19 +67,21 @@ const hoursToMs = (hours: number) => hours * 3_600_000;
 
 function AnalyticsPage() {
   const { w, v } = Route.useSearch();
+  const { u } = useSearch({ from: "__root__" });
   const window = w ?? DEFAULT_WINDOW;
   const view: AnalyticsView = v ?? "barangay";
   const navigate = useNavigate({ from: Route.fullPath });
+  const utilityName = getUtility(u)?.shortName ?? "BENECO";
 
   const analytics = useQuery({
-    queryKey: ["analytics", window],
-    queryFn: () => getOutageAnalytics({ data: { window } }),
+    queryKey: ["analytics", window, u],
+    queryFn: () => getOutageAnalytics({ data: { window, utilityId: u } }),
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
   });
   const barangays = useQuery({
-    queryKey: ["uptime-barangays"],
-    queryFn: () => listUptimeBarangays(),
+    queryKey: ["uptime-barangays", u],
+    queryFn: () => listUptimeBarangays({ data: { utilityId: u } }),
     staleTime: 60 * 60 * 1000,
   });
 
@@ -101,9 +109,9 @@ function AnalyticsPage() {
             Outage analytics
           </h1>
           <p className="text-(--sea-ink-soft)">
-            Where and when power went out, counted from the notices BENECO
-            posts. Beacon is not run by BENECO, and these figures are not
-            official.
+            Where and when power went out, counted from the notices{" "}
+            {utilityName} posts. Beacon is not run by {utilityName}, and these
+            figures are not official.
           </p>
         </div>
         <fieldset className="flex rounded-lg border border-(--line) bg-(--surface) p-0.5">
@@ -160,13 +168,14 @@ function AnalyticsPage() {
             view={view}
             onViewChange={setView}
             updating={analytics.isFetching}
+            utilityId={u}
           />
           <div className="grid gap-6 lg:grid-cols-2">
             <DailyOutages data={data} />
             <DailyHours data={data} />
             <HourOfDay data={data} />
-            <TopCauses data={data} />
-            <TopFeeders data={data} />
+            <TopCauses data={data} utilityName={utilityName} />
+            <TopFeeders data={data} utilityName={utilityName} />
           </div>
           <WorstHit data={data} names={barangays.data} />
           <p className="max-w-[65ch] text-sm text-(--sea-ink-soft)">
@@ -481,10 +490,12 @@ function BarList({
   rows,
   max,
   quiet,
+  utilityName,
 }: {
   rows: BarRow[];
   max: number;
   quiet?: boolean;
+  utilityName: string;
 }) {
   return (
     <ol className="flex flex-col gap-2.5">
@@ -515,7 +526,7 @@ function BarList({
           {row.wordings && row.wordings.length > 0 && (
             <details className="text-(--sea-ink-soft)">
               <summary className="w-fit cursor-pointer rounded-sm py-1 text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--lagoon-deep)">
-                BENECO's wording ({row.wordings.length})
+                {utilityName}'s wording ({row.wordings.length})
               </summary>
               <ul className="mt-1 flex flex-col gap-1 border-l-2 border-(--line) pl-3 text-xs">
                 {row.wordings.map((w) => (
@@ -543,21 +554,31 @@ function RankedBars({
   summary,
   rows,
   empty,
+  utilityName,
 }: {
   title: string;
   summary: string;
   rows: BarRow[];
   empty: string;
+  utilityName: string;
 }) {
   const max = Math.max(...rows.map((r) => r.value), 0);
   return (
     <ChartCard title={title} summary={rows.length ? summary : empty}>
-      {rows.length > 0 && <BarList rows={rows} max={max} />}
+      {rows.length > 0 && (
+        <BarList rows={rows} max={max} utilityName={utilityName} />
+      )}
     </ChartCard>
   );
 }
 
-function TopCauses({ data }: { data: OutageAnalytics }) {
+function TopCauses({
+  data,
+  utilityName,
+}: {
+  data: OutageAnalytics;
+  utilityName: string;
+}) {
   const { faults, work, unsorted } = groupCauses(data.byCause);
   const toRow = (c: OutageAnalytics["byCause"][number]): BarRow => ({
     label: c.label,
@@ -575,8 +596,8 @@ function TopCauses({ data }: { data: OutageAnalytics }) {
         data.byCause.length === 0
           ? "No unscheduled outages started in this window."
           : faults.length + work.length === 0
-            ? "Shown in BENECO's own wording, most frequent first."
-            : "Grouped into categories from BENECO's own wording, most frequent first. Open a cause to see the original wording."
+            ? `Shown in ${utilityName}'s own wording, most frequent first.`
+            : `Grouped into categories from ${utilityName}'s own wording, most frequent first. Open a cause to see the original wording.`
       }
     >
       {faults.length > 0 && (
@@ -584,7 +605,11 @@ function TopCauses({ data }: { data: OutageAnalytics }) {
           <h3 id="causes-faults" className={heading}>
             Faults
           </h3>
-          <BarList rows={faults.map(toRow)} max={max} />
+          <BarList
+            rows={faults.map(toRow)}
+            max={max}
+            utilityName={utilityName}
+          />
         </div>
       )}
       {work.length > 0 && (
@@ -592,7 +617,7 @@ function TopCauses({ data }: { data: OutageAnalytics }) {
           <h3 id="causes-work" className={heading}>
             Work posted as unscheduled
           </h3>
-          <BarList rows={work.map(toRow)} max={max} />
+          <BarList rows={work.map(toRow)} max={max} utilityName={utilityName} />
         </div>
       )}
       {unsorted.length > 0 && (
@@ -601,18 +626,31 @@ function TopCauses({ data }: { data: OutageAnalytics }) {
             Not yet sorted
           </h3>
           <p className="text-xs text-(--sea-ink-soft)">
-            Shown in BENECO's own wording; not grouped into a category yet.
+            Shown in {utilityName}'s own wording; not grouped into a category
+            yet.
           </p>
-          <BarList rows={unsorted.map(toRow)} max={max} quiet />
+          <BarList
+            rows={unsorted.map(toRow)}
+            max={max}
+            quiet
+            utilityName={utilityName}
+          />
         </div>
       )}
     </ChartCard>
   );
 }
 
-function TopFeeders({ data }: { data: OutageAnalytics }) {
+function TopFeeders({
+  data,
+  utilityName,
+}: {
+  data: OutageAnalytics;
+  utilityName: string;
+}) {
   return (
     <RankedBars
+      utilityName={utilityName}
       title="Feeders with the most downtime"
       summary="Overlapping outages on one feeder are counted once. Outages are those that started in the window; a feeder can show 0 outages and still have hours carried in from before."
       empty="No outages were linked to a feeder in this window."

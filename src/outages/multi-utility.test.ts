@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import type { Advisory } from "./advisory/types.ts";
+import { buildUtilityReference, matchAdvisory } from "./areas/reach.ts";
+import { OverlayService } from "./overlay.ts";
+import { InMemoryOutageStore } from "./store/memory-store.ts";
+import { UptimeService } from "./uptime.ts";
+
+const NOW = new Date("2026-12-29T04:00:00Z");
+const clock = { now: () => NOW };
+
+const alecoAdvisory = (overrides: Partial<Advisory> = {}): Advisory => ({
+  id: 1,
+  kind: "scheduled",
+  utilityId: "aleco",
+  state: "scheduled",
+  feederRaw: "",
+  feeder: null,
+  area: "Daraga: Alobo, Anislag",
+  reason: "maintenance",
+  consumers: null,
+  startsAt: new Date("2026-12-29T00:00:00Z"),
+  endsAt: new Date("2026-12-29T12:00:00Z"),
+  timesConsistent: true,
+  ...overrides,
+});
+
+const pcodesOf = (match: ReturnType<typeof matchAdvisory>) =>
+  (match?.resolution.municipalities ?? []).flatMap((municipality) =>
+    municipality.scope.kind === "included"
+      ? municipality.scope.barangays.flatMap((b) => (b.pcode ? [b.pcode] : []))
+      : [],
+  );
+
+describe("ALECO gazetteer-backed reference", () => {
+  it("resolves an ALECO advisory with no feeder to Daraga barangays", () => {
+    const reference = buildUtilityReference("aleco");
+    expect(reference.mappedFeeders.size).toBe(0);
+    expect(reference.barangays.some((b) => b.pcode === "0500503002")).toBe(
+      true,
+    );
+
+    const match = matchAdvisory(reference, alecoAdvisory());
+    expect(match?.complete).toBe(true);
+    expect(pcodesOf(match).sort()).toEqual(["0500503002", "0500503003"]);
+  });
+
+  it("places an ALECO advisory on its barangays by rules", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([alecoAdvisory()]);
+    const overlay = new OverlayService({ store, clock });
+
+    const [outage] = await overlay.getOverlay("this_week", "aleco");
+    expect(outage).toMatchObject({
+      key: "aleco:scheduled:1",
+      outageId: 1,
+      placedBy: "rules",
+    });
+    const pcodes = outage.municipalities.flatMap((municipality) =>
+      municipality.scope.kind === "included"
+        ? municipality.scope.barangays.map((b) => b.pcode)
+        : [],
+    );
+    expect(pcodes.sort()).toEqual(["0500503002", "0500503003"]);
+  });
+
+  it("serves ALECO barangays and an empty feeder report", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([alecoAdvisory()]);
+    const uptime = new UptimeService({ store, clock });
+
+    const barangays = await uptime.listBarangays("aleco");
+    expect(barangays.length).toBe(720);
+    expect(barangays.every((b) => b.pcode?.startsWith("05"))).toBe(true);
+    expect(barangays).toContainEqual({
+      id: 500503002,
+      name: "Alobo",
+      benecoName: "Alobo",
+      municipality: "Daraga",
+      pcode: "0500503002",
+      feeders: [],
+    });
+
+    const report = await uptime.getUptime("7d", "aleco");
+    expect(report.feeders).toEqual([]);
+    expect(report.pairs).toEqual([]);
+    expect(report.unmapped).toHaveLength(1);
+  });
+
+  it("scopes barangay uptime to the requested utility", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([alecoAdvisory()]);
+    const uptime = new UptimeService({ store, clock });
+
+    const aleco = await uptime.getBarangayUptime("24h", "0500503002", "aleco");
+    expect(aleco).not.toBeNull();
+    expect(aleco?.barangay.pcode).toBe("0500503002");
+    expect(aleco?.notices).toHaveLength(1);
+    expect(
+      await uptime.getBarangayUptime("24h", "1401101001", "aleco"),
+    ).toBeNull();
+  });
+
+  it("uses independent coverage starts per utility", async () => {
+    const store = new InMemoryOutageStore();
+    await store.extendCoverage(new Date("2026-12-01T00:00:00Z"), "beneco");
+    await store.extendCoverage(new Date("2026-12-20T00:00:00Z"), "aleco");
+    const uptime = new UptimeService({ store, clock });
+
+    expect((await uptime.getUptime("7d", "beneco")).coverageStart).toEqual(
+      new Date("2026-12-01T00:00:00Z"),
+    );
+    expect((await uptime.getUptime("7d", "aleco")).coverageStart).toEqual(
+      new Date("2026-12-20T00:00:00Z"),
+    );
+  });
+
+  it("returns an empty reference for an unknown utility", () => {
+    const reference = buildUtilityReference("unknown-coop", [
+      {
+        feeder: "FEEDER_03",
+        barangayId: 1,
+        barangay: "Asin",
+        municipality: "BAGUIO CITY",
+      },
+    ]);
+    expect(reference.barangays).toEqual([]);
+    expect(reference.mappedFeeders.size).toBe(0);
+    expect(reference.crosswalk.entries.size).toBe(0);
+  });
+});

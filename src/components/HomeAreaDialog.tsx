@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useSearch } from "@tanstack/react-router";
 import { Building2, MapPin, Search } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { listUptimeBarangays } from "#/outages/outage.functions.ts";
@@ -23,6 +23,7 @@ export default function HomeAreaDialog({
   description,
   error,
   onCloseAutoFocus,
+  utilityId,
 }: {
   /** Shown inline, e.g. when saving the choice failed. */
   error?: string;
@@ -31,15 +32,19 @@ export default function HomeAreaDialog({
   description?: string;
   open: boolean;
   changing?: boolean;
+  utilityId?: string;
   onChoose: (area: AreaChoice) => void;
   onSkip: () => void;
 }) {
   const id = useId();
   const [query, setQuery] = useState("");
   const onMap = useLocation({ select: (l) => l.pathname === "/map" });
+  const searchUtilityId = useSearch({ from: "__root__", select: (s) => s.u });
+  const activeUtilityId = utilityId ?? searchUtilityId;
   const barangays = useQuery({
-    queryKey: ["uptime-barangays"],
-    queryFn: () => listUptimeBarangays(),
+    queryKey: ["uptime-barangays", activeUtilityId],
+    queryFn: () =>
+      listUptimeBarangays({ data: { utilityId: activeUtilityId } }),
     staleTime: 60 * 60 * 1000,
     enabled: open,
   });
@@ -49,6 +54,8 @@ export default function HomeAreaDialog({
   );
   const matches = useMemo(() => findAreas(choices, query), [choices, query]);
   const loading = barangays.isPending;
+  const choose = (area: AreaChoice) =>
+    onChoose({ ...area, utilityId: activeUtilityId });
 
   return (
     <Dialog
@@ -87,13 +94,17 @@ export default function HomeAreaDialog({
             disabled={loading}
             value={query}
             placeholder={
-              loading ? "Loading areas…" : "Irisan, Bakun, La Trinidad…"
+              loading
+                ? "Loading areas…"
+                : activeUtilityId === "beneco"
+                  ? "Irisan, Bakun, La Trinidad…"
+                  : "Search barangays or municipalities…"
             }
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && matches[0]) {
                 e.preventDefault();
-                onChoose(matches[0]);
+                choose(matches[0]);
               }
             }}
             className="h-11 w-full rounded-lg border bg-background pl-9 pr-3 text-base outline-none transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
@@ -125,7 +136,7 @@ export default function HomeAreaDialog({
                   <li key={area.pcode}>
                     <button
                       type="button"
-                      onClick={() => onChoose(area)}
+                      onClick={() => choose(area)}
                       className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm transition hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                     >
                       {area.kind === "municipality" ? (

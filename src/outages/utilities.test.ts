@@ -28,7 +28,7 @@ describe("utility franchise registry", () => {
       id: "beneco",
       shortName: "BENECO",
       sourceType: "beneco-adms",
-      hasFeeders: true,
+      capabilities: { feeders: true, unscheduled: true },
       schedule: "*/5 * * * *",
       active: true,
     });

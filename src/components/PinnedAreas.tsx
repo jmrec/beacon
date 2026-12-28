@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useHydrated } from "@tanstack/react-router";
+import { Link, useHydrated, useSearch } from "@tanstack/react-router";
 import { MapPin, PinOff, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import HomeAreaDialog from "#/components/HomeAreaDialog.tsx";
 import {
   type HomeArea,
+  isAreaForUtility,
   MAX_PINNED_AREAS,
   pinArea,
   readPinnedAreas,
@@ -22,6 +23,7 @@ import {
 } from "#/outages/outage.functions.ts";
 import type { UptimeWindow } from "#/outages/uptime.ts";
 import { uptimeLabel } from "#/outages/uptime-format.ts";
+import { getUtility } from "#/outages/utilities";
 
 const LINK =
   "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline";
@@ -33,9 +35,14 @@ function mapLink(area: HomeArea): string {
 
 export default function PinnedAreas({ window }: { window: UptimeWindow }) {
   const hydrated = useHydrated();
-  const pins = usePinnedAreas();
+  const utilityId = useSearch({ from: "__root__", select: (s) => s.u });
+  const allPins = usePinnedAreas();
+  const pins = useMemo(
+    () => allPins.filter((area) => isAreaForUtility(area, utilityId)),
+    [allPins, utilityId],
+  );
   const [adding, setAdding] = useState(false);
-  const full = pins.length >= MAX_PINNED_AREAS;
+  const full = allPins.length >= MAX_PINNED_AREAS;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
@@ -155,7 +162,10 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
         }}
         onChoose={(area) => {
           const name = area.labels.primary;
-          const result = pinArea(area);
+          const result = pinArea({
+            ...area,
+            utilityId: area.utilityId ?? utilityId,
+          });
           if (result === "failed" || result === "full") {
             announce(setError, `Couldn't pin ${name}. Try again.`);
             return;
@@ -182,19 +192,25 @@ function PinnedRow({
   window: UptimeWindow;
 }) {
   const currentPcode = useHomeAreaPcode();
+  const utilityId = useSearch({ from: "__root__", select: (s) => s.u });
   // Same key as the current-area block, so the overlay is fetched once.
   const overlay = useQuery({
-    queryKey: ["outage-overlay", "today"],
-    queryFn: () => getOutageOverlay({ data: { period: "today" } }),
+    queryKey: ["outage-overlay", "today", utilityId],
+    queryFn: () => getOutageOverlay({ data: { period: "today", utilityId } }),
   });
   const isBarangay = areaLevelOf(area.pcode) === "barangay";
   const history = useQuery({
-    queryKey: ["barangay-uptime", window, area.pcode],
-    queryFn: () => getBarangayUptime({ data: { window, pcode: area.pcode } }),
+    queryKey: ["barangay-uptime", window, area.pcode, utilityId],
+    queryFn: () =>
+      getBarangayUptime({
+        data: { window, pcode: area.pcode, utilityId },
+      }),
     enabled: isBarangay,
   });
 
   const status = overlay.data ? areaStatus(overlay.data, area.pcode) : null;
+  const scheduledOnly =
+    getUtility(utilityId)?.capabilities.unscheduled === false;
   const statusText = overlay.isError
     ? "Status unavailable"
     : !status
@@ -203,7 +219,9 @@ function PinnedRow({
         ? "Outage now"
         : status.restored.length > 0
           ? "Restored"
-          : "No outage";
+          : scheduledOnly
+            ? "No scheduled outage"
+            : "No outage";
   const uptime = history.data?.uptimePct;
   const name = area.labels.primary;
   const fullName = [name, area.labels.secondary].filter(Boolean).join(", ");

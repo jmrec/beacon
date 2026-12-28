@@ -121,7 +121,7 @@ describe("AnalyticsService", () => {
       advisory({
         id: 1,
         utilityId: "aleco",
-        area: "Baguio City: Irisan",
+        area: "Daraga: Alobo",
         startsAt: at(8),
         endsAt: at(4),
       }),
@@ -142,7 +142,7 @@ describe("AnalyticsService", () => {
     expect(aleco.totals.downtimeHours).toBeCloseTo(4);
     expect(aleco.byFeeder).toMatchObject([{ feeder: "FEEDER_03", outages: 1 }]);
     expect(aleco.barangays).toMatchObject([
-      { pcode: "1430300050", outages: 1, downtimeHours: 4 },
+      { pcode: "0500503002", outages: 1, downtimeHours: 4 },
     ]);
   });
 

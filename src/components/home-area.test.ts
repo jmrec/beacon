@@ -3,6 +3,8 @@ import {
   areaChoices,
   canBeHomeArea,
   findAreas,
+  homeAreaUtilityId,
+  isAreaForUtility,
   MAX_PINNED_AREAS,
   parsePinnedAreas,
   pinArea,
@@ -72,6 +74,31 @@ describe("home area", () => {
       }),
     );
     expect(readHomeArea()?.pcode).toBe("1430300000");
+  });
+
+  it("defaults legacy entries to BENECO and checks the utility", () => {
+    expect(homeAreaUtilityId(gambang)).toBe("beneco");
+    expect(isAreaForUtility(gambang, "beneco")).toBe(true);
+    expect(isAreaForUtility(gambang, "aleco")).toBe(false);
+
+    const alecoArea = {
+      pcode: "0500501000",
+      labels: { primary: "Bacacay" },
+      utilityId: "aleco",
+    };
+    expect(homeAreaUtilityId(alecoArea)).toBe("aleco");
+    expect(isAreaForUtility(alecoArea, "aleco")).toBe(true);
+    expect(isAreaForUtility(alecoArea, "beneco")).toBe(false);
+  });
+
+  it("keeps the utility with a saved area", () => {
+    const alecoArea = {
+      pcode: "0500501000",
+      labels: { primary: "Bacacay" },
+      utilityId: "aleco",
+    };
+    saveHomeArea(alecoArea);
+    expect(readHomeArea()).toEqual(alecoArea);
   });
 });
 
@@ -166,6 +193,22 @@ describe("pinned areas", () => {
     expect(
       pinArea({ pcode: "1401100000", labels: { primary: "Province" } }),
     ).toBe("failed");
+  });
+
+  it("stores the utility with pins and preserves other utilities when unpinning", () => {
+    const aling = {
+      pcode: "0500501000",
+      labels: { primary: "Bacacay" },
+      utilityId: "aleco",
+    };
+    expect(pinArea({ ...gambang, utilityId: "beneco" })).toBe("added");
+    expect(pinArea(aling)).toBe("added");
+    expect(readPinnedAreas()).toEqual([
+      { ...gambang, utilityId: "beneco" },
+      aling,
+    ]);
+    expect(unpinArea(aling.pcode)).toBe(true);
+    expect(readPinnedAreas()).toEqual([{ ...gambang, utilityId: "beneco" }]);
   });
 });
 

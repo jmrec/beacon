@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, MapPin } from "lucide-react";
 import { useState } from "react";
 import HomeAreaDialog from "./HomeAreaDialog.tsx";
@@ -16,6 +16,7 @@ const CHIP = "min-w-0 max-w-40 cursor-pointer gap-1 text-xs lg:max-w-56";
 
 export default function HomeAreaChip() {
   const home = useHomeArea();
+  const { u } = useSearch({ from: "__root__" });
   const navigate = useNavigate();
   const [choosing, setChoosing] = useState(false);
 
@@ -82,7 +83,7 @@ export default function HomeAreaChip() {
         open={choosing}
         changing
         onChoose={(area) => {
-          saveHomeArea(area);
+          saveHomeArea({ ...area, utilityId: area.utilityId ?? u });
           setChoosing(false);
           if (onMap) showHomeArea();
         }}

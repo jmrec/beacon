@@ -28,7 +28,9 @@ model {
       technology "React 19 · TanStack Router · TanStack Query · MapLibre GL · AG Grid · Tailwind/shadcn"
       description '''
         Browser client. The map shades admin boundaries by pcode; the list
-        shows advisories by period and status. Both share the selected period.
+        shows advisories by period and status. Both share the selected period
+        and utility (`u`, default `beneco`), kept in the URL and sent to the
+        server functions.
       '''
 
       map = component "Outage map" {
@@ -36,7 +38,9 @@ model {
         description '''
           `/map`; `/` forwards older `/?v=` and `/?f=` links here.
           Shades affected barangays, cities, and provinces; hosts the area
-          sheet and the legend. Fits the view to an outage's areas from
+          sheet and the legend. Max-bounds cover the Philippines and the view
+          fits the selected utility's municipality bounds (`boundsForUtility`)
+          when the utility changes. Fits the view to an outage's areas from
           `area-bounds.json`, built from the boundary tiles by
           `pnpm build:area-bounds`. Outlines the user's current area with a
           dashed line and zooms to it on open (a setting); the current area is
@@ -146,16 +150,17 @@ model {
 
       periodStore = component "Period selector" {
         technology "URL search param · TanStack Router"
-        description "today / this_week / last_week, kept in the URL and shared by the map and the list."
+        description "today / this_week / last_week and utility `u` (BENECO / ALECO), kept in the URL and shared across the header, map, list and pages."
       }
     }
 
     server = container "Server" {
       technology "TanStack Start server functions · Nitro"
       description '''
-        Server-side data access. A Nitro plugin starts the poller at boot;
-        server functions serve the map overlay, the uptime report, and the
-        normalized outage feed.
+        Server-side data access. A Nitro plugin starts one poller per active
+        utility at boot; server functions serve the map overlay, the uptime
+        report, and the normalized outage feed, each accepting an optional
+        `utilityId` (default BENECO).
       '''
 
       feed = component "Outage feed service" {
@@ -171,14 +176,15 @@ model {
       }
 
       providers = component "Outage providers" {
-        #dormant
         description '''
-          Provider seam for other electric cooperatives. The list and the map
-          no longer use it; the poller's advisory client replaced it for
-          BENECO. The brownoutba.com adapter backs the ALECO pilot utility.
+          Provider adapters for other electric cooperatives. The
+          brownoutba.com adapter backs the active ALECO utility; the legacy
+          BENECO provider is unused since the poller's advisory client and
+          mapping client replaced it.
         '''
 
         beneco = component "BENECO adapter" {
+          #dormant
           technology "up-fetch · Zod"
           description '''
             Fetches wballoutages.php and wbscheduledoutages.php, strips HTML,
@@ -187,7 +193,6 @@ model {
         }
 
         brownoutba = component "brownoutba.com adapter" {
-          #dormant
           technology "fetch · cheerio"
           description '''
             `src/providers/brownoutba`. Fetches the brownoutba.com advisories
@@ -195,7 +200,7 @@ model {
             `section#provider-aleco`), and parses each advisory card's
             municipality, barangays, PHT time window and reason into a
             scheduled `Advisory` with a deterministic id. Pure parser, no
-            network; the client is an `AdvisorySource` for the ALECO pilot.
+            network; the client is an `AdvisorySource` for ALECO.
           '''
         }
       }
@@ -203,6 +208,12 @@ model {
       poller = component "Poller" {
         technology "croner · one poll at a time"
         description '''
+          `src/outages/composition.ts` builds one poller per active utility in
+          `src/data/utilities.json` and starts them together, stopping them
+          cleanly on close; one utility's failure does not block another.
+          `beneco-adms` utilities use the advisory and mapping clients; the
+          `brownoutba` utility uses `BrownoutbaClient` with `this_week` only
+          and no mapping.
           Runs per utility. Uses croner with the utility's cron expression
           (default `*/5 * * * *`) in Asia/Manila with overrun protection;
           an explicit `intervalMs` still uses the interval loop. Fetches the
@@ -250,7 +261,8 @@ model {
       overlayFn = component "Map overlay" {
         technology "server function"
         description '''
-          `getOutageOverlay({ period })`: one entry per advisory, with
+          `getOutageOverlay({ period, utilityId? })`: one entry per advisory,
+          with
           `placedBy`. When the feeder is mapped and the code area matcher
           (`src/outages/areas/`, run on each read) understands the whole area
           text, only the named barangays with their scope (`rules`). Otherwise
@@ -268,11 +280,13 @@ model {
       uptimeFn = component "Uptime" {
         technology "server function"
         description '''
-          `getUptime({ window })`: bars per feeder (powered, outage, no data),
+          `getUptime({ window, utilityId? })`: bars per feeder (powered,
+          outage, no data; empty for non-feeder utilities),
           uptime % excluding no data, the pair list, unmapped outages, and
-          upcoming planned outages. `getBarangayUptime({ window, pcode })`:
+          upcoming planned outages. `getBarangayUptime({ window, pcode, utilityId? })`:
           one barangay's bars, judging each notice with the code area matcher
-          (names it, unclear, or elsewhere). `listUptimeBarangays()`: each
+          (names it, unclear, or elsewhere). Coverage start is tracked per
+          utility. `listUptimeBarangays()`: each
           barangay once with its pcode and feeders, for the search.
         '''
       }
@@ -280,7 +294,8 @@ model {
       analyticsFn = component "Outage analytics" {
         technology "server function"
         description '''
-          `getOutageAnalytics({ window })` (7d, 30d, 90d, Manila days): totals
+          `getOutageAnalytics({ window, utilityId? })` (7d, 30d, 90d, Manila
+          days): totals
           (counts, downtime and customer-outage hours, median and p90
           unscheduled duration), per barangay and municipality downtime
           (merged intervals, for the choropleth), daily series, hour-of-day
@@ -397,7 +412,7 @@ model {
         utility_id, indexed by utility_id and time), `area_resolutions` (saved
         AI answers keyed by a hash of feeder and area text), `cause_categories`
         (the category the AI gave each cause wording; editable by hand), and `meta` (pairs
-        refresh time, coverage start). Existing rows default to utility_id
+        refresh time, per-utility coverage start). Existing rows default to utility_id
         'beneco' and migrate in place without data loss. The utility franchise
         registry (`src/data/utilities.json`, validated by
         `src/outages/utilities.ts`) defines each utility's PSGC
@@ -434,8 +449,8 @@ model {
     description '''
       Public advisories page at brownoutba.com/advisories grouped by
       electric cooperative (`section#provider-<slug>`), with municipality,
-      barangays, PHT time window and reason per card. Used by the ALECO pilot
-      provider through the brownoutba.com adapter.
+      barangays, PHT time window and reason per card. Used by the active
+      ALECO utility through the brownoutba.com adapter.
     '''
   }
 
@@ -567,11 +582,9 @@ model {
   }
 
   beacon.server.providers.brownoutba -> brownoutbaApi "GET /advisories" {
-    #dormant
     technology "HTTPS/HTML · cheerio"
   }
-  beacon.server.poller -> beacon.server.providers.brownoutba "poll ALECO when enabled" {
-    #dormant
+  beacon.server.poller -> beacon.server.providers.brownoutba "poll ALECO" {
     technology "AdvisorySource"
   }
 
@@ -621,7 +634,7 @@ model {
 
   user -> beacon "uses" { #overview }
   beacon -> benecoPublicApi "fetches advisories" { #overview }
-  beacon -> brownoutbaApi "fetches ALECO advisories (pilot)" { #overview }
+  beacon -> brownoutbaApi "fetches ALECO advisories" { #overview }
   beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon -> boundaryTiles "loads admin boundaries" { #overview }
   beacon -> basemap "loads basemap style" { #overview }
