@@ -169,7 +169,7 @@ function MapCell({ data }: { data?: OutageRow }) {
     <Link
       to="/map"
       search={outageMapSearch(data)}
-      aria-label={`View ${data.feeder} outage on the map`}
+      aria-label={`View ${data.feeder.trim() || data.area} outage on the map`}
       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
     >
       <MapPin className="size-3.5" />
@@ -194,75 +194,83 @@ function dateColumn(
   };
 }
 
-const colDefs: ColDef<OutageRow>[] = [
-  {
-    field: "type",
-    headerName: "Type",
-    width: 140,
-    filter: true,
-    filterParams: {
-      buttons: ["reset"],
+function buildColDefs(showFeeder: boolean): ColDef<OutageRow>[] {
+  const columns: ColDef<OutageRow>[] = [
+    {
+      field: "type",
+      headerName: "Type",
+      width: 140,
+      filter: true,
+      filterParams: {
+        buttons: ["reset"],
+      },
+      cellRenderer: TypeCell,
     },
-    cellRenderer: TypeCell,
-  },
-  {
-    field: "feeder",
-    headerName: "Feeder",
-    flex: 1,
-    filter: true,
-    filterParams: {
-      buttons: ["reset"],
+  ];
+  if (showFeeder) {
+    columns.push({
+      field: "feeder",
+      headerName: "Feeder",
+      flex: 1,
+      filter: true,
+      filterParams: {
+        buttons: ["reset"],
+      },
+      minWidth: 120,
+      valueFormatter: (p) => p.value?.trim() || "—",
+    });
+  }
+  columns.push(
+    {
+      field: "area",
+      headerName: "Area",
+      flex: 2,
+      filter: true,
+      filterParams: { buttons: ["reset"] },
+      minWidth: 200,
     },
-    minWidth: 120,
-  },
-  {
-    field: "area",
-    headerName: "Area",
-    flex: 2,
-    filter: true,
-    filterParams: { buttons: ["reset"] },
-    minWidth: 200,
-  },
-  {
-    field: "purpose",
-    headerName: "Cause / Purpose",
-    flex: 1.5,
-    filter: true,
-    filterParams: { buttons: ["reset"] },
-    minWidth: 180,
-  },
-  dateColumn("start", "Start"),
-  dateColumn("end", "End"),
-  {
-    field: "status",
-    headerName: "Status",
-    width: 180,
-    minWidth: 170,
-    filter: true,
-    filterParams: {
-      buttons: ["reset"],
+    {
+      field: "purpose",
+      headerName: "Cause / Purpose",
+      flex: 1.5,
+      filter: true,
+      filterParams: { buttons: ["reset"] },
+      minWidth: 180,
     },
-    cellRenderer: StatusCell,
-  },
-  {
-    field: "consumers",
-    headerName: "Consumers",
-    width: 120,
-    filter: true,
-    filterParams: {
-      buttons: ["reset"],
+    dateColumn("start", "Start"),
+    dateColumn("end", "End"),
+    {
+      field: "status",
+      headerName: "Status",
+      width: 180,
+      minWidth: 170,
+      filter: true,
+      filterParams: {
+        buttons: ["reset"],
+      },
+      cellRenderer: StatusCell,
     },
-    valueFormatter: (p) => (p.value ? Number(p.value).toLocaleString() : ""),
-  },
-  {
-    colId: "map",
-    headerName: "",
-    width: 90,
-    sortable: false,
-    resizable: false,
-    cellRenderer: MapCell,
-  },
-];
+    {
+      field: "consumers",
+      headerName: "Consumers",
+      width: 120,
+      filter: true,
+      filterParams: {
+        buttons: ["reset"],
+      },
+      valueFormatter: (p) => (p.value ? Number(p.value).toLocaleString() : ""),
+    },
+    {
+      colId: "map",
+      headerName: "",
+      width: 90,
+      sortable: false,
+      resizable: false,
+      cellRenderer: MapCell,
+    },
+  );
+  return columns;
+}
 
 export default function OutageList() {
   const { period } = useSearch({ from: "__root__" });
@@ -284,6 +292,11 @@ export default function OutageList() {
     if (!data) return EMPTY_ROWS;
     return [...data.unscheduled.map(toRow), ...data.scheduled.map(toRow)];
   }, [data]);
+
+  const columnDefs = useMemo(
+    () => buildColDefs(rows.some((r) => r.feeder.trim() !== "")),
+    [rows],
+  );
 
   const statusOptions = useMemo(
     () => STATUS_ORDER.filter((k) => rows.some((r) => r.status === k)),
@@ -441,7 +454,7 @@ export default function OutageList() {
                 <AgGridReact
                   theme={gridTheme}
                   rowData={viewRows}
-                  columnDefs={colDefs}
+                  columnDefs={columnDefs}
                   defaultColDef={defaultColDef}
                   quickFilterText={search}
                   rowClass="cursor-pointer"
@@ -484,7 +497,7 @@ function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
             <Link
               to="/map"
               search={outageMapSearch(row)}
-              aria-label={`View ${row.feeder} outage on the map`}
+              aria-label={`View ${row.feeder.trim() || row.area} outage on the map`}
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
             >
               <MapPin className="size-3.5" aria-hidden="true" />
@@ -492,9 +505,11 @@ function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
             </Link>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold text-[var(--sea-ink)]">
-              {row.feeder}
-            </span>
+            {row.feeder.trim() && (
+              <span className="text-sm font-semibold text-[var(--sea-ink)]">
+                {row.feeder}
+              </span>
+            )}
             <span className="break-words text-sm text-[var(--sea-ink)]">
               {row.area}
             </span>

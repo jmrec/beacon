@@ -339,7 +339,8 @@ export default function AreaSheet({
         o.outageId === node.outageId &&
         (node.scheduled ? o.kind === "scheduled" : o.kind === "unscheduled"),
     );
-    if (row) return detailOf(row, feed)?.feeder || `Outage #${node.outageId}`;
+    if (row)
+      return detailOf(row, feed)?.feeder.trim() || `Outage #${node.outageId}`;
     return `Outage #${node.outageId}`;
   };
 
@@ -420,7 +421,7 @@ export default function AreaSheet({
       ? top.labels.primary
       : top?.kind === "feeders"
         ? "Feeders"
-        : detail?.feeder ||
+        : detail?.feeder.trim() ||
           (top?.kind === "outage" ? `Outage #${top.outageId}` : "");
   const subtitle =
     top?.kind === "area"
@@ -651,7 +652,7 @@ export default function AreaSheet({
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">
-                    {detail?.feeder || `Outage #${outageFocus.outageId}`}
+                    {detail?.feeder.trim() || `Outage #${outageFocus.outageId}`}
                   </p>
                   {status && (
                     <Badge variant="secondary" className={STATUS_TONE[status]}>

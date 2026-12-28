@@ -135,11 +135,12 @@ model {
         technology "TanStack Router · React Query"
         description '''
           `/dev/resolver`, dev builds only. Stored notices with the rules'
-          reading, unread names, saved AI answer and merge. Playground runs
-          one text through the rules and optionally the AI with a chosen
-          model, without saving. "Check answer" opens an editor on the
-          answer shown (municipality and barangay scopes, sitios) and saves
-          it, as is or fixed, as a golden record.
+          reading, unread names, saved AI answer, pending-review filter for
+          held low-confidence matches, and a "Suggest alias" GitHub issue/edit
+          link. Playground runs one text through the rules and optionally the
+          AI with a chosen model, without saving. "Check answer" opens an
+          editor on the answer shown (municipality and barangay scopes,
+          sitios) and saves it, as is or fixed, as a golden record.
         '''
       }
 

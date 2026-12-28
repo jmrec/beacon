@@ -413,6 +413,7 @@ function ReliabilitySection({
     queryFn: () => getUptime({ data: { window } }),
   });
   const ranked = report.data ? leastReliable(report.data.feeders) : [];
+  if (report.data && report.data.feeders.length === 0) return null;
 
   return (
     <section

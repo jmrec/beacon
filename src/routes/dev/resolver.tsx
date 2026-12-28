@@ -10,6 +10,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "#/components/ui/tabs.tsx";
+import { buildAliasSuggestionUrl } from "#/outages/areas/alias-pr.ts";
 import type { Gazetteer } from "#/outages/areas/matcher.ts";
 import {
   deleteGoldenRecord,
@@ -243,6 +244,26 @@ function Notice({
         >
           Try in playground
         </button>
+        {(notice.heldForReview.length > 0 ||
+          (notice.rules?.unread.length ?? 0) > 0) && (
+          <a
+            href={buildAliasSuggestionUrl({
+              area: advisory.area,
+              mentions: [
+                ...new Set([
+                  ...notice.heldForReview,
+                  ...(notice.rules?.unread ?? []),
+                ]),
+              ],
+              feeder: advisory.feeder ?? advisory.feederRaw,
+            })}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold underline"
+          >
+            Suggest alias
+          </a>
+        )}
       </header>
       <p className="text-sm">{advisory.area}</p>
       <Chips label="Unread" items={rules?.unread ?? []} />
