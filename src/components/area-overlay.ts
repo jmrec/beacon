@@ -1,3 +1,4 @@
+import { pcodeAtLevel } from "#/lib/psgc.ts";
 import type { AreaResolutionOutcome, Pcode } from "#/resolver/area-types.ts";
 
 /**
@@ -34,17 +35,6 @@ function bump(map: CountMap, pcode: Pcode, key: keyof PcodeTally, by = 1) {
   map.set(pcode, entry);
 }
 
-const ADM2_PCODE_LEN = 7; // province
-const ADM3_PCODE_LEN = 9; // city / municipality
-const ADM4_PCODE_LEN = 12; // barangay
-
-function prefixPcode(
-  pcode: string | undefined,
-  length: number,
-): string | undefined {
-  return pcode && pcode.length >= length ? pcode.slice(0, length) : undefined;
-}
-
 export function aggregateOverlay(outages: readonly AreaOverlayOutage[]): {
   counts: AreaOverlayCounts;
   partial: AreaOverlayPartial;
@@ -67,9 +57,9 @@ export function aggregateOverlay(outages: readonly AreaOverlayOutage[]): {
     for (const mun of outage.municipalities) {
       if (mun.scope.kind === "included") {
         for (const b of mun.scope.barangays) {
-          const bp = prefixPcode(b.pcode, ADM4_PCODE_LEN);
-          const cp = bp && prefixPcode(bp, ADM3_PCODE_LEN);
-          const pp = bp && prefixPcode(bp, ADM2_PCODE_LEN);
+          const bp = pcodeAtLevel(b.pcode, "barangay");
+          const cp = pcodeAtLevel(b.pcode, "city");
+          const pp = pcodeAtLevel(b.pcode, "province");
           if (bp) {
             bump(barangay, bp, tallyKey);
             if (b.scope.kind === "whole") wholeBarangay.add(bp);
@@ -78,8 +68,8 @@ export function aggregateOverlay(outages: readonly AreaOverlayOutage[]): {
           if (pp) bump(province, pp, tallyKey);
         }
       } else {
-        const cp = prefixPcode(mun.pcode, ADM3_PCODE_LEN);
-        const pp = cp && prefixPcode(cp, ADM2_PCODE_LEN);
+        const cp = pcodeAtLevel(mun.pcode, "city");
+        const pp = pcodeAtLevel(mun.pcode, "province");
         if (cp) {
           bump(city, cp, tallyKey);
           if (mun.scope.kind === "whole") wholeCity.add(cp);

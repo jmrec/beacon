@@ -9,18 +9,18 @@ const gazetteer: Gazetteer = {
     {
       id: 1401102,
       name: "Baguio City",
-      pcode: "PH1401102",
+      pcode: "1430300000",
       barangays: [
         {
           id: 14,
           name: "Asin Road",
-          pcode: "PH1401102002",
+          pcode: "1430300002",
           feeders: ["FEEDER_03"],
         },
         {
           id: 15,
           name: "Irisan",
-          pcode: "PH1401102050",
+          pcode: "1430300050",
           feeders: ["FEEDER_04"],
         },
       ],
@@ -28,12 +28,12 @@ const gazetteer: Gazetteer = {
     {
       id: 1401103,
       name: "La Trinidad",
-      pcode: "PH1401103",
+      pcode: "1401103000",
       barangays: [
         {
           id: 20,
           name: "Poblacion",
-          pcode: "PH1401103001",
+          pcode: "1401103001",
           feeders: ["FEEDER_03"],
         },
       ],
@@ -55,7 +55,7 @@ const baguio = (
     {
       id: 1401102,
       name: "baguio",
-      pcode: "PH1401102",
+      pcode: "1430300000",
       confidence: "high",
       scope: {
         kind,
@@ -75,7 +75,7 @@ const asin = {
   id: 14,
   name: "asin",
   mention: "Asin Road",
-  pcode: "PH1401102002",
+  pcode: "1430300002",
 };
 
 describe("checkResolution", () => {
@@ -192,9 +192,7 @@ describe("checkResolution", () => {
   });
 
   it("passes an answer saved before mentions existed, and it still merges", () => {
-    const saved = baguio([
-      { id: 14, name: "Asin Road", pcode: "PH1401102002" },
-    ]);
+    const saved = baguio([{ id: 14, name: "Asin Road", pcode: "1430300002" }]);
     const { resolution, failures } = checkResolution(saved, gazetteer, task);
     expect(failures).toEqual([]);
     const merged = mergeResolutions(
@@ -246,7 +244,7 @@ describe("whole-municipality grounding", () => {
   it("rejects a whole municipality the notice never names", () => {
     const { resolution, failures } = checkResolution(
       {
-        municipalities: [whole(1401103, "La Trinidad", "PH1401103")],
+        municipalities: [whole(1401103, "La Trinidad", "1401103000")],
         unresolved: [],
       },
       gazetteer,
@@ -260,7 +258,7 @@ describe("whole-municipality grounding", () => {
   it("rejects a named municipality the feeder does not serve", () => {
     const { resolution, failures } = checkResolution(
       {
-        municipalities: [whole(1401103, "La Trinidad", "PH1401103")],
+        municipalities: [whole(1401103, "La Trinidad", "1401103000")],
         unresolved: [],
       },
       gazetteer,
@@ -273,7 +271,7 @@ describe("whole-municipality grounding", () => {
   it("accepts a named municipality on a matching feeder", () => {
     const { resolution, failures } = checkResolution(
       {
-        municipalities: [whole(1401103, "La Trinidad", "PH1401103")],
+        municipalities: [whole(1401103, "La Trinidad", "1401103000")],
         unresolved: [],
       },
       gazetteer,
@@ -287,7 +285,7 @@ describe("whole-municipality grounding", () => {
     const excluded = {
       id: 1401102,
       name: "Baguio City",
-      pcode: "PH1401102",
+      pcode: "1430300000",
       confidence: "high" as const,
       scope: {
         kind: "excluded" as const,

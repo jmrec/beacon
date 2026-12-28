@@ -3,8 +3,8 @@ import type { FeederUptime } from "#/outages/uptime.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import { areaStatus, leastReliable, summaryWindow } from "./summary.ts";
 
-const IRISAN = "PH1411102016";
-const BAGUIO = "PH141110200";
+const IRISAN = "1430300050";
+const BAGUIO = "1430300000";
 
 function outage(
   id: number,
@@ -79,7 +79,7 @@ describe("areaStatus", () => {
   it("finds nothing for another area", () => {
     const status = areaStatus(
       [outage(1, { ongoing: true, resolvedRecently: false })],
-      "PH1411102099",
+      "1430300099",
     );
     expect(status).toEqual({ ongoing: [], restored: [] });
   });

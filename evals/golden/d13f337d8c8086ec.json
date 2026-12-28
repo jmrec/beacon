@@ -10,7 +10,7 @@
       {
         "id": 1401105,
         "name": "Buguias",
-        "pcode": "PH1401105",
+        "pcode": "1401105000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 167,
               "name": "Sebang",
-              "pcode": "PH1401105016",
+              "pcode": "1401105016",
               "confidence": "high",
               "scope": {
                 "kind": "included",

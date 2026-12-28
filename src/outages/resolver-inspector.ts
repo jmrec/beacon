@@ -11,6 +11,7 @@ import type { Advisory, AdvisoryKind } from "./advisory/types.ts";
 import { fallbackTask } from "./area-fallback.ts";
 import { matchAdvisory, ReferenceCache } from "./areas/reach.ts";
 import { periodRange } from "./periods.ts";
+import { gateAiResolution } from "./placement.ts";
 import type { OutageStore, PairSet } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
 
@@ -39,8 +40,12 @@ export class ResolverInspector {
     );
     const notices = steps.map((step) => {
       const answer = step.task ? saved.get(step.task.key) : undefined;
-      const merged = answer
-        ? mergeResolutions(step.rules?.resolution ?? EMPTY, answer.resolution)
+      const gate = answer ? gateAiResolution(answer.resolution) : null;
+      const merged = gate
+        ? mergeResolutions(step.rules?.resolution ?? EMPTY, {
+            ...gate.accepted,
+            unresolved: [...gate.accepted.unresolved, ...gate.held],
+          })
         : null;
       const placedBy: PlacedBy | "nothing" = step.rules?.complete
         ? "rules"
@@ -49,7 +54,13 @@ export class ResolverInspector {
           : step.feederMapped
             ? "feeder"
             : "nothing";
-      return { ...step, saved: answer ?? null, merged, placedBy };
+      return {
+        ...step,
+        saved: answer ?? null,
+        merged,
+        placedBy,
+        heldForReview: gate?.held ?? [],
+      };
     });
     notices.sort(
       (a, b) =>
@@ -134,11 +145,17 @@ export class ResolverInspector {
     try {
       const answer = await resolve(task, gazetteer, { model });
       const checked = answer.resolution;
+      const gate = gateAiResolution(checked);
+      const merged = mergeResolutions(rules, {
+        ...gate.accepted,
+        unresolved: [...gate.accepted.unresolved, ...gate.held],
+      });
       return {
         ok: true as const,
         model: active,
         checked,
-        merged: mergeResolutions(rules, checked),
+        merged,
+        heldForReview: gate.held,
         answered: answer.answered,
         failures: answer.failures,
         metrics: answer.metrics,

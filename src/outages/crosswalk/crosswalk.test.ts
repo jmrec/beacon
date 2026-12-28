@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pcodeAtLevel } from "../../lib/psgc.ts";
 import mappingFixture from "../adms/fixtures/barangay-mapping.json";
 import { type BenecoBarangay, buildCrosswalk } from "./crosswalk.ts";
 import tiles from "./tile-barangays.json";
@@ -18,9 +19,9 @@ describe("buildCrosswalk", () => {
   });
 
   it("pins renamed and merged barangays to their tile", () => {
-    expect(entries.get(20)?.pcode).toBe("PH1401102005");
-    expect(entries.get(236)?.pcode).toBe("PH1401111009");
-    expect(entries.get(121)?.pcode).toBe("PH1401102107");
+    expect(entries.get(20)?.pcode).toBe("1430300005");
+    expect(entries.get(236)?.pcode).toBe("1401111009");
+    expect(entries.get(121)?.pcode).toBe("1430300107");
   });
 
   it("never assigns one tile to two BENECO barangays outside the known pairs", () => {
@@ -35,10 +36,11 @@ describe("buildCrosswalk", () => {
   it("derives city and province pcodes", () => {
     const asin = entries.get(14);
     expect(asin).toMatchObject({ barangay: "Asin Road", city: "Baguio City" });
-    expect(asin?.pcode).toHaveLength(12);
-    expect(asin?.cityPcode).toHaveLength(9);
-    expect(asin?.provincePcode).toHaveLength(7);
-    expect(asin?.pcode.startsWith(asin?.cityPcode ?? "?")).toBe(true);
+    expect(asin?.pcode).toHaveLength(10);
+    expect(asin?.cityPcode).toHaveLength(10);
+    expect(asin?.provincePcode).toHaveLength(10);
+    expect(pcodeAtLevel(asin?.pcode, "city")).toBe(asin?.cityPcode);
+    expect(asin?.provincePcode).toBe("1401100000");
   });
 
   it("matches word-order and abbreviation differences by name", () => {

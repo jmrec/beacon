@@ -7,6 +7,7 @@ import { useHomeArea } from "#/components/home-area.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
 import UptimeStrip from "#/components/UptimeStrip.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { normalizeLegacyPcode } from "#/lib/psgc.ts";
 import {
   getBarangayUptime,
   listUptimeBarangays,
@@ -34,7 +35,14 @@ const WINDOWS: { value: UptimeWindow; label: string; span: string }[] = [
 const DEFAULT_WINDOW: UptimeWindow = "7d";
 
 const searchSchema = z.object({
-  b: z.string().optional().catch(undefined),
+  b: z
+    .union([
+      z.string(),
+      z.number().transform((n) => String(Math.trunc(n)).padStart(10, "0")),
+    ])
+    .optional()
+    .transform((v) => normalizeLegacyPcode(v))
+    .catch(undefined),
   w: z.enum(["24h", "7d", "30d", "90d"]).optional().catch(undefined),
 });
 

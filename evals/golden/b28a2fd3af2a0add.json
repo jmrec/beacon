@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 113,
               "name": "San Vicente",
-              "pcode": "PH1401102099",
+              "pcode": "1430300099",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

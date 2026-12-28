@@ -10,7 +10,7 @@
       {
         "id": 1401110,
         "name": "La Trinidad",
-        "pcode": "PH1401110",
+        "pcode": "1401110000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 221,
               "name": "Pico",
-              "pcode": "PH1401110011",
+              "pcode": "1401110011",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -35,7 +35,7 @@
             {
               "id": 223,
               "name": "Puguis",
-              "pcode": "PH1401110013",
+              "pcode": "1401110013",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -52,7 +52,7 @@
             {
               "id": 226,
               "name": "Wangal",
-              "pcode": "PH1401110016",
+              "pcode": "1401110016",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -65,7 +65,7 @@
             {
               "id": 222,
               "name": "Poblacion",
-              "pcode": "PH1401110012",
+              "pcode": "1401110012",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -77,7 +77,7 @@
             {
               "id": 218,
               "name": "Bineng",
-              "pcode": "PH1401110007",
+              "pcode": "1401110007",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -92,7 +92,7 @@
       {
         "id": 1401112,
         "name": "Sablan",
-        "pcode": "PH1401112",
+        "pcode": "1401112000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -100,7 +100,7 @@
             {
               "id": 242,
               "name": "Banengbeng",
-              "pcode": "PH1401112005",
+              "pcode": "1401112005",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -109,7 +109,7 @@
             {
               "id": 239,
               "name": "Bagong",
-              "pcode": "PH1401112002",
+              "pcode": "1401112002",
               "confidence": "high",
               "scope": {
                 "kind": "whole"

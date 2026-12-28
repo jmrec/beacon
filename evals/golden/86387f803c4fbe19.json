@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 119,
               "name": "Saint Joseph Village",
-              "pcode": "PH1401102110",
+              "pcode": "1430300110",
               "confidence": "high",
               "scope": {
                 "kind": "included",

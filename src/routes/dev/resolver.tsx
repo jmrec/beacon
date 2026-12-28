@@ -81,6 +81,7 @@ function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
   const [period, setPeriod] = useState<OutagePeriod>("today");
   const [unreadOnly, setUnreadOnly] = useState(true);
   const [uncheckedOnly, setUncheckedOnly] = useState(false);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const inspect = useServerFn(inspectResolver);
   const report = useQuery({
     queryKey: ["dev", "resolver", period],
@@ -100,7 +101,11 @@ function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
   const records = golden.data ?? {};
   const all = (report.data?.notices ?? []).filter((n) => !unreadOnly || n.task);
   const checked = all.filter((n) => records[n.key]).length;
-  const notices = all.filter((n) => !uncheckedOnly || !records[n.key]);
+  const notices = all.filter(
+    (n) =>
+      (!uncheckedOnly || !records[n.key]) &&
+      (!reviewOnly || n.heldForReview.length > 0),
+  );
 
   return (
     <div className="flex flex-col gap-4 pt-2">
@@ -130,6 +135,14 @@ function Notices({ onTry }: { onTry: (notice: InspectedNotice) => void }) {
             onChange={(e) => setUncheckedOnly(e.target.checked)}
           />
           Only unchecked
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={reviewOnly}
+            onChange={(e) => setReviewOnly(e.target.checked)}
+          />
+          Pending review
         </label>
         <span className="text-(--sea-ink-soft)">
           {notices.length} shown · {checked}/{all.length} checked ·{" "}
@@ -205,6 +218,12 @@ function Notice({
         </span>
         <Badge variant="outline">{advisory.feeder ?? advisory.feederRaw}</Badge>
         <Badge>placed by {notice.placedBy}</Badge>
+        {notice.heldForReview.length > 0 && (
+          <Badge variant="secondary">
+            Needs review ({notice.heldForReview.length}):{" "}
+            {notice.heldForReview.join(", ")}
+          </Badge>
+        )}
         {golden && (
           <Badge variant="secondary">
             golden · {golden.edited ? "fixed" : "accepted"}
@@ -367,6 +386,12 @@ function TryResult({ report }: { report: TryReport }) {
             <Step
               title={`After checks · ${ai.model} · ${ai.metrics.tokens} tokens · $${ai.metrics.cost.toFixed(5)} · ${(ai.durationMs / 1000).toFixed(1)}s`}
             >
+              {ai.heldForReview.length > 0 && (
+                <Badge variant="secondary">
+                  Needs review ({ai.heldForReview.length}):{" "}
+                  {ai.heldForReview.join(", ")}
+                </Badge>
+              )}
               <Resolution value={ai.checked} />
             </Step>
             <Step title="Merged">

@@ -10,7 +10,7 @@
       {
         "id": 1401114,
         "name": "Tublay",
-        "pcode": "PH1401114",
+        "pcode": "1401114000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 267,
               "name": "Tuel",
-              "pcode": "PH1401114008",
+              "pcode": "1401114008",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -33,7 +33,7 @@
       {
         "id": 1401110,
         "name": "La Trinidad",
-        "pcode": "PH1401110",
+        "pcode": "1401110000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -41,7 +41,7 @@
             {
               "id": 222,
               "name": "Poblacion",
-              "pcode": "PH1401110012",
+              "pcode": "1401110012",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -55,7 +55,7 @@
             {
               "id": 226,
               "name": "Wangal",
-              "pcode": "PH1401110016",
+              "pcode": "1401110016",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -69,7 +69,7 @@
             {
               "id": 218,
               "name": "Bineng",
-              "pcode": "PH1401110007",
+              "pcode": "1401110007",
               "confidence": "high",
               "scope": {
                 "kind": "partial"

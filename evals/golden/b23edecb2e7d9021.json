@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 17,
               "name": "BGH Compound",
-              "pcode": "PH1401102131",
+              "pcode": "1430300131",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -30,7 +30,7 @@
             {
               "id": 100,
               "name": "Phil-Am",
-              "pcode": "PH1401102152",
+              "pcode": "1430300152",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -39,7 +39,7 @@
             {
               "id": 67,
               "name": "Legarda-Burnham-Kisad",
-              "pcode": "PH1401102119",
+              "pcode": "1430300119",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -51,7 +51,7 @@
             {
               "id": 115,
               "name": "Session Road Area",
-              "pcode": "PH1401102106",
+              "pcode": "1430300106",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -64,7 +64,7 @@
             {
               "id": 90,
               "name": "Military Cut-off",
-              "pcode": "PH1401102071",
+              "pcode": "1430300071",
               "confidence": "high",
               "scope": {
                 "kind": "included",

@@ -2,6 +2,7 @@ import type {
   AreaOverlayOutage,
   PlacedBy,
 } from "../components/area-overlay.ts";
+import { normalizeLegacyPcode } from "../lib/psgc.ts";
 import type {
   AreaResolution,
   BarangayAffect,
@@ -18,6 +19,76 @@ import type { Crosswalk, CrosswalkEntry } from "./crosswalk/crosswalk.ts";
 import type { OutageStore } from "./store/types.ts";
 
 const numericId = (pcode: string) => Number(pcode.replace(/\D/g, ""));
+
+function normalizeResolutionPcodes(resolution: AreaResolution): AreaResolution {
+  return {
+    ...resolution,
+    municipalities: resolution.municipalities.map((municipality) => {
+      const scope = municipality.scope;
+      return {
+        ...municipality,
+        pcode: normalizeLegacyPcode(municipality.pcode),
+        scope:
+          scope.kind === "included" || scope.kind === "excluded"
+            ? {
+                ...scope,
+                barangays: scope.barangays.map((barangay) => ({
+                  ...barangay,
+                  pcode: normalizeLegacyPcode(barangay.pcode),
+                })) as [BarangayAffect, ...BarangayAffect[]],
+              }
+            : scope,
+      };
+    }),
+  };
+}
+
+export function gateAiResolution(resolution: AreaResolution): {
+  accepted: AreaResolution;
+  held: string[];
+} {
+  const normalized = normalizeResolutionPcodes(resolution);
+  const held: string[] = [];
+  const municipalities: MunicipalityAffect[] = [];
+  for (const municipality of normalized.municipalities) {
+    if (municipality.confidence === "low") {
+      const barangays =
+        municipality.scope.kind === "included" ||
+        municipality.scope.kind === "excluded"
+          ? municipality.scope.barangays
+          : [];
+      if (barangays.length === 0) held.push(municipality.name);
+      else for (const b of barangays) held.push(b.mention ?? b.name);
+      continue;
+    }
+    if (
+      municipality.scope.kind !== "included" &&
+      municipality.scope.kind !== "excluded"
+    ) {
+      municipalities.push(municipality);
+      continue;
+    }
+    const barangays = municipality.scope.barangays.filter((b) => {
+      if (b.confidence === "low") {
+        held.push(b.mention ?? b.name);
+        return false;
+      }
+      return true;
+    });
+    if (barangays.length === 0) continue;
+    municipalities.push({
+      ...municipality,
+      scope: {
+        kind: municipality.scope.kind,
+        barangays: barangays as [BarangayAffect, ...BarangayAffect[]],
+      },
+    });
+  }
+  return {
+    accepted: { municipalities, unresolved: [...normalized.unresolved] },
+    held,
+  };
+}
 
 /** Places each advisory on the map: code matcher first, then saved AI answers, then every barangay on its feeder. */
 export async function placeAdvisories(
@@ -47,6 +118,7 @@ export async function placeAdvisories(
       return fromResolution(advisory, match.resolution, flags, "rules");
     }
     const ai = aiKey ? saved.get(aiKey) : undefined;
+    let fallbackUnresolved: string[] = [];
     if (ai) {
       const rules = match?.resolution ?? {
         municipalities: [],
@@ -56,14 +128,18 @@ export async function placeAdvisories(
       // alias was added) are no longer unresolved. Keep any that overlap a
       // name still unread, so a reworded name is not dropped by mistake.
       const unread = match?.unexplained.map(normalizePlace);
+      const { accepted, held } = gateAiResolution(ai.resolution);
       const merged = mergeResolutions(rules, {
-        ...ai.resolution,
-        unresolved: unread
-          ? ai.resolution.unresolved.filter((name) => {
-              const n = normalizePlace(name);
-              return unread.some((u) => u.includes(n) || n.includes(u));
-            })
-          : ai.resolution.unresolved,
+        ...accepted,
+        unresolved: [
+          ...(unread
+            ? accepted.unresolved.filter((name) => {
+                const n = normalizePlace(name);
+                return unread.some((u) => u.includes(n) || n.includes(u));
+              })
+            : accepted.unresolved),
+          ...held,
+        ],
       });
       if (merged.municipalities.length > 0) {
         return {
@@ -71,12 +147,14 @@ export async function placeAdvisories(
           aiPcodes: aiAdded(rules, merged),
         };
       }
+      fallbackUnresolved = [...new Set([...merged.unresolved, ...held])];
     }
     return toOutcome(
       advisory,
       pairsByFeeder.get(advisory.feeder ?? "") ?? [],
       reference.crosswalk,
       flags,
+      fallbackUnresolved,
     );
   });
 }
@@ -156,6 +234,7 @@ function toOutcome(
   pairs: readonly FeederBarangayPair[],
   crosswalk: Crosswalk,
   flags: { ongoing: boolean; resolvedRecently: boolean },
+  extraUnresolved: readonly string[] = [],
 ): AreaOverlayOutage {
   const byCity = new Map<
     string,
@@ -183,6 +262,9 @@ function toOutcome(
     byCity.set(entry.cityPcode, group);
   }
   if (pairs.length === 0) unresolved.push(advisory.area || advisory.feederRaw);
+  for (const name of extraUnresolved) {
+    if (!unresolved.includes(name)) unresolved.push(name);
+  }
 
   const municipalities: MunicipalityAffect[] = [...byCity.values()].map(
     ({ entry, barangays }) => ({

@@ -10,7 +10,7 @@
       {
         "id": 1401106,
         "name": "Itogon",
-        "pcode": "PH1401106",
+        "pcode": "1401106000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 175,
               "name": "Ucab",
-              "pcode": "PH1401106008",
+              "pcode": "1401106008",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -41,7 +41,7 @@
             {
               "id": 172,
               "name": "Poblacion (Central)",
-              "pcode": "PH1401106005",
+              "pcode": "1401106005",
               "confidence": "high",
               "scope": {
                 "kind": "included",

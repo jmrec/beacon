@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 90,
               "name": "Military Cut-off",
-              "pcode": "PH1401102071",
+              "pcode": "1430300071",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -30,7 +30,7 @@
             {
               "id": 28,
               "name": "Camp 8",
-              "pcode": "PH1401102018",
+              "pcode": "1430300018",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -39,7 +39,7 @@
             {
               "id": 104,
               "name": "Poliwes",
-              "pcode": "PH1401102089",
+              "pcode": "1430300089",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -48,7 +48,7 @@
             {
               "id": 113,
               "name": "San Vicente",
-              "pcode": "PH1401102099",
+              "pcode": "1430300099",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -57,7 +57,7 @@
             {
               "id": 27,
               "name": "Camp 7",
-              "pcode": "PH1401102017",
+              "pcode": "1430300017",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -78,7 +78,7 @@
             {
               "id": 20,
               "name": "Bakakeng North",
-              "pcode": "PH1401102005",
+              "pcode": "1430300005",
               "confidence": "high",
               "scope": {
                 "kind": "included",

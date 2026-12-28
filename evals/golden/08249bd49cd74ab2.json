@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 43,
               "name": "Fairview Village",
-              "pcode": "PH1401102036",
+              "pcode": "1430300036",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

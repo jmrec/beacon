@@ -1,3 +1,4 @@
+import { psgcToTileId } from "#/lib/psgc.ts";
 import type {
   AreaStat,
   DailyStat,
@@ -40,12 +41,12 @@ export function choroplethExpression(
   pcodeKey: string,
   none = NONE,
 ): unknown[] | string {
-  const byColor = new Map<string, string[]>();
+  const byColor = new Map<string, number[]>();
   for (const s of stats) {
     const bin = binOf(s.downtimeHours, breaks);
     const color = bin < 0 ? undefined : ramp[Math.min(bin, ramp.length - 1)];
     if (!color) continue;
-    byColor.set(color, [...(byColor.get(color) ?? []), s.pcode]);
+    byColor.set(color, [...(byColor.get(color) ?? []), psgcToTileId(s.pcode)]);
   }
   if (byColor.size === 0) return none;
   return [

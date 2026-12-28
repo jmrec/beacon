@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 70,
               "name": "Loakan Proper",
-              "pcode": "PH1401102054",
+              "pcode": "1430300054",
               "confidence": "high",
               "scope": {
                 "kind": "included",

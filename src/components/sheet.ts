@@ -1,30 +1,15 @@
+import { type AreaLevel, areaLevelOfPsgc, pcodeAtLevel } from "#/lib/psgc.ts";
 import type {
   BarangayAffect,
   MunicipalityAffect,
 } from "#/resolver/area-types.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 
-export type AreaLevel = "barangay" | "city" | "province";
-
-export const PCODE_LEN: Record<AreaLevel, number> = {
-  province: 7,
-  city: 9,
-  barangay: 12,
-};
+export type { AreaLevel } from "#/lib/psgc.ts";
+export { pcodeAtLevel } from "#/lib/psgc.ts";
 
 export function areaLevelOf(pcode: string): AreaLevel | null {
-  if (pcode.length >= PCODE_LEN.barangay) return "barangay";
-  if (pcode.length >= PCODE_LEN.city) return "city";
-  if (pcode.length >= PCODE_LEN.province) return "province";
-  return null;
-}
-
-export function pcodeAtLevel(
-  pcode: string | undefined,
-  level: AreaLevel,
-): string | undefined {
-  const len = PCODE_LEN[level];
-  return pcode && pcode.length >= len ? pcode.slice(0, len) : undefined;
+  return areaLevelOfPsgc(pcode);
 }
 
 export interface AreaLabels {

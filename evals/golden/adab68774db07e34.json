@@ -10,7 +10,7 @@
       {
         "id": 1401110,
         "name": "La Trinidad",
-        "pcode": "PH1401110",
+        "pcode": "1401110000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 221,
               "name": "Pico",
-              "pcode": "PH1401110011",
+              "pcode": "1401110011",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

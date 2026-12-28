@@ -57,7 +57,11 @@ describe("ResolverInspector", () => {
     const { notices } = await inspector.inspect("today");
     const byId = new Map(notices.map((n) => [n.advisory.id, n]));
 
-    expect(byId.get(1)).toMatchObject({ placedBy: "rules", task: null });
+    expect(byId.get(1)).toMatchObject({
+      placedBy: "rules",
+      task: null,
+      heldForReview: [],
+    });
     expect(byId.get(2)).toMatchObject({
       placedBy: "feeder",
       saved: null,
@@ -102,6 +106,101 @@ describe("ResolverInspector", () => {
     expect(notice.placedBy).toBe("ai");
     expect(notice.saved).toMatchObject({ model: "test/model", cost: 0.001 });
     expect(notice.merged?.municipalities.length).toBeGreaterThan(0);
+    expect(notice.heldForReview).toEqual([]);
+  });
+
+  it("normalizes legacy PH14 pcodes in saved AI answers", async () => {
+    await store.upsertAdvisories([advisory({ id: 5, area: UNREAD_TEXT })]);
+    const ai: AreaResolution = {
+      municipalities: [
+        {
+          id: 1,
+          name: "Baguio City",
+          pcode: "PH1401102",
+          confidence: "high",
+          scope: {
+            kind: "included",
+            barangays: [
+              {
+                id: 14,
+                name: "Asin",
+                pcode: "PH1401102002",
+                confidence: "high",
+                scope: { kind: "whole" },
+              },
+            ],
+          },
+        },
+      ],
+      unresolved: [],
+    };
+    await store.saveResolution({
+      key: resolutionKey(UNREAD_TEXT, "FEEDER_03"),
+      resolution: ai,
+      provider: "openrouter",
+      model: "test/model",
+      attempts: 1,
+      tokens: 100,
+      cost: 0.001,
+      durationMs: 500,
+      resolvedAt: now,
+    });
+    const inspector = new ResolverInspector({ store, clock });
+
+    const [notice] = (await inspector.inspect("today")).notices;
+
+    expect(notice.placedBy).toBe("ai");
+    expect(notice.merged?.municipalities[0]).toMatchObject({
+      pcode: "1430300000",
+      scope: {
+        kind: "included",
+        barangays: [{ pcode: "1430300002" }],
+      },
+    });
+  });
+
+  it("gates low-confidence saved AI answers and reports held names", async () => {
+    await store.upsertAdvisories([advisory({ id: 4, area: "Zzyzx Heights" })]);
+    await store.saveResolution({
+      key: resolutionKey("Zzyzx Heights", "FEEDER_03"),
+      resolution: {
+        municipalities: [
+          {
+            id: 1,
+            name: "Maybe Town",
+            confidence: "low",
+            scope: {
+              kind: "included",
+              barangays: [
+                {
+                  id: 9,
+                  name: "Uncertain",
+                  mention: "Zzyzx Heights",
+                  confidence: "low",
+                  scope: { kind: "whole" },
+                },
+              ],
+            },
+          },
+        ],
+        unresolved: [],
+      },
+      provider: "openrouter",
+      model: "test/model",
+      attempts: 1,
+      tokens: 100,
+      cost: 0.001,
+      durationMs: 500,
+      resolvedAt: now,
+    });
+    const inspector = new ResolverInspector({ store, clock });
+
+    const [notice] = (await inspector.inspect("today")).notices;
+
+    expect(notice.heldForReview).toEqual(["Zzyzx Heights"]);
+    expect(notice.merged?.municipalities).toEqual([]);
+    expect(notice.merged?.unresolved).toEqual(["Zzyzx Heights"]);
+    expect(notice.placedBy).toBe("feeder");
   });
 
   it("runs the rules only, unless asked to call the AI", async () => {
@@ -163,6 +262,56 @@ describe("ResolverInspector", () => {
     expect(
       await store.loadResolutions([resolutionKey(UNREAD_TEXT, "FEEDER_03")]),
     ).toEqual(new Map());
+  });
+
+  it("gates a low-confidence AI answer in try with ask", async () => {
+    const answer: ResolveSingleResult = {
+      resolution: {
+        municipalities: [
+          {
+            id: 1,
+            name: "Maybe Town",
+            confidence: "low",
+            scope: {
+              kind: "included",
+              barangays: [
+                {
+                  id: 9,
+                  name: "Uncertain",
+                  mention: "Zzyzx Heights",
+                  confidence: "low",
+                  scope: { kind: "whole" },
+                },
+              ],
+            },
+          },
+        ],
+        unresolved: [],
+      },
+      answered: { municipalities: [], unresolved: [] },
+      failures: [],
+      metrics: { attempts: 1, tokens: 10, reasoningTokens: 0, cost: 0 },
+      durationMs: 5,
+    };
+    const inspector = new ResolverInspector({
+      store,
+      clock,
+      resolve: async () => answer,
+    });
+
+    const { ai } = await inspector.try({
+      text: "Zzyzx Heights",
+      feeder: "FEEDER_03",
+      ask: true,
+    });
+
+    expect(ai).toMatchObject({
+      ok: true,
+      heldForReview: ["Zzyzx Heights"],
+    });
+    if (!ai || !ai.ok) throw new Error("expected ok AI answer");
+    expect(ai.merged.municipalities).toEqual([]);
+    expect(ai.merged.unresolved).toContain("Zzyzx Heights");
   });
 
   it("reports an AI failure instead of throwing", async () => {

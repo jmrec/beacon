@@ -10,7 +10,7 @@
       {
         "id": 1401104,
         "name": "Bokod",
-        "pcode": "PH1401104",
+        "pcode": "1401104000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 149,
               "name": "Karao",
-              "pcode": "PH1401104006",
+              "pcode": "1401104006",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

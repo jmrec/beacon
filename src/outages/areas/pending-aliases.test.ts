@@ -59,7 +59,7 @@ describe("aliases.json", () => {
   });
 });
 
-function saved(mention: string, pcode = "PH1401102050"): SavedResolution {
+function saved(mention: string, pcode = "1430300050"): SavedResolution {
   return {
     key: mention,
     resolution: {
@@ -67,7 +67,7 @@ function saved(mention: string, pcode = "PH1401102050"): SavedResolution {
         {
           id: 1401102,
           name: "Baguio City",
-          pcode: "PH1401102",
+          pcode: "1430300000",
           confidence: "high",
           scope: {
             kind: "included",
@@ -106,7 +106,7 @@ describe("pendingAliases", () => {
     ).toEqual([
       {
         key: "baguio|zzyzx heights",
-        pcode: "PH1401102050",
+        pcode: "1430300050",
         barangay: "Irisan",
         municipality: "Baguio City",
         mention: "Zzyzx Heights",
@@ -124,7 +124,7 @@ describe("pendingAliases", () => {
     }
     expect(
       pendingAliases([saved("Zzyzx Heights"), old], {
-        "baguio|zzyzx heights": "PH1401102050",
+        "baguio|zzyzx heights": "1430300050",
       }),
     ).toEqual([]);
   });

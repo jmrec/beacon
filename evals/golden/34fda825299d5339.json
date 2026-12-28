@@ -10,7 +10,7 @@
       {
         "id": 1401110,
         "name": "La Trinidad",
-        "pcode": "PH1401110",
+        "pcode": "1401110000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 217,
               "name": "Betag",
-              "pcode": "PH1401110008",
+              "pcode": "1401110008",
               "confidence": "high",
               "scope": {
                 "kind": "included",

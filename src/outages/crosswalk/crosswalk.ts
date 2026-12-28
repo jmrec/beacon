@@ -1,3 +1,4 @@
+import { pcodeAtLevel } from "../../lib/psgc.ts";
 import overridesJson from "./overrides.json";
 import tilesJson from "./tile-barangays.json";
 
@@ -46,7 +47,7 @@ const isPoblacion = (value: string) => normalize(value).startsWith("POBLACION");
 
 const entryOf = (tile: TileBarangay): CrosswalkEntry => ({
   ...tile,
-  provincePcode: tile.cityPcode.slice(0, 7),
+  provincePcode: pcodeAtLevel(tile.cityPcode, "province") ?? "1401100000",
 });
 
 export function buildCrosswalk(

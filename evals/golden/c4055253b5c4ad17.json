@@ -10,7 +10,7 @@
       {
         "id": 1401108,
         "name": "Kapangan",
-        "pcode": "PH1401108",
+        "pcode": "1401108000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 199,
               "name": "Paykek",
-              "pcode": "PH1401108013",
+              "pcode": "1401108013",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

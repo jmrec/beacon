@@ -222,7 +222,7 @@ model {
 
       crosswalk = component "Barangay crosswalk" {
         description '''
-          Maps BENECO `barangayid` to the `adm4_pcode` in the PMTiles file by
+          Maps BENECO `barangayid` to the `adm4_psgc` in the PMTiles file by
           name, with explicit overrides. All 267 match; a barangay that
           matches no tile stays unresolved text.
         '''
@@ -235,11 +235,12 @@ model {
           `placedBy`. When the feeder is mapped and the code area matcher
           (`src/outages/areas/`, run on each read) understands the whole area
           text, only the named barangays with their scope (`rules`). Otherwise
-          the saved AI answer for the text, merged with what the matcher did
+          the saved AI answer is gated (`low`-confidence matches are held for
+          review in `/dev/resolver`) and merged with what the matcher did
           read (`ai`, with `aiPcodes` for the areas only the AI placed; saved
-          unresolved names the matcher now reads are left out); with no saved
-          answer, every barangay on the feeder as partial scope (`feeder`,
-          shown as approximate). `ongoing` while it is downtime,
+          unresolved names the matcher now reads are left out); with no
+          confident answer, every barangay on the feeder is shown as partial
+          scope (`feeder`, marked approximate). `ongoing` while it is downtime,
           `resolvedRecently` when restored within the period. Scheduled
           outages count as downtime only inside their window.
         '''
@@ -264,9 +265,10 @@ model {
           (counts, downtime and customer-outage hours, median and p90
           unscheduled duration), per barangay and municipality downtime
           (merged intervals, for the choropleth), daily series, hour-of-day
-          starts, causes, feeders, heatmap points at barangay bbox centres,
-          and coverage and gaps. Places outages with the same placement as
-          the overlay.
+          starts, causes, feeders, heatmap points at HRSL centroids when the
+          geo bundle is available (else barangay bbox centres), with
+          `heatmapMeta` for the method and census/HRSL vintages, and coverage
+          and gaps. Places outages with the same placement as the overlay.
         '''
       }
 
@@ -360,7 +362,7 @@ model {
 
       llmClient = component "LLM client" {
         technology "@tanstack/ai-gemini · @tanstack/ai-openai · @tanstack/ai-openrouter"
-        description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY, or a per-call model override (dev playground). Defaults to OpenRouter with openai/gpt-6-luna."
+        description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY, or a per-call model override (dev playground). Defaults to OpenRouter with anthropic/claude-haiku-5.5."
       }
     }
 
@@ -424,12 +426,24 @@ model {
 
   boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
     #external
-    technology "PMTiles · MLT · layers province / city / barangay"
+    technology "PMTiles · MVT · layers PH_Adm2_ProvDists / PH_Adm3_MuniCities / PH_Adm4_BgySubMuns"
     description '''
-      A static benguet-mlt.pmtiles file at
-      assets.jmrecondo.com/ph-administrative-boundaries. No tile server: the
-      browser reads it with HTTP range requests through the pmtiles protocol.
-      Zoom 0-14; features carry adm2_pcode / adm3_pcode / adm4_pcode.
+      A static PH_Adm_Boundaries.pmtiles file at
+      assets.jmrecondo.com/ph-administrative-boundaries/q2-2024. No tile
+      server: the browser reads it with HTTP range requests through the
+      pmtiles protocol. Zoom 0-12; features carry numeric adm2_psgc /
+      adm3_psgc / adm4_psgc.
+    '''
+  }
+
+  geoBundle = externalSystem "Geo bundle (centroids and bounds)" {
+    #external
+    technology "Static JSON · assets.jmrecondo.com/ph-administrative-boundaries/q2-2024"
+    description '''
+      beacon-area-centroids.json (10-digit PSGC → HRSL/surface centroid with
+      census and HRSL vintages) and beacon-area-bounds.json (10-digit PSGC →
+      bounding box). Fetched server-side by analytics (cached in memory) and
+      by the area-bounds build script.
     '''
   }
 
@@ -536,6 +550,7 @@ model {
   beacon.server.overlayFn -> beacon.server.areaMatcher "read each area text"
   beacon.server.analyticsFn -> beacon.sqlite "read advisories, pairs, gaps, coverage, saved AI answers, cause categories"
   beacon.server.analyticsFn -> beacon.server.areaMatcher "place each outage (shared with the overlay)"
+  beacon.server.analyticsFn -> geoBundle "load area centroids (cached)"
   beacon.server.uptimeFn -> beacon.server.areaMatcher "judge notices per barangay"
   beacon.server.poller -> beacon.server.areaMatcher "find notices it cannot fully read"
   beacon.server.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
@@ -567,6 +582,7 @@ model {
   beacon.server -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon.server -> beacon.sqlite "reads and writes advisories" { #overview }
   beacon.server -> backupBucket "uploads a nightly gzip of the database" { #overview }
+  beacon.server -> geoBundle "loads geo bundle centroids and bounds" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }
 }

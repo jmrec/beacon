@@ -16,3 +16,5 @@ Every outage on the site goes through three steps:
 1. **Collect** — every five minutes, fetch BENECO's unscheduled and scheduled advisories for this week and last week, and keep them. History is never deleted, so the uptime page can look back over months.
 2. **Resolve** — turn each advisory's written area into barangays. Code reads it first, using a list of BENECO's barangays and known place names. Only the names code can't read go to an AI model, and its answer is checked: the barangay must exist, be in the named municipality, be on the advisory's feeder, and be named in the text. Anything that fails is kept as `unresolved`. If nothing can be read, every barangay on the advisory's feeder is shown, marked approximate.
 3. **Display** — shade the affected barangays, municipalities, and provinces on the map, and list the same outages by status: `ongoing`, `scheduled`, `cancelled`, and `restored`. Areas placed by AI are labelled "AI-matched".
+
+When a planned outage turns into an unplanned one (or the other way around), Beacon shows it once rather than twice.

@@ -32,6 +32,11 @@ export const env = createEnv({
       .default("false")
       .transform((v) => v === "true" || v === "1"),
     BENECO_AREA_CONCURRENCY: z.coerce.number().int().min(1).max(8).optional(),
+    GEO_BUNDLE_BASE_URL: z
+      .url()
+      .default(
+        "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024",
+      ),
   },
 
   clientPrefix: "VITE_",
@@ -41,7 +46,7 @@ export const env = createEnv({
     VITE_BOUNDARY_PMTILES_URL: z
       .url()
       .default(
-        "https://assets.jmrecondo.com/ph-administrative-boundaries/benguet-mlt.pmtiles",
+        "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024/PH_Adm_Boundaries.pmtiles",
       ),
   },
 

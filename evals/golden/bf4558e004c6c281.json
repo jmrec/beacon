@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 33,
               "name": "Country Club Village",
-              "pcode": "PH1401102025",
+              "pcode": "1430300025",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -27,7 +27,7 @@
             {
               "id": 52,
               "name": "Happy Hollow",
-              "pcode": "PH1401102006",
+              "pcode": "1430300006",
               "confidence": "high",
               "scope": {
                 "kind": "whole"

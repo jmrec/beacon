@@ -10,7 +10,7 @@
       {
         "id": 1401103,
         "name": "Bakun",
-        "pcode": "PH1401103",
+        "pcode": "1401103000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 141,
               "name": "Gambang",
-              "pcode": "PH1401103005",
+              "pcode": "1401103005",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

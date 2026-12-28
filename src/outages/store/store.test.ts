@@ -199,7 +199,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
           {
             id: 1401102,
             name: "Baguio City",
-            pcode: "PH1401102",
+            pcode: "1430300000",
             confidence: "high",
             scope: { kind: "whole" },
           },

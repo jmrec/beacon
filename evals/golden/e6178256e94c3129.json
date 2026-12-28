@@ -10,7 +10,7 @@
       {
         "id": 1401113,
         "name": "Tuba",
-        "pcode": "PH1401113",
+        "pcode": "1401113000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 248,
               "name": "Camp One",
-              "pcode": "PH1401113002",
+              "pcode": "1401113002",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 60,
               "name": "Imelda Village",
-              "pcode": "PH1401102049",
+              "pcode": "1430300049",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -33,7 +33,7 @@
             {
               "id": 56,
               "name": "Holy Ghost Extension",
-              "pcode": "PH1401102046",
+              "pcode": "1430300046",
               "confidence": "high",
               "scope": {
                 "kind": "partial"
@@ -42,7 +42,7 @@
             {
               "id": 57,
               "name": "Holy Ghost Proper",
-              "pcode": "PH1401102047",
+              "pcode": "1430300047",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -51,7 +51,7 @@
             {
               "id": 58,
               "name": "Honeymoon (Honeymoon-Holy Ghost)",
-              "pcode": "PH1401102141",
+              "pcode": "1430300141",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -60,7 +60,7 @@
             {
               "id": 23,
               "name": "Brookside",
-              "pcode": "PH1401102012",
+              "pcode": "1430300012",
               "confidence": "high",
               "scope": {
                 "kind": "partial"

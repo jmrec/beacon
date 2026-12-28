@@ -10,7 +10,7 @@
       {
         "id": 1401106,
         "name": "Itogon",
-        "pcode": "PH1401106",
+        "pcode": "1401106000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 171,
               "name": "Loacan",
-              "pcode": "PH1401106004",
+              "pcode": "1401106004",
               "confidence": "high",
               "scope": {
                 "kind": "included",

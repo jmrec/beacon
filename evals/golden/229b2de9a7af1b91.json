@@ -10,7 +10,7 @@
       {
         "id": 1401114,
         "name": "Tublay",
-        "pcode": "PH1401114",
+        "pcode": "1401114000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 264,
               "name": "Caponga (Pob.)",
-              "pcode": "PH1401114006",
+              "pcode": "1401114006",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -34,7 +34,7 @@
             {
               "id": 265,
               "name": "Daclan",
-              "pcode": "PH1401114005",
+              "pcode": "1401114005",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -46,7 +46,7 @@
             {
               "id": 260,
               "name": "Ambassador",
-              "pcode": "PH1401114001",
+              "pcode": "1401114001",
               "confidence": "high",
               "scope": {
                 "kind": "excluded",

@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { Map as MapIcon } from "lucide-react";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { AreaStat, OutageAnalytics } from "#/outages/analytics.ts";
 import {
   choroplethExpression,
@@ -16,7 +17,9 @@ import {
   addBenguetSource,
   BENGUET_BOUNDS,
   BENGUET_SOURCE,
+  cityNameFor,
   LEVELS,
+  provinceNameFor,
 } from "./benguet-map.ts";
 import { MapControls, Map as MapView, useMap } from "./ui/map";
 import { Skeleton } from "./ui/skeleton";
@@ -50,20 +53,31 @@ interface Pick {
   place: string;
 }
 
+function pcodeOf(props: Record<string, unknown>, key: string) {
+  return props[key] != null ? tileIdToPsgc(props[key]) : undefined;
+}
+
 function pickOf(level: Pick["level"], props: Record<string, unknown>): Pick {
-  return level === "barangay"
-    ? {
-        level,
-        pcode: String(props.adm4_pcode),
-        name: String(props.adm4_name),
-        place: String(props.adm3_name),
-      }
-    : {
-        level,
-        pcode: String(props.adm3_pcode),
-        name: String(props.adm3_name),
-        place: String(props.adm2_name),
-      };
+  if (level === "barangay") {
+    const cityPcode = pcodeOf(props, "adm3_psgc");
+    return {
+      level,
+      pcode: pcodeOf(props, "adm4_psgc") ?? "",
+      name: props.adm4_en != null ? String(props.adm4_en) : "",
+      place:
+        cityNameFor(cityPcode) ??
+        (props.adm3_en != null ? String(props.adm3_en) : ""),
+    };
+  }
+  const provincePcode = pcodeOf(props, "adm2_psgc");
+  return {
+    level,
+    pcode: pcodeOf(props, "adm3_psgc") ?? "",
+    name: props.adm3_en != null ? String(props.adm3_en) : "",
+    place:
+      provinceNameFor(provincePcode) ??
+      (props.adm2_en != null ? String(props.adm2_en) : ""),
+  };
 }
 
 function Layers({
@@ -95,7 +109,10 @@ function Layers({
       data: { type: "FeatureCollection", features: [] },
     });
     for (const level of AREA_LEVELS) {
-      const base = { source: BENGUET_SOURCE, "source-layer": level.id };
+      const base = {
+        source: BENGUET_SOURCE,
+        "source-layer": level.sourceLayer,
+      };
       map.addLayer({
         ...base,
         id: fillId(level.id),
@@ -112,7 +129,7 @@ function Layers({
         ...base,
         id: pickId(level.id),
         type: "line",
-        filter: ["==", ["get", level.pcodeKey], ""],
+        filter: ["==", ["get", level.pcodeKey], 0],
         paint: { "line-width": 3 },
       });
     }
@@ -132,13 +149,13 @@ function Layers({
         map.setFilter(pickId(level.id), [
           "==",
           ["get", level.pcodeKey],
-          pick.pcode,
+          psgcToTileId(pick.pcode),
         ]);
       };
       const leave = () => {
         map.getCanvas().style.cursor = "";
         onHoverRef.current(null);
-        map.setFilter(pickId(level.id), ["==", ["get", level.pcodeKey], ""]);
+        map.setFilter(pickId(level.id), ["==", ["get", level.pcodeKey], 0]);
       };
       const click = (e: MapLayerMouseEvent) => {
         const pick = pickAt(e);
@@ -364,8 +381,15 @@ function Details({
 }) {
   let body: React.ReactNode;
   if (view === "heat") {
-    body =
-      "Each placed unscheduled outage is a point at its barangay's centre, weighted by its duration. Switch to Barangays or Municipalities to inspect an area.";
+    const vintage =
+      data.heatmapMeta?.method === "hrsl"
+        ? data.heatmapMeta.censusVintage
+        : undefined;
+    const centre =
+      data.heatmapMeta?.method === "hrsl"
+        ? `population-weighted centre${vintage ? ` (${vintage} census)` : ""}`
+        : "geometric centre";
+    body = `Each placed unscheduled outage is a point at its barangay's ${centre}, weighted by its duration. Switch to Barangays or Municipalities to inspect an area.`;
   } else if (!pick) {
     body = "Hover or tap an area to see its outages.";
   } else {

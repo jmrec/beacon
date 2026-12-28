@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 103,
               "name": "Pinsao Proper",
-              "pcode": "PH1401102088",
+              "pcode": "1430300088",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -32,7 +32,7 @@
             {
               "id": 51,
               "name": "Guisad Sorong",
-              "pcode": "PH1401102043",
+              "pcode": "1430300043",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -44,7 +44,7 @@
             {
               "id": 102,
               "name": "Pinsao Pilot Project",
-              "pcode": "PH1401102087",
+              "pcode": "1430300087",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -53,7 +53,7 @@
             {
               "id": 50,
               "name": "Guisad Central",
-              "pcode": "PH1401102042",
+              "pcode": "1430300042",
               "confidence": "high",
               "scope": {
                 "kind": "included",

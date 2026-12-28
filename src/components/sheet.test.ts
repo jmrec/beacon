@@ -9,7 +9,7 @@ import {
 
 const gambang: SheetNode = {
   kind: "area",
-  pcode: "PH0141104009",
+  pcode: "1401104009",
   labels: { primary: "Gambang" },
 };
 const outage: SheetNode = { kind: "outage", outageId: 69433, scheduled: false };
@@ -64,11 +64,11 @@ describe("AI-matched and approximate rows", () => {
       {
         id: 1,
         name: "Town",
-        pcode: "PH1401102",
+        pcode: "1430300000",
         confidence: "high",
         scope: {
           kind: "included",
-          barangays: [barangay("PH1401102002"), barangay("PH1401102050")],
+          barangays: [barangay("1430300002"), barangay("1430300050")],
         },
       },
     ],
@@ -78,15 +78,15 @@ describe("AI-matched and approximate rows", () => {
     affectedAreasOf(o, level).map((a) => areaNote(o, a));
 
   it("labels only the barangays the AI added", () => {
-    const o = outage({ aiPcodes: ["PH1401102050"] });
+    const o = outage({ aiPcodes: ["1430300050"] });
     expect(notes(o, "barangay")).toEqual([undefined, "AI-matched"]);
   });
 
   it("labels a city row whose municipality was added or widened, or that has an AI barangay", () => {
-    expect(notes(outage({ aiPcodes: ["PH1401102"] }), "city")).toEqual([
+    expect(notes(outage({ aiPcodes: ["1430300000"] }), "city")).toEqual([
       "AI-matched",
     ]);
-    expect(notes(outage({ aiPcodes: ["PH1401102050"] }), "city")).toEqual([
+    expect(notes(outage({ aiPcodes: ["1430300050"] }), "city")).toEqual([
       "AI-matched",
     ]);
     expect(notes(outage({ aiPcodes: [] }), "city")).toEqual([undefined]);

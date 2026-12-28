@@ -10,7 +10,7 @@
       {
         "id": 1401101,
         "name": "Atok",
-        "pcode": "PH1401101",
+        "pcode": "1401101000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 5,
               "name": "Paoay",
-              "pcode": "PH1401101005",
+              "pcode": "1401101005",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 95,
               "name": "Outlook Drive",
-              "pcode": "PH1401102081",
+              "pcode": "1430300081",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -33,7 +33,7 @@
             {
               "id": 81,
               "name": "Lucnab",
-              "pcode": "PH1401102064",
+              "pcode": "1430300064",
               "confidence": "high",
               "scope": {
                 "kind": "included",

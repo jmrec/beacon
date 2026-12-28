@@ -10,7 +10,7 @@
       {
         "id": 1401104,
         "name": "Bokod",
-        "pcode": "PH1401104",
+        "pcode": "1401104000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 145,
               "name": "Bila",
-              "pcode": "PH1401104002",
+              "pcode": "1401104002",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -27,7 +27,7 @@
             {
               "id": 146,
               "name": "Bobok-Bisal",
-              "pcode": "PH1401104003",
+              "pcode": "1401104003",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -36,7 +36,7 @@
             {
               "id": 147,
               "name": "Daclan",
-              "pcode": "PH1401104004",
+              "pcode": "1401104004",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -45,7 +45,7 @@
             {
               "id": 148,
               "name": "Ekip",
-              "pcode": "PH1401104005",
+              "pcode": "1401104005",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -54,7 +54,7 @@
             {
               "id": 149,
               "name": "Karao",
-              "pcode": "PH1401104006",
+              "pcode": "1401104006",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -63,7 +63,7 @@
             {
               "id": 151,
               "name": "Pito",
-              "pcode": "PH1401104008",
+              "pcode": "1401104008",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -72,7 +72,7 @@
             {
               "id": 152,
               "name": "Poblacion",
-              "pcode": "PH1401104009",
+              "pcode": "1401104009",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -81,7 +81,7 @@
             {
               "id": 153,
               "name": "Tikey",
-              "pcode": "PH1401104010",
+              "pcode": "1401104010",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -90,7 +90,7 @@
             {
               "id": 144,
               "name": "Ambuclao",
-              "pcode": "PH1401104001",
+              "pcode": "1401104001",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -109,7 +109,7 @@
       {
         "id": 1401107,
         "name": "Kabayan",
-        "pcode": "PH1401107",
+        "pcode": "1401107000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -117,7 +117,7 @@
             {
               "id": 177,
               "name": "Adaoay",
-              "pcode": "PH1401107001",
+              "pcode": "1401107001",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -126,7 +126,7 @@
             {
               "id": 178,
               "name": "Anchukey",
-              "pcode": "PH1401107002",
+              "pcode": "1401107002",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -135,7 +135,7 @@
             {
               "id": 180,
               "name": "Bashoy",
-              "pcode": "PH1401107004",
+              "pcode": "1401107004",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -144,7 +144,7 @@
             {
               "id": 182,
               "name": "Duacan",
-              "pcode": "PH1401107009",
+              "pcode": "1401107009",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -153,7 +153,7 @@
             {
               "id": 183,
               "name": "Eddet",
-              "pcode": "PH1401107010",
+              "pcode": "1401107010",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -162,7 +162,7 @@
             {
               "id": 184,
               "name": "Gusaran",
-              "pcode": "PH1401107012",
+              "pcode": "1401107012",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -171,7 +171,7 @@
             {
               "id": 185,
               "name": "Kabayan Barrio",
-              "pcode": "PH1401107013",
+              "pcode": "1401107013",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -180,7 +180,7 @@
             {
               "id": 187,
               "name": "Pacso",
-              "pcode": "PH1401107016",
+              "pcode": "1401107016",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -189,7 +189,7 @@
             {
               "id": 188,
               "name": "Poblacion (Central)",
-              "pcode": "PH1401107017",
+              "pcode": "1401107017",
               "confidence": "high",
               "scope": {
                 "kind": "whole"

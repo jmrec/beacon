@@ -16,11 +16,11 @@ describe("feederCoverage", () => {
       "Salud Mitra",
       "Baguio City",
       ["FEEDER_05", "FEEDER_05A"],
-      "PH1401102120",
+      "1430300120",
     ),
-    barangay(2, "Asin", "Baguio City", ["FEEDER_05"], "PH1401102001"),
+    barangay(2, "Asin", "Baguio City", ["FEEDER_05"], "1430300001"),
     barangay(3, "Nowhere", "Tuba", ["FEEDER_05"]),
-    barangay(4, "Poblacion", "Bakun", ["FEEDER_10"], "PH1401104010"),
+    barangay(4, "Poblacion", "Bakun", ["FEEDER_10"], "1401104010"),
   ]);
 
   it("lists each feeder once, in natural order, with its barangays by name", () => {
@@ -38,6 +38,6 @@ describe("feederCoverage", () => {
 
   it("keeps municipalities and only the barangays the map can draw", () => {
     expect(coverage[0].municipalities).toEqual(["Baguio City", "Tuba"]);
-    expect(coverage[0].pcodes).toEqual(["PH1401102001", "PH1401102120"]);
+    expect(coverage[0].pcodes).toEqual(["1430300001", "1430300120"]);
   });
 });

@@ -10,7 +10,7 @@
       {
         "id": 1401112,
         "name": "Sablan",
-        "pcode": "PH1401112",
+        "pcode": "1401112000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 244,
               "name": "Kamog",
-              "pcode": "PH1401112007",
+              "pcode": "1401112007",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

@@ -10,7 +10,7 @@
       {
         "id": 1401113,
         "name": "Tuba",
-        "pcode": "PH1401113",
+        "pcode": "1401113000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 251,
               "name": "Nangalisan",
-              "pcode": "PH1401113006",
+              "pcode": "1401113006",
               "confidence": "high",
               "scope": {
                 "kind": "included",

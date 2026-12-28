@@ -20,9 +20,9 @@ const gazetteer: Gazetteer = {
     {
       id: 1401102,
       name: "Baguio City",
-      pcode: "PH1401102",
+      pcode: "1430300000",
       barangays: [
-        { id: 14, name: "Asin Road", pcode: "PH1401102002", feeders: ["F3"] },
+        { id: 14, name: "Asin Road", pcode: "1430300002", feeders: ["F3"] },
       ],
     },
   ],

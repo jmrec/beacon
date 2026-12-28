@@ -13,6 +13,7 @@ import type {
   Map as MapLibreMap,
 } from "maplibre-gl";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { getPeriodLabel } from "../outages/outage-period";
@@ -33,10 +34,12 @@ import {
   BENGUET_BOUNDS,
   BENGUET_SOURCE,
   CENTER,
+  cityNameFor,
   DARK_STYLE_URL,
   LEVELS,
   LIGHT_STYLE_URL,
   type PcodeKey,
+  provinceNameFor,
 } from "./benguet-map.ts";
 import {
   type FeederCoverage,
@@ -285,25 +288,45 @@ type HoverInfo = {
   props: Record<string, unknown>;
 } | null;
 
+function pcodeOf(props: Record<string, unknown>, key: string) {
+  return props[key] != null ? tileIdToPsgc(props[key]) : undefined;
+}
+
+function cityLabel(props: Record<string, unknown>) {
+  return (
+    cityNameFor(pcodeOf(props, "adm3_psgc")) ??
+    (props.adm3_en != null ? String(props.adm3_en) : undefined)
+  );
+}
+
+function provinceLabel(props: Record<string, unknown>) {
+  return (
+    provinceNameFor(pcodeOf(props, "adm2_psgc")) ??
+    (props.adm2_en != null ? String(props.adm2_en) : undefined)
+  );
+}
+
 function tooltipLabels(props: Record<string, unknown>) {
-  if ("adm4_name" in props) {
+  if ("adm4_en" in props || "adm4_psgc" in props) {
+    const city = cityLabel(props);
+    const province = provinceLabel(props);
     return {
-      primary: String(props.adm4_name),
-      secondary: `${props.adm3_name}, ${props.adm2_name}`,
-      tertiary: String(props.adm1_name),
+      primary: props.adm4_en != null ? String(props.adm4_en) : "",
+      secondary: [city, province].filter(Boolean).join(", "),
+      tertiary: "",
     };
   }
-  if ("adm3_name" in props) {
+  if ("adm3_en" in props || "adm3_psgc" in props) {
     return {
-      primary: String(props.adm3_name),
-      secondary: String(props.adm2_name),
-      tertiary: String(props.adm1_name),
+      primary: props.adm3_en != null ? String(props.adm3_en) : "",
+      secondary: provinceLabel(props) ?? "",
+      tertiary: "",
     };
   }
   return {
-    primary: String(props.adm2_name),
+    primary: String(props.adm2_en ?? provinceLabel(props) ?? ""),
     secondary: "",
-    tertiary: String(props.adm1_name),
+    tertiary: "",
   };
 }
 
@@ -349,11 +372,11 @@ function buildColorExpression(
   counts: CountMap,
   pcodeKey: PcodeKey,
 ): FillColorSpec {
-  const pairs: (string | string[])[] = [];
+  const pairs: (number | string)[] = [];
 
   for (const [pcode, tally] of counts) {
     const color = tallyColor(tally);
-    if (color) pairs.push(pcode, color);
+    if (color) pairs.push(psgcToTileId(pcode), color);
   }
   if (pairs.length === 0) return "rgba(0,0,0,0)";
 
@@ -409,14 +432,14 @@ function buildPatternExpression(
   partial: Set<string>,
   pcodeKey: PcodeKey,
 ): FillColorSpec {
-  const pairs: (string | string[])[] = [];
+  const pairs: (number | string)[] = [];
   for (const [pcode, tally] of counts) {
     const color = tallyColor(tally);
     if (!color) continue;
     const image = partial.has(pcode)
       ? stripeImageFor(map, color)
       : solidImageFor(map, color);
-    pairs.push(pcode, image);
+    pairs.push(psgcToTileId(pcode), image);
   }
   if (pairs.length === 0) return "";
   const expression = ["match", ["get", pcodeKey], ...pairs, ""];
@@ -435,14 +458,14 @@ function buildOpacityExpression(
   const dim = selected.size > 0 ? SPOTLIGHT_DIM : 1;
   const solid = OVERLAY_OPACITY[level] * dim;
   const striped = solid * 0.5;
-  const pairs: (string | string[] | number)[] = [];
+  const pairs: (number | string)[] = [];
   for (const pcode of counts.keys()) {
     if (selected.has(pcode)) {
-      pairs.push(pcode, SELECTED_OPACITY);
+      pairs.push(psgcToTileId(pcode), SELECTED_OPACITY);
     } else if (hoveredPcode && pcode === hoveredPcode) {
-      pairs.push(pcode, 0.9);
+      pairs.push(psgcToTileId(pcode), 0.9);
     } else if (partial.has(pcode)) {
-      pairs.push(pcode, striped);
+      pairs.push(psgcToTileId(pcode), striped);
     }
   }
   if (pairs.length === 0) return solid;
@@ -506,7 +529,7 @@ function updateAreaOverlays(
     applyOverlayLayer(
       map,
       MAP_ID.outageFill(level.id),
-      level.id,
+      level.sourceLayer,
       MAP_ID.boundaryOutline(level.id),
       level.pcodeKey,
       level.id,
@@ -557,7 +580,7 @@ function onlySelected(
   return [
     "match",
     ["get", pcodeKey],
-    [...pcodes],
+    [...pcodes.map(psgcToTileId)],
     value,
     "rgba(0,0,0,0)",
   ] as unknown as FillColorSpec;
@@ -568,7 +591,7 @@ function ensureSelectLayers(map: MapLibreMap, level: AdminLevel) {
   if (!cfg) return;
   const base = {
     source: MAP_ID.source,
-    "source-layer": cfg.id,
+    "source-layer": cfg.sourceLayer,
     layout: { visibility: "none" as const },
   };
   if (!map.getLayer(MAP_ID.selectShadow(level))) {
@@ -645,7 +668,7 @@ function setSelectOutline(
   map.setPaintProperty(fill, "fill-opacity", [
     "match",
     ["get", cfg.pcodeKey],
-    [...selectedPcodes],
+    [...selectedPcodes.map(psgcToTileId)],
     SELECTED_TINT_OPACITY,
     BOUNDARY_FILL_OPACITY * SPOTLIGHT_DIM,
   ]);
@@ -667,7 +690,7 @@ function ensureHighlightLayers(map: MapLibreMap) {
         id,
         type: "fill",
         source: MAP_ID.source,
-        "source-layer": level.id,
+        "source-layer": level.sourceLayer,
         layout: { visibility: "none" },
         paint: {
           "fill-color": HIGHLIGHT_COLOR,
@@ -691,9 +714,9 @@ function updateHighlightLayers(
     if (active) {
       // Same match-expression technique the outage overlay uses, so ALL affected
       // pcodes turn sky (a filter-based approach here was unreliable).
-      const pairs: (string | string[])[] = [];
+      const pairs: (number | string)[] = [];
       for (const pcode of highlight.pcodes) {
-        pairs.push(pcode, HIGHLIGHT_COLOR);
+        pairs.push(psgcToTileId(pcode), HIGHLIGHT_COLOR);
       }
       const expression = [
         "match",
@@ -716,7 +739,7 @@ function setMineOutline(map: MapLibreMap, pcode: Pcode | null) {
   for (const cfg of LEVELS) {
     const halo = MAP_ID.mineHalo(cfg.id);
     const line = MAP_ID.mineOutline(cfg.id);
-    const base = { source: MAP_ID.source, "source-layer": cfg.id };
+    const base = { source: MAP_ID.source, "source-layer": cfg.sourceLayer };
     if (!map.getLayer(halo)) {
       map.addLayer({
         ...base,
@@ -762,7 +785,7 @@ function addBoundaryLevels(map: MapLibreMap) {
         id: MAP_ID.boundaryFill(level.id),
         type: "fill",
         source: MAP_ID.source,
-        "source-layer": level.id,
+        "source-layer": level.sourceLayer,
         paint: { "fill-color": level.color, "fill-opacity": 0.1 },
       });
     }
@@ -771,7 +794,7 @@ function addBoundaryLevels(map: MapLibreMap) {
         id: MAP_ID.boundaryOutline(level.id),
         type: "line",
         source: MAP_ID.source,
-        "source-layer": level.id,
+        "source-layer": level.sourceLayer,
         paint: { "line-color": level.color, "line-width": 1 },
       });
     }
@@ -935,7 +958,7 @@ function BoundaryLayers({
           });
           const raw = feature.properties?.[level.pcodeKey];
           if (raw != null) {
-            hoveredRef.current = String(raw);
+            hoveredRef.current = tileIdToPsgc(raw);
             const sel =
               selectedRef.current?.level === level.id
                 ? selectedRef.current.pcodes
@@ -975,7 +998,7 @@ function BoundaryLayers({
           if (raw != null) {
             onSelectRef.current({
               level: level.id,
-              pcode: String(raw),
+              pcode: tileIdToPsgc(raw),
               props: (feature.properties ?? {}) as Record<string, unknown>,
             });
           }
@@ -1161,7 +1184,7 @@ export default function OutageMap({
   const hoveredKey = LEVELS.find((l) => l.id === activeLevel)?.pcodeKey;
   const hoveredPcode =
     hoveredInfo && hoveredKey && hoveredInfo.props[hoveredKey] != null
-      ? String(hoveredInfo.props[hoveredKey])
+      ? tileIdToPsgc(hoveredInfo.props[hoveredKey])
       : null;
 
   // A clicked area gets a quick look first; the sheet opens from its "Details".

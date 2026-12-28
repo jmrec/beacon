@@ -6,6 +6,7 @@ import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { OutageFeedService } from "./feed-service.ts";
+import { barangayWindowInput } from "./outage.functions.ts";
 import { dateTimeText, flagText } from "./outage-time.ts";
 import { OverlayService } from "./overlay.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
@@ -86,9 +87,9 @@ describe("OverlayService", () => {
       m.scope.kind === "included" ? m.scope.barangays : [],
     );
     expect(barangays.length).toBeGreaterThan(10);
-    expect(barangays.every((b) => b.pcode?.length === 12)).toBe(true);
+    expect(barangays.every((b) => b.pcode?.length === 10)).toBe(true);
     expect(barangays.every((b) => b.scope.kind === "partial")).toBe(true);
-    expect(outage.municipalities.every((m) => m.pcode?.length === 9)).toBe(
+    expect(outage.municipalities.every((m) => m.pcode?.length === 10)).toBe(
       true,
     );
   });
@@ -103,7 +104,7 @@ describe("OverlayService", () => {
           {
             id: 1401102,
             name: "Baguio City",
-            pcode: "PH1401102",
+            pcode: "1430300000",
             confidence: "high",
             scope: {
               kind: "included",
@@ -111,14 +112,14 @@ describe("OverlayService", () => {
                 {
                   id: 2,
                   name: "Asin",
-                  pcode: "PH1401102002",
+                  pcode: "1430300002",
                   confidence: "high",
                   scope: { kind: "whole" },
                 },
                 {
                   id: 61,
                   name: "Irisan",
-                  pcode: "PH1401102050",
+                  pcode: "1430300050",
                   confidence: "medium",
                   scope: { kind: "included", areas: ["Zzyzx Heights"] },
                 },
@@ -141,15 +142,15 @@ describe("OverlayService", () => {
     const pcodes = outage.municipalities.flatMap((m) =>
       m.scope.kind === "included" ? m.scope.barangays.map((b) => b.pcode) : [],
     );
-    expect(pcodes).toEqual(["PH1401102002", "PH1401102050"]);
-    expect(outage.aiPcodes).toEqual(["PH1401102050"]);
+    expect(pcodes).toEqual(["1430300002", "1430300050"]);
+    expect(outage.aiPcodes).toEqual(["1430300050"]);
   });
 
   describe("saved answers' unresolved names", () => {
     const irisan: MunicipalityAffect = {
       id: 1401102,
       name: "Baguio City",
-      pcode: "PH1401102",
+      pcode: "1430300000",
       confidence: "high",
       scope: {
         kind: "included",
@@ -157,7 +158,7 @@ describe("OverlayService", () => {
           {
             id: 61,
             name: "Irisan",
-            pcode: "PH1401102050",
+            pcode: "1430300050",
             confidence: "medium",
             scope: { kind: "whole" },
           },
@@ -239,8 +240,8 @@ describe("OverlayService", () => {
       key: resolutionKey(area, "FEEDER_03"),
       resolution: {
         municipalities: [
-          aiMun(1401102, "PH1401102", { kind: "whole" }),
-          aiMun(1401199, "PH1401199", { kind: "whole" }),
+          aiMun(1401102, "1430300000", { kind: "whole" }),
+          aiMun(1401199, "1401199000", { kind: "whole" }),
         ],
         unresolved: [],
       },
@@ -254,7 +255,7 @@ describe("OverlayService", () => {
     });
     const [outage] = await overlay.getOverlay("today");
     expect(outage.placedBy).toBe("ai");
-    expect(outage.aiPcodes).toEqual(["PH1401102", "PH1401199"]);
+    expect(outage.aiPcodes).toEqual(["1430300000", "1401199000"]);
   });
 
   it("marks how each outage was placed", async () => {
@@ -291,11 +292,11 @@ describe("OverlayService", () => {
     expect(outage.municipalities).toHaveLength(1);
     expect(outage.municipalities[0]).toMatchObject({
       name: "Buguias",
-      pcode: "PH1401105",
+      pcode: "1401105000",
       scope: {
         kind: "included",
         barangays: [
-          { name: "Bangao", pcode: "PH1401105006", scope: { kind: "partial" } },
+          { name: "Bangao", pcode: "1401105006", scope: { kind: "partial" } },
         ],
       },
     });
@@ -314,10 +315,10 @@ describe("OverlayService", () => {
     expect(outage.municipalities).toMatchObject([
       {
         name: "Baguio City",
-        pcode: "PH1401102",
+        pcode: "1430300000",
         scope: {
           kind: "included",
-          barangays: [{ pcode: "PH1401102107", scope: { kind: "whole" } }],
+          barangays: [{ pcode: "1430300107", scope: { kind: "whole" } }],
         },
       },
     ]);
@@ -615,7 +616,7 @@ describe("UptimeService", () => {
       name: "Palasaan",
       benecoName: "Suyoc",
       municipality: "Mankayan",
-      pcode: "PH1401111009",
+      pcode: "1401111009",
       feeders: ["CIRCUIT_04", "CIRCUIT_05"],
     });
   });
@@ -779,7 +780,7 @@ describe("UptimeService", () => {
 });
 
 describe("UptimeService per barangay", () => {
-  const BANGAO = "PH1401105006";
+  const BANGAO = "1401105006";
   const HOUR = 3_600_000;
   let store: InMemoryOutageStore;
   let uptime: UptimeService;
@@ -857,6 +858,28 @@ describe("UptimeService per barangay", () => {
   });
 
   it("returns null for a pcode outside BENECO's mapping", async () => {
-    expect(await uptime.getBarangayUptime("24h", "PH9999999999")).toBeNull();
+    expect(await uptime.getBarangayUptime("24h", "9999999999")).toBeNull();
+  });
+});
+
+describe("barangay uptime input", () => {
+  it("accepts 10-digit PSGC and upgrades legacy PH14 pcodes", () => {
+    expect(
+      barangayWindowInput.parse({ window: "7d", pcode: "1401102001" }),
+    ).toEqual({ window: "7d", pcode: "1401102001" });
+    expect(
+      barangayWindowInput.parse({ window: "7d", pcode: "PH1401102002" }),
+    ).toEqual({ window: "7d", pcode: "1430300002" });
+    expect(
+      barangayWindowInput.parse({ window: "7d", pcode: "PH1401102" }),
+    ).toEqual({ window: "7d", pcode: "1430300000" });
+  });
+
+  it("rejects invalid pcodes", () => {
+    for (const pcode of ["", "12345", "PH9999999999", "not-a-pcode"]) {
+      expect(() =>
+        barangayWindowInput.parse({ window: "7d", pcode }),
+      ).toThrow();
+    }
   });
 });

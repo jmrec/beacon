@@ -42,19 +42,24 @@ describe("class breaks", () => {
 });
 
 describe("choroplethExpression", () => {
-  it("groups pcodes by colour and leaves others transparent", () => {
+  it("groups numeric tile ids by colour and leaves others transparent", () => {
     const expr = choroplethExpression(
-      [stat("a", 1), stat("b", 1.5), stat("c", 9), stat("d", 0)],
+      [
+        stat("1401101001", 1),
+        stat("1401101002", 1.5),
+        stat("1430300001", 9),
+        stat("1401101003", 0),
+      ],
       [1, 5],
       ["#111", "#222"],
-      "adm4_pcode",
+      "adm4_psgc",
     );
     expect(expr).toEqual([
       "match",
-      ["get", "adm4_pcode"],
-      ["a", "b"],
+      ["get", "adm4_psgc"],
+      [1401101001, 1401101002],
       "#111",
-      ["c"],
+      [1430300001],
       "#222",
       "rgba(0,0,0,0)",
     ]);

@@ -1,4 +1,5 @@
 import bounds from "../components/area-bounds.json";
+import { pcodeAtLevel } from "../lib/psgc.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock } from "./adms/types.ts";
 import { isDowntimeAt } from "./advisory/downtime.ts";
@@ -6,6 +7,7 @@ import { linkTwins } from "./advisory/link.ts";
 import type { AnalyticsWindow } from "./analytics-window.ts";
 import { ReferenceCache } from "./areas/reach.ts";
 import { causeCategory, normalizeCause } from "./causes.ts";
+import { type AreaCentroids, loadAreaCentroids } from "./geo-bundle.ts";
 import { clip, type Interval, merge, overlapMs, totalMs } from "./intervals.ts";
 import { toIso } from "./outage-time.ts";
 import { placeAdvisories } from "./placement.ts";
@@ -46,7 +48,7 @@ export interface OutageAnalytics {
   totals: AnalyticsTotals;
   /** Barangays with at least one placed outage, most downtime first. */
   barangays: AreaStat[];
-  /** Municipalities/cities (9-character pcodes), most downtime first. */
+  /** Municipalities/cities (10-digit PSGC), most downtime first. */
   municipalities: AreaStat[];
   /** One entry per Manila day in the window, oldest first, zeros included. */
   daily: DailyStat[];
@@ -58,6 +60,11 @@ export interface OutageAnalytics {
   byFeeder: FeederStat[];
   /** Heatmap input: one per placed unscheduled outage per barangay. */
   points: HeatPoint[];
+  heatmapMeta?: {
+    method: "hrsl" | "bbox";
+    censusVintage?: number;
+    hrslVintage?: number;
+  };
   coverage: AnalyticsCoverage;
 }
 
@@ -83,7 +90,7 @@ export interface AnalyticsTotals {
 }
 
 export interface AreaStat {
-  /** Barangay (12-char) or municipality (9-char) pcode; matches PMTiles feature ids. */
+  /** Barangay or municipality 10-digit PSGC; matches PMTiles feature ids. */
   pcode: string;
   outages: number;
   unscheduled: number;
@@ -123,7 +130,7 @@ export interface FeederStat {
 
 export interface HeatPoint {
   pcode: string;
-  /** Centre of the barangay's bounding box (no true centroids are stored). */
+  /** HRSL centroid when available, else the centre of the barangay's bounding box. */
   lng: number;
   lat: number;
   /** Duration in hours (to now when still ongoing). */
@@ -143,6 +150,7 @@ export interface AnalyticsServiceOptions {
   store: OutageStore;
   clock?: Clock;
   gapSpanMs?: number;
+  centroids?: AreaCentroids | null | (() => Promise<AreaCentroids | null>);
 }
 
 const boxes = bounds as Record<string, number[]>;
@@ -170,12 +178,26 @@ export class AnalyticsService {
   private readonly store: OutageStore;
   private readonly clock: Clock;
   private readonly gapSpanMs: number;
+  private readonly centroids: AnalyticsServiceOptions["centroids"];
   private readonly reference = new ReferenceCache();
 
   constructor(options: AnalyticsServiceOptions) {
     this.store = options.store;
     this.clock = options.clock ?? new SystemClock();
     this.gapSpanMs = options.gapSpanMs ?? 5 * MINUTE;
+    this.centroids =
+      options.centroids === undefined ? loadAreaCentroids : options.centroids;
+  }
+
+  private async loadCentroids(): Promise<AreaCentroids | null> {
+    try {
+      const source = this.centroids;
+      const value =
+        typeof source === "function" ? await source() : (source ?? null);
+      return value;
+    } catch {
+      return null;
+    }
   }
 
   async getAnalytics(window: AnalyticsWindow): Promise<OutageAnalytics> {
@@ -185,13 +207,14 @@ export class AnalyticsService {
     const from = startOfManilaDay(to) - (days - 1) * DAY;
     const range = { from: new Date(from), to: now };
 
-    const [listed, gaps, coverageStart, pairSet, savedCauses] =
+    const [listed, gaps, coverageStart, pairSet, savedCauses, centroids] =
       await Promise.all([
         this.store.listAdvisories(range),
         this.store.listGaps(range),
         this.store.loadCoverageStart(),
         this.store.loadPairs(),
         this.store.loadCauses(),
+        this.loadCentroids(),
       ]);
     const reference = this.reference.get(pairSet);
 
@@ -229,6 +252,7 @@ export class AnalyticsService {
     >();
     const points: HeatPoint[] = [];
     const pointed = new Set<string>();
+    let usedCentroids = false;
     let unplaced = 0;
 
     const touch = (
@@ -268,19 +292,36 @@ export class AnalyticsService {
             if (!b.pcode) continue;
             any = true;
             touch(barangays, b.pcode, key, row, b.scope.kind === "whole");
-            touch(cities, b.pcode.slice(0, 9), key, row, false);
+            touch(
+              cities,
+              pcodeAtLevel(b.pcode, "city") ?? b.pcode,
+              key,
+              row,
+              false,
+            );
+            const centroid = centroids?.areas[b.pcode];
             const box = boxes[b.pcode];
             if (
-              box &&
+              (centroid || box) &&
               advisory.kind === "unscheduled" &&
               startedIn(row) &&
               !pointed.has(`${key}|${b.pcode}`)
             ) {
               pointed.add(`${key}|${b.pcode}`);
+              let lng: number;
+              let lat: number;
+              if (centroid) {
+                lng = centroid.lon;
+                lat = centroid.lat;
+                usedCentroids = true;
+              } else {
+                lng = (box[0] + box[2]) / 2;
+                lat = (box[1] + box[3]) / 2;
+              }
               points.push({
                 pcode: b.pcode,
-                lng: (box[0] + box[2]) / 2,
-                lat: (box[1] + box[3]) / 2,
+                lng,
+                lat,
                 weight: hours(row.interval.end - row.interval.start),
               });
             }
@@ -451,6 +492,17 @@ export class AnalyticsService {
         .sort((a, b) => b.downtimeHours - a.downtimeHours)
         .slice(0, TOP_FEEDERS),
       points,
+      heatmapMeta: usedCentroids
+        ? {
+            method: "hrsl",
+            ...(centroids?.censusVintage !== undefined
+              ? { censusVintage: centroids.censusVintage }
+              : {}),
+            ...(centroids?.hrslVintage !== undefined
+              ? { hrslVintage: centroids.hrslVintage }
+              : {}),
+          }
+        : { method: "bbox" },
       coverage: {
         since: coverageStart ? toIso(coverageStart) : null,
         partial: !coverageStart || coverageStart.getTime() > from,

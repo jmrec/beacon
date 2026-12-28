@@ -10,7 +10,7 @@
       {
         "id": 1401114,
         "name": "Tublay",
-        "pcode": "PH1401114",
+        "pcode": "1401114000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 260,
               "name": "Ambassador",
-              "pcode": "PH1401114001",
+              "pcode": "1401114001",
               "confidence": "high",
               "scope": {
                 "kind": "included",

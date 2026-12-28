@@ -10,7 +10,7 @@
       {
         "id": 1401102,
         "name": "Baguio City",
-        "pcode": "PH1401102",
+        "pcode": "1430300000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 114,
               "name": "Scout Barrio",
-              "pcode": "PH1401102105",
+              "pcode": "1430300105",
               "confidence": "high",
               "scope": {
                 "kind": "partial"
@@ -27,7 +27,7 @@
             {
               "id": 70,
               "name": "Loakan Proper",
-              "pcode": "PH1401102054",
+              "pcode": "1430300054",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -36,7 +36,7 @@
             {
               "id": 68,
               "name": "Liwanag-Loakan",
-              "pcode": "PH1401102145",
+              "pcode": "1430300145",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -49,7 +49,7 @@
             {
               "id": 69,
               "name": "Apugan-Loakan",
-              "pcode": "PH1401102001",
+              "pcode": "1430300001",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -58,7 +58,7 @@
             {
               "id": 52,
               "name": "Happy Hollow",
-              "pcode": "PH1401102006",
+              "pcode": "1430300006",
               "confidence": "high",
               "scope": {
                 "kind": "partial"
@@ -67,7 +67,7 @@
             {
               "id": 15,
               "name": "Atok Trail",
-              "pcode": "PH1401102003",
+              "pcode": "1430300003",
               "confidence": "high",
               "scope": {
                 "kind": "whole"
@@ -76,7 +76,7 @@
             {
               "id": 27,
               "name": "Camp 7",
-              "pcode": "PH1401102017",
+              "pcode": "1430300017",
               "confidence": "high",
               "scope": {
                 "kind": "included",
@@ -92,7 +92,7 @@
       {
         "id": 1401113,
         "name": "Tuba",
-        "pcode": "PH1401113",
+        "pcode": "1401113000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -100,7 +100,7 @@
             {
               "id": 250,
               "name": "Camp 4",
-              "pcode": "PH1401113004",
+              "pcode": "1401113004",
               "confidence": "high",
               "scope": {
                 "kind": "included",

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import bounds from "../components/area-bounds.json";
+import { pcodeAtLevel } from "../lib/psgc.ts";
 import type { MunicipalityAffect } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import mappingFixture from "./adms/fixtures/barangay-mapping.json";
@@ -6,6 +8,7 @@ import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { AnalyticsService } from "./analytics.ts";
+import { type AreaCentroids, loadAreaCentroids } from "./geo-bundle.ts";
 import { generateMockAdvisories } from "./mock/generate.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 
@@ -42,6 +45,10 @@ async function serviceWith(
   advisories: Advisory[],
   coverage: Date | string = "2026-10-01",
   causes: Record<string, string> = {},
+  centroids:
+    | AreaCentroids
+    | null
+    | (() => Promise<AreaCentroids | null>) = null,
 ) {
   const store = new InMemoryOutageStore();
   await store.savePairs({ pairs, refreshedAt: NOW });
@@ -59,7 +66,7 @@ async function serviceWith(
   );
   return {
     store,
-    service: new AnalyticsService({ store, clock }),
+    service: new AnalyticsService({ store, clock, centroids }),
   };
 }
 
@@ -219,6 +226,79 @@ describe("AnalyticsService", () => {
     expect(report.points.every((p) => p.lng > 120 && p.weight > 0)).toBe(true);
   });
 
+  it("uses HRSL centroids when provided and bbox midpoints otherwise", async () => {
+    const pcode = "1430300002";
+    const box = (bounds as Record<string, number[]>)[pcode];
+    const centroid = { lon: 120.61, lat: 16.41, method: "hrsl" };
+    const centroids: AreaCentroids = {
+      censusVintage: 2024,
+      hrslVintage: 2020,
+      areas: { [pcode]: centroid },
+    };
+
+    const direct = await serviceWith(
+      [advisory({ id: 1 })],
+      undefined,
+      {},
+      centroids,
+    );
+    const fromMap = await direct.service.getAnalytics("7d");
+    expect(fromMap.points.find((p) => p.pcode === pcode)).toMatchObject({
+      lng: centroid.lon,
+      lat: centroid.lat,
+    });
+    expect(fromMap.heatmapMeta).toEqual({
+      method: "hrsl",
+      censusVintage: 2024,
+      hrslVintage: 2020,
+    });
+
+    const loaded = await serviceWith(
+      [advisory({ id: 1 })],
+      undefined,
+      {},
+      async () => centroids,
+    );
+    expect(
+      (await loaded.service.getAnalytics("7d")).points.find(
+        (p) => p.pcode === pcode,
+      ),
+    ).toMatchObject({ lng: centroid.lon, lat: centroid.lat });
+
+    const fallback = await serviceWith([advisory({ id: 1 })]);
+    const fromBbox = await fallback.service.getAnalytics("7d");
+    const point = fromBbox.points.find((p) => p.pcode === pcode);
+    expect(point?.lng).toBeCloseTo((box[0] + box[2]) / 2);
+    expect(point?.lat).toBeCloseTo((box[1] + box[3]) / 2);
+    expect(fromBbox.heatmapMeta).toEqual({ method: "bbox" });
+
+    const missing = await serviceWith(
+      [advisory({ id: 1 })],
+      undefined,
+      {},
+      { areas: {} },
+    );
+    const missingPoint = (await missing.service.getAnalytics("7d")).points.find(
+      (p) => p.pcode === pcode,
+    );
+    expect(missingPoint?.lng).toBeCloseTo((box[0] + box[2]) / 2);
+    expect(missingPoint?.lat).toBeCloseTo((box[1] + box[3]) / 2);
+  });
+
+  it("falls back to bbox midpoints when no centroids option is given in tests", async () => {
+    const store = new InMemoryOutageStore();
+    await store.savePairs({ pairs, refreshedAt: NOW });
+    await store.extendCoverage(new Date("2026-10-01T00:00:00Z"));
+    await store.upsertAdvisories([advisory({ id: 1 })]);
+    const report = await new AnalyticsService({
+      store,
+      clock,
+    }).getAnalytics("7d");
+    expect(loadAreaCentroids).toBeTypeOf("function");
+    expect(report.heatmapMeta).toEqual({ method: "bbox" });
+    expect(report.points.length).toBeGreaterThan(0);
+  });
+
   it("flags partial coverage and counts gaps", async () => {
     const { store, service } = await serviceWith([], "2026-11-25");
     await store.recordGap({ at: at(5), source: "advisories", reason: "x" });
@@ -250,9 +330,9 @@ describe("AnalyticsService", () => {
     expect(sum(report.byCause.map((c) => c.outages))).toBe(totals.unscheduled);
     // Merging never adds hours, and a barangay sits inside its municipality.
     for (const b of report.barangays) {
-      expect(b.pcode).toHaveLength(12);
+      expect(b.pcode).toHaveLength(10);
       const city = report.municipalities.find(
-        (m) => m.pcode === b.pcode.slice(0, 9),
+        (m) => m.pcode === pcodeAtLevel(b.pcode, "city"),
       );
       expect(city?.downtimeHours).toBeGreaterThanOrEqual(
         b.downtimeHours - 1e-9,
@@ -263,9 +343,11 @@ describe("AnalyticsService", () => {
 
   it("handles an empty store with no coverage", async () => {
     const store = new InMemoryOutageStore();
-    const report = await new AnalyticsService({ store, clock }).getAnalytics(
-      "30d",
-    );
+    const report = await new AnalyticsService({
+      store,
+      clock,
+      centroids: null,
+    }).getAnalytics("30d");
     expect(report.coverage).toMatchObject({ since: null, partial: true });
     expect(report.totals).toMatchObject({
       outages: 0,
@@ -306,7 +388,7 @@ describe("AnalyticsService", () => {
       {
         id: 1,
         name: "Some town",
-        pcode: "PH1401102",
+        pcode: "1430300000",
         confidence: "high",
         scope: { kind: "whole" },
       },
@@ -316,7 +398,7 @@ describe("AnalyticsService", () => {
     expect(report.barangays).toEqual([]);
     expect(report.municipalities).toEqual([
       expect.objectContaining({
-        pcode: "PH1401102",
+        pcode: "1430300000",
         outages: 1,
         partial: false,
         downtimeHours: 2,
@@ -584,7 +666,7 @@ describe("AnalyticsService", () => {
   });
 
   it("adds a notice's consumers once when its placement lists a barangay twice", async () => {
-    const pcode = "PH1401102001";
+    const pcode = "1430300001";
     const area = "Garbled notice text";
     const { store, service } = await serviceWith([
       advisory({
@@ -606,7 +688,7 @@ describe("AnalyticsService", () => {
       {
         id: 1,
         name: "Some town",
-        pcode: pcode.slice(0, 9),
+        pcode: pcodeAtLevel(pcode, "city"),
         confidence: "high",
         scope: { kind: "included", barangays: [barangay, barangay] },
       },

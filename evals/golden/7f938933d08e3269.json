@@ -10,7 +10,7 @@
       {
         "id": 1401108,
         "name": "Kapangan",
-        "pcode": "PH1401108",
+        "pcode": "1401108000",
         "confidence": "high",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 203,
               "name": "Sagubo",
-              "pcode": "PH1401108017",
+              "pcode": "1401108017",
               "confidence": "high",
               "scope": {
                 "kind": "included",

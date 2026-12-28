@@ -10,7 +10,7 @@
       {
         "id": 1401113,
         "name": "Tuba",
-        "pcode": "PH1401113",
+        "pcode": "1401113000",
         "confidence": "medium",
         "scope": {
           "kind": "included",
@@ -18,7 +18,7 @@
             {
               "id": 254,
               "name": "Tabaan Norte",
-              "pcode": "PH1401113009",
+              "pcode": "1401113009",
               "confidence": "medium",
               "scope": {
                 "kind": "included",

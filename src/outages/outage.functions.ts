@@ -1,24 +1,31 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
+import { normalizeLegacyPcode } from "../lib/psgc.ts";
 import type { OutageAnalytics } from "./analytics.ts";
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
 import { getOutageServices } from "./composition.ts";
 import type { OutageFeed, OutagePeriod } from "./types.ts";
-import {
-  type BarangayUptime,
-  UPTIME_WINDOWS,
-  type UptimeBarangay,
-  type UptimeReport,
-  type UptimeWindow,
+import type {
+  BarangayUptime,
+  UptimeBarangay,
+  UptimeReport,
+  UptimeWindow,
 } from "./uptime.ts";
+
+const UPTIME_WINDOW_VALUES = [
+  "24h",
+  "7d",
+  "30d",
+  "90d",
+] as const satisfies readonly UptimeWindow[];
 
 const periodInput = z.object({
   period: z.enum(["today", "this_week", "last_week"]),
 });
 
 const windowInput = z.object({
-  window: z.enum(UPTIME_WINDOWS as [UptimeWindow, ...UptimeWindow[]]),
+  window: z.enum(UPTIME_WINDOW_VALUES),
 });
 
 export const getOutageOverlay = createServerFn({ method: "GET" })
@@ -35,8 +42,11 @@ export const getOutageFeed = createServerFn({ method: "GET" })
     return feed.getFeed(data.period);
   });
 
-const barangayWindowInput = windowInput.extend({
-  pcode: z.string().regex(/^PH\d{10}$/),
+export const barangayWindowInput = windowInput.extend({
+  pcode: z
+    .string()
+    .transform((v) => normalizeLegacyPcode(v) ?? v)
+    .pipe(z.string().regex(/^\d{10}$/)),
 });
 
 export const listUptimeBarangays = createServerFn({ method: "GET" }).handler(

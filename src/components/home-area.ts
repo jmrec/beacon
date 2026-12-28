@@ -1,5 +1,10 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { type AreaLabels, areaLevelOf, PCODE_LEN } from "./sheet.ts";
+import {
+  areaLevelOfPsgc,
+  normalizeLegacyPcode,
+  pcodeAtLevel,
+} from "#/lib/psgc.ts";
+import type { AreaLabels } from "./sheet.ts";
 
 export interface HomeArea {
   pcode: string;
@@ -28,14 +33,19 @@ export function areaChoices(
   const municipalities = new Map<string, AreaChoice>();
   const out: AreaChoice[] = [];
   for (const b of barangays) {
-    if (!b.pcode || areaLevelOf(b.pcode) !== "barangay") continue;
+    if (
+      !b.pcode ||
+      areaLevelOfPsgc(normalizeLegacyPcode(b.pcode) ?? b.pcode) !== "barangay"
+    )
+      continue;
     out.push({
       kind: "barangay",
       pcode: b.pcode,
       labels: { primary: b.name, secondary: b.municipality },
       aliases: [b.benecoName],
     });
-    const city = b.pcode.slice(0, PCODE_LEN.city);
+    const city = pcodeAtLevel(b.pcode, "city");
+    if (!city) continue;
     if (!municipalities.has(city)) {
       municipalities.set(city, {
         kind: "municipality",
@@ -79,7 +89,7 @@ export function findAreas(
 }
 
 export function canBeHomeArea(pcode: string): boolean {
-  const level = areaLevelOf(pcode);
+  const level = areaLevelOfPsgc(pcode);
   return level === "barangay" || level === "city";
 }
 
@@ -136,11 +146,13 @@ function parseHomeArea(raw: string | null): HomeArea | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<HomeArea>;
-    if (typeof parsed.pcode !== "string" || !canBeHomeArea(parsed.pcode)) {
-      return null;
-    }
+    const pcode =
+      typeof parsed.pcode === "string"
+        ? normalizeLegacyPcode(parsed.pcode)
+        : undefined;
+    if (!pcode || !canBeHomeArea(pcode)) return null;
     if (typeof parsed.labels?.primary !== "string") return null;
-    return { pcode: parsed.pcode, labels: parsed.labels };
+    return { pcode, labels: parsed.labels };
   } catch {
     return null;
   }
@@ -169,15 +181,19 @@ export function parsePinnedAreas(raw: string | null): HomeArea[] {
     const seen = new Set<string>();
     const out: HomeArea[] = [];
     for (const item of list as Partial<HomeArea>[]) {
+      const pcode =
+        typeof item?.pcode === "string"
+          ? normalizeLegacyPcode(item.pcode)
+          : undefined;
       if (
-        typeof item?.pcode !== "string" ||
-        !canBeHomeArea(item.pcode) ||
+        !pcode ||
+        !canBeHomeArea(pcode) ||
         typeof item.labels?.primary !== "string" ||
-        seen.has(item.pcode)
+        seen.has(pcode)
       )
         continue;
-      seen.add(item.pcode);
-      out.push({ pcode: item.pcode, labels: item.labels });
+      seen.add(pcode);
+      out.push({ pcode, labels: item.labels });
     }
     return out.slice(0, MAX_PINNED_AREAS);
   } catch {
