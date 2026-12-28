@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import MiniSearch from "minisearch";
+import jaroWinkler from "talisman/metrics/jaro-winkler";
 import type {
   AreaResolution,
   BarangayAffect,
@@ -51,6 +53,17 @@ interface Hit {
   confidence: Confidence;
 }
 
+interface LookupResult {
+  ref: BarangayRef;
+  fuzzy: boolean;
+}
+
+interface FuzzyDocument {
+  id: string;
+  name: string;
+  aliases: string;
+}
+
 export type Aliases = Readonly<Record<string, string>>;
 
 export interface GazetteerBarangay {
@@ -95,6 +108,20 @@ const OUTSIDE_AREAS = new Set(
     "kalinga",
     "tarlac",
     "zambales",
+    "bataan",
+    "batanes",
+    "cagayan",
+    "isabela",
+    "apayao",
+    "aurora",
+    "quirino",
+    "bulacan",
+    "pampanga",
+    "cavite",
+    "laguna",
+    "rizal",
+    "batangas",
+    "quezon",
   ].map(normalizePlace),
 );
 
@@ -105,6 +132,7 @@ export class AreaMatcher {
   private readonly cityPcodes = new Map<string, string>();
   private readonly crosswalk: Crosswalk;
   private readonly aliases: Aliases;
+  private readonly fuzzyIndex: MiniSearch<FuzzyDocument>;
   private hash: string | undefined;
 
   constructor(options: {
@@ -112,10 +140,32 @@ export class AreaMatcher {
     crosswalk: Crosswalk;
     aliases?: Aliases;
     tiles?: readonly TileBarangay[];
+    municipalities?: readonly string[];
   }) {
     this.crosswalk = options.crosswalk;
     this.aliases = options.aliases ?? aliasesJson;
+    const scoped = options.municipalities
+      ? new Set(options.municipalities)
+      : null;
+    const tileList = options.tiles ?? tilesJson;
+    const scopedMunicipalityKeys = scoped
+      ? new Set(
+          tileList
+            .filter((tile) => scoped.has(tile.cityPcode))
+            .map((tile) => normalizePlace(stripParens(tile.city))),
+        )
+      : null;
     for (const pair of options.pairs) {
+      if (scoped) {
+        const entry = this.crosswalk.entries.get(pair.barangayId);
+        if (entry) {
+          if (!scoped.has(entry.cityPcode)) continue;
+        } else if (
+          !scopedMunicipalityKeys?.has(normalizePlace(pair.municipality))
+        ) {
+          continue;
+        }
+      }
       const existing = this.refs.get(pair.barangayId);
       if (existing) {
         existing.feeders.add(pair.feeder);
@@ -146,7 +196,8 @@ export class AreaMatcher {
       used.add(entry.pcode);
       for (const name of officialNames(entry.barangay)) ref.names.add(name);
     }
-    for (const tile of options.tiles ?? tilesJson) {
+    for (const tile of tileList) {
+      if (scoped && !scoped.has(tile.cityPcode)) continue;
       const municipalityKey = normalizePlace(stripParens(tile.city));
       this.cityPcodes.set(municipalityKey, tile.cityPcode);
       this.municipalityNames.set(municipalityKey, stripParens(tile.city));
@@ -166,6 +217,17 @@ export class AreaMatcher {
         ref,
       ]);
     }
+    this.fuzzyIndex = new MiniSearch<FuzzyDocument>({
+      fields: ["name", "aliases"],
+      idField: "id",
+    });
+    this.fuzzyIndex.addAll(
+      [...this.refs.values()].map((ref) => ({
+        id: String(ref.barangayId),
+        name: normalizePlace(ref.name),
+        aliases: [...ref.names].join(" "),
+      })),
+    );
   }
 
   gazetteer(): Gazetteer {
@@ -275,9 +337,12 @@ export class AreaMatcher {
     const words = piece.trim().split(/\s+/);
     for (let take = words.length; take >= 1; take--) {
       const candidate = words.slice(words.length - take).join(" ");
-      const ref = this.lookup(candidate, municipalityKey, null);
-      if (ref) {
-        return { ref, prefix: words.slice(0, words.length - take).join(" ") };
+      const found = this.lookup(candidate, municipalityKey, null);
+      if (found) {
+        return {
+          ref: found.ref,
+          prefix: words.slice(0, words.length - take).join(" "),
+        };
       }
     }
     return null;
@@ -327,15 +392,15 @@ export class AreaMatcher {
           outside.push(raw);
           continue;
         }
-        const ref = this.lookup(item.name, municipalityKey, feeder);
-        if (!ref) {
+        const found = this.lookup(item.name, municipalityKey, feeder);
+        if (!found) {
           unexplained.push(raw);
           continue;
         }
         hits.push({
-          ref,
+          ref: found.ref,
           item,
-          confidence: municipalityKey ? "high" : "medium",
+          confidence: found.fuzzy || !municipalityKey ? "medium" : "high",
         });
       }
     }
@@ -367,7 +432,7 @@ export class AreaMatcher {
     name: string,
     municipalityKey: string | null,
     feeder: string | null,
-  ): BarangayRef | null {
+  ): LookupResult | null {
     const key = normalizePlace(name);
     if (!key) return null;
     const pool = municipalityKey
@@ -379,15 +444,69 @@ export class AreaMatcher {
         ref.pcode !== undefined &&
         this.aliases[`${ref.municipalityKey}|${key}`] === ref.pcode,
     );
-    if (aliased) return aliased;
+    if (aliased) return { ref: aliased, fuzzy: false };
 
     const exact = pool.filter((ref) => ref.names.has(key));
-    if (exact.length === 1) return exact[0];
+    if (exact.length === 1) return { ref: exact[0], fuzzy: false };
     if (exact.length > 1 && feeder) {
       const onFeeder = exact.filter((ref) => ref.feeders.has(feeder));
-      if (onFeeder.length === 1) return onFeeder[0];
+      if (onFeeder.length === 1) return { ref: onFeeder[0], fuzzy: false };
     }
-    return null;
+    const fuzzy = this.fuzzyLookup(key, municipalityKey, feeder);
+    return fuzzy ? { ref: fuzzy, fuzzy: true } : null;
+  }
+
+  private fuzzyLookup(
+    key: string,
+    municipalityKey: string | null,
+    feeder: string | null,
+  ): BarangayRef | null {
+    const bareKey = key.replace(/\s+city$/, "");
+    if (
+      key.length < 5 ||
+      OUTSIDE_AREAS.has(key) ||
+      this.byMunicipality.has(key) ||
+      this.municipalityNames.has(key) ||
+      this.byMunicipality.has(bareKey) ||
+      this.municipalityNames.has(bareKey)
+    ) {
+      return null;
+    }
+    const pool = municipalityKey
+      ? (this.byMunicipality.get(municipalityKey) ?? [])
+      : this.fuzzyPool(feeder);
+    if (pool.length === 0) return null;
+    const poolIds = new Set(pool.map((ref) => String(ref.barangayId)));
+    const results = this.fuzzyIndex.search(key, {
+      fields: ["name", "aliases"],
+      fuzzy: 0.2,
+      prefix: true,
+      filter: (result) => poolIds.has(String(result.id)),
+    });
+    const candidates = new Map<number, { ref: BarangayRef; score: number }>();
+    for (const result of results) {
+      const id = Number(result.id);
+      const ref = this.refs.get(id);
+      if (!ref || !poolIds.has(String(id)) || candidates.has(id)) continue;
+      let score = 0;
+      for (const name of ref.names) {
+        score = Math.max(score, jaroWinkler(key, name));
+      }
+      candidates.set(id, { ref, score });
+    }
+    const ranked = [...candidates.values()].sort(
+      (a, b) => b.score - a.score || a.ref.barangayId - b.ref.barangayId,
+    );
+    const top = ranked[0];
+    if (!top || top.score < 0.92) return null;
+    const second = ranked[1];
+    if (second && top.score - second.score < 0.04) return null;
+    return top.ref;
+  }
+
+  private fuzzyPool(feeder: string | null): BarangayRef[] {
+    const refs = [...this.refs.values()];
+    return feeder ? refs.filter((ref) => ref.feeders.has(feeder)) : refs;
   }
 
   private assemble(

@@ -1,0 +1,207 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import utilitiesJson from "../src/data/utilities.json" with { type: "json" };
+import tiles from "../src/outages/crosswalk/tile-barangays.json" with { type: "json" };
+import { pcodeAtLevel } from "../src/lib/psgc.ts";
+
+const PAGE_SIZE = 1000;
+export const MAX_PAGES = 200;
+export const BETTERGOV_Q2_2024_BASE =
+  "https://statistics.bettergov.ph/api/classification/psgc/Q2_2024";
+
+export interface BetterGovArea {
+  code: string;
+  area_name: string;
+}
+
+export interface GazetteerEntry {
+  pcode: string;
+  barangay: string;
+  cityPcode: string;
+  city: string;
+}
+
+export interface GazetteerFile {
+  psgcVersion: "Q2_2024";
+  syncedAt: string;
+  barangays: GazetteerEntry[];
+}
+
+interface CliArgs {
+  all: boolean;
+  barangaysFile?: string;
+  municipalitiesFile?: string;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+function payloadItems(payload: unknown): BetterGovArea[] {
+  const raw = Array.isArray(payload)
+    ? payload
+    : isRecord(payload) && Array.isArray(payload.results)
+      ? payload.results
+      : null;
+  if (!raw) {
+    throw new Error("Expected a JSON array or an object with a results array");
+  }
+  return raw.filter(
+    (item): item is BetterGovArea =>
+      isRecord(item) &&
+      typeof item.code === "string" &&
+      typeof item.area_name === "string",
+  );
+}
+
+export function allowedMunicipalitiesFromUtilities(
+  utilities: readonly { municipalities: readonly string[] }[] = utilitiesJson,
+): string[] {
+  return [...new Set(utilities.flatMap((utility) => utility.municipalities))];
+}
+
+export function buildGazetteer({
+  barangays,
+  municipalities,
+  allowedMunicipalities,
+  syncedAt = new Date().toISOString(),
+}: {
+  barangays: readonly BetterGovArea[];
+  municipalities: readonly BetterGovArea[];
+  allowedMunicipalities?: readonly string[];
+  syncedAt?: string;
+}): GazetteerFile {
+  const allowed = allowedMunicipalities
+    ? new Set(allowedMunicipalities)
+    : null;
+  const cityByPcode = new Map(
+    municipalities.map((municipality) => [
+      municipality.code,
+      municipality.area_name.trim(),
+    ]),
+  );
+  const byPcode = new Map<string, GazetteerEntry>();
+  for (const area of barangays) {
+    const cityPcode = pcodeAtLevel(area.code, "city");
+    if (!cityPcode) continue;
+    if (allowed && !allowed.has(cityPcode)) continue;
+    const city = cityByPcode.get(cityPcode);
+    const barangay = area.area_name.trim();
+    if (!city || !barangay) continue;
+    byPcode.set(area.code, {
+      pcode: area.code,
+      barangay,
+      cityPcode,
+      city,
+    });
+  }
+  const entries = [...byPcode.values()].sort((a, b) =>
+    a.pcode < b.pcode ? -1 : a.pcode > b.pcode ? 1 : 0,
+  );
+  return { psgcVersion: "Q2_2024", syncedAt, barangays: entries };
+}
+
+export async function fetchAllPages<T>(
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<T[]> {
+  const all: T[] = [];
+  const visited = new Set<string>();
+  const separator = url.includes("?") ? "&" : "?";
+  let pageUrl: string | null =
+    `${url}${separator}page=1&page_size=${PAGE_SIZE}`;
+  for (let page = 1; pageUrl; page++) {
+    if (page > MAX_PAGES) {
+      throw new Error(`Exceeded ${MAX_PAGES} pages fetching ${url}`);
+    }
+    if (visited.has(pageUrl)) break;
+    visited.add(pageUrl);
+    const response = await fetchImpl(pageUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${pageUrl}: HTTP ${response.status}`);
+    }
+    const payload: unknown = await response.json();
+    const pageRecords = payloadItems(payload) as T[];
+    if (pageRecords.length === 0) break;
+    all.push(...pageRecords);
+    const next =
+      isRecord(payload) && !Array.isArray(payload) ? payload.next : null;
+    pageUrl =
+      typeof next === "string" && next
+        ? new URL(next, pageUrl).toString()
+        : null;
+  }
+  return all;
+}
+
+export function loadAreaFile(path: string): BetterGovArea[] {
+  return payloadItems(JSON.parse(readFileSync(path, "utf8")));
+}
+
+export function parseArgs(argv: readonly string[]): CliArgs {
+  const args: CliArgs = { all: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--all") {
+      args.all = true;
+    } else if (arg === "--barangays-file") {
+      const value = argv[++i];
+      if (!value) throw new Error("--barangays-file requires a path");
+      args.barangaysFile = value;
+    } else if (arg.startsWith("--barangays-file=")) {
+      args.barangaysFile = arg.slice("--barangays-file=".length);
+    } else if (arg === "--municipalities-file") {
+      const value = argv[++i];
+      if (!value) throw new Error("--municipalities-file requires a path");
+      args.municipalitiesFile = value;
+    } else if (arg.startsWith("--municipalities-file=")) {
+      args.municipalitiesFile = arg.slice("--municipalities-file=".length);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  return args;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const barangays = args.barangaysFile
+    ? loadAreaFile(args.barangaysFile)
+    : await fetchAllPages<BetterGovArea>(
+        `${BETTERGOV_Q2_2024_BASE}/barangays`,
+      );
+  const municipalities = args.municipalitiesFile
+    ? loadAreaFile(args.municipalitiesFile)
+    : await fetchAllPages<BetterGovArea>(
+        `${BETTERGOV_Q2_2024_BASE}/municipalities`,
+      );
+  // BetterGov's municipalities list omits highly urbanized cities (e.g. Baguio);
+  // reuse the city names already known from the boundary tiles for those.
+  const knownCodes = new Set(municipalities.map((item) => item.code));
+  const cityNames = new Map<string, string>(
+    tiles.map((tile) => [tile.cityPcode, tile.city]),
+  );
+  const withKnownCities = [
+    ...municipalities,
+    ...[...cityNames]
+      .filter(([code]) => !knownCodes.has(code))
+      .map(([code, area_name]) => ({ code, area_name })),
+  ];
+  const gazetteer = buildGazetteer({
+    barangays,
+    municipalities: withKnownCities,
+    allowedMunicipalities: args.all
+      ? undefined
+      : allowedMunicipalitiesFromUtilities(),
+  });
+  const file = resolve(import.meta.dirname, "../src/data/psgc-gazetteer.json");
+  writeFileSync(file, `${JSON.stringify(gazetteer, null, 2)}\n`);
+  console.log(`Wrote ${gazetteer.barangays.length} barangays to ${file}`);
+}
+
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === resolve(process.argv[1])
+) {
+  await main();
+}

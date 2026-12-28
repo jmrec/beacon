@@ -308,10 +308,14 @@ model {
         description '''
           Splits an area text into mentions (municipality, place, scope,
           "except" items) and looks each up in the gazetteer: the tiles'
-          barangays, BENECO's pairs and `aliases.json`. Says whether it read
-          the whole text and lists the names it could not read. Builds the
-          gazetteer the resolver gets in its prompt, with a version hash saved
-          on each AI answer.
+          barangays, BENECO's pairs and `aliases.json`. Can scope tiles to a
+          utility's franchise municipalities. When exact and alias lookups
+          miss, a conservative `minisearch` + `talisman` Jaro-Winkler fallback
+          accepts only clear, high-scoring winners. The Q2_2024 gazetteer is
+          refreshed by `pnpm sync:bettergov`. Says whether it read the whole
+          text and lists the names it could not read. Builds the gazetteer the
+          resolver gets in its prompt, with a version hash saved on each AI
+          answer.
         '''
       }
 
