@@ -368,3 +368,93 @@ describe("OutagePoller cause step", () => {
     expect(errors).toEqual(["cause AI failed"]);
   });
 });
+
+describe("OutagePoller multi-utility scoping", () => {
+  it("never withdraws another utility's open advisories, even with the same id", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([
+      advisory({ id: 7, utilityId: "beneco", area: "Baguio City: Asin" }),
+    ]);
+    const advisories = new FakeAdvisories({
+      this_week: [
+        advisory({
+          id: 7,
+          utilityId: "aleco",
+          area: "Daraga: Alobo",
+        }),
+      ],
+      last_week: [],
+    });
+    const poller = new OutagePoller({
+      advisories,
+      store,
+      utilityId: "aleco",
+      schedule: "*/15 * * * *",
+      clock: { now: () => NOW },
+      logger: quiet,
+    });
+
+    const first = await poller.runOnce();
+    expect(first).toMatchObject({
+      ran: true,
+      advisories: 1,
+      open: 1,
+      gaps: 0,
+      mapping: "cached",
+      withdrawn: 0,
+    });
+    const stored = await store.listAdvisories(everything, "aleco");
+    expect(stored).toHaveLength(1);
+    expect(stored[0].utilityId).toBe("aleco");
+    expect(await store.listOpenAdvisories("beneco")).toHaveLength(1);
+
+    advisories.byPeriod.this_week = [];
+    const second = await poller.runOnce();
+    expect(second.withdrawn).toBe(1);
+    expect(await store.listOpenAdvisories("beneco")).toHaveLength(1);
+    expect(await store.listOpenAdvisories("aleco")).toEqual([]);
+  });
+
+  it("tags fetched advisories and gaps with its utility", async () => {
+    const store = new InMemoryOutageStore();
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 11 })],
+      last_week: [],
+    });
+    advisories.failing.add("last_week");
+    const poller = new OutagePoller({
+      advisories,
+      store,
+      utilityId: "aleco",
+      clock: { now: () => NOW },
+      logger: quiet,
+    });
+    const result = await poller.runOnce();
+    expect(result).toMatchObject({ gaps: 1 });
+    const [stored] = await store.listAdvisories(everything, "aleco");
+    expect(stored.utilityId).toBe("aleco");
+    const [gap] = await store.listGaps(everything, "aleco");
+    expect(gap).toMatchObject({
+      source: "advisories",
+      utilityId: "aleco",
+    });
+  });
+
+  it("starts immediately under a cron schedule and stops cleanly", async () => {
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [],
+    });
+    const poller = new OutagePoller({
+      advisories,
+      store: new InMemoryOutageStore(),
+      utilityId: "aleco",
+      schedule: "*/15 * * * *",
+      clock: { now: () => NOW },
+      logger: quiet,
+    });
+    await poller.start();
+    expect(advisories.calls).toEqual(["this_week", "last_week"]);
+    await poller.stop();
+  });
+});

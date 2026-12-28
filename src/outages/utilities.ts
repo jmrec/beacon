@@ -4,26 +4,40 @@ import { isPsgc } from "../lib/psgc.ts";
 
 export const DEFAULT_UTILITY_ID = "beneco";
 
-const utilityConfigSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .regex(/^[a-z0-9-]+$/, "must be a lowercase slug"),
-  name: z.string().min(1),
-  shortName: z.string().min(1),
-  sourceType: z.enum(["beneco-adms", "brownoutba", "html"]),
-  municipalities: z
-    .array(z.string().refine(isPsgc, "must be a 10-digit PSGC"))
-    .min(1),
-  hasFeeders: z.boolean(),
-  schedule: z.string().min(1),
-  active: z.boolean(),
-  provenance: z.object({
-    source: z.string().min(1),
-    verifiedAt: z.string().min(1),
-    notes: z.string().optional(),
-  }),
-});
+const utilityConfigSchema = z
+  .object({
+    id: z
+      .string()
+      .min(1)
+      .regex(/^[a-z0-9-]+$/, "must be a lowercase slug"),
+    name: z.string().min(1),
+    shortName: z.string().min(1),
+    sourceType: z.enum(["beneco-adms", "brownoutba", "html"]),
+    providerSlug: z
+      .string()
+      .regex(/^[a-z0-9-]+$/, "must be a lowercase slug")
+      .optional(),
+    municipalities: z
+      .array(z.string().refine(isPsgc, "must be a 10-digit PSGC"))
+      .min(1),
+    hasFeeders: z.boolean(),
+    schedule: z.string().min(1),
+    active: z.boolean(),
+    provenance: z.object({
+      source: z.string().min(1),
+      verifiedAt: z.string().min(1),
+      notes: z.string().optional(),
+    }),
+  })
+  .superRefine((utility, ctx) => {
+    if (utility.sourceType === "brownoutba" && !utility.providerSlug) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["providerSlug"],
+        message: "required when sourceType is brownoutba",
+      });
+    }
+  });
 
 export type UtilityConfig = z.infer<typeof utilityConfigSchema>;
 

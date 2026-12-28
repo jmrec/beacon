@@ -579,6 +579,64 @@ describe("OutageFeedService", () => {
   });
 });
 
+describe("utility isolation", () => {
+  let store: InMemoryOutageStore;
+
+  beforeEach(async () => {
+    store = await seededStore();
+    await store.upsertAdvisories([
+      advisory({
+        id: 1,
+        utilityId: "beneco",
+        area: "Baguio City: Asin",
+        reason: "BENECO repair",
+      }),
+      advisory({
+        id: 1,
+        utilityId: "aleco",
+        area: "Baguio City: Irisan",
+        reason: "ALECO repair",
+      }),
+    ]);
+  });
+
+  it("OutageFeedService returns only each utility's outage", async () => {
+    const feed = new OutageFeedService({ store, clock });
+    const beneco = await feed.getFeed("today", "beneco");
+    expect(beneco.unscheduled).toHaveLength(1);
+    expect(beneco.unscheduled[0]).toMatchObject({
+      id: 1,
+      area: "Baguio City: Asin",
+      purpose: "BENECO repair",
+    });
+
+    const aleco = await feed.getFeed("today", "aleco");
+    expect(aleco.unscheduled).toHaveLength(1);
+    expect(aleco.unscheduled[0]).toMatchObject({
+      id: 1,
+      area: "Baguio City: Irisan",
+      purpose: "ALECO repair",
+    });
+  });
+
+  it("OverlayService isolates same-id advisories and scopes keys", async () => {
+    const overlay = new OverlayService({ store, clock });
+    const beneco = await overlay.getOverlay("today", "beneco");
+    expect(beneco).toHaveLength(1);
+    expect(beneco[0]).toMatchObject({
+      key: "unscheduled:1",
+      outageId: 1,
+    });
+
+    const aleco = await overlay.getOverlay("today", "aleco");
+    expect(aleco).toHaveLength(1);
+    expect(aleco[0]).toMatchObject({
+      key: "aleco:unscheduled:1",
+      outageId: 1,
+    });
+  });
+});
+
 describe("UptimeService", () => {
   let store: InMemoryOutageStore;
   let uptime: UptimeService;

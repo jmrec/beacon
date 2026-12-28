@@ -1,3 +1,4 @@
+import { Cron } from "croner";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, PairMappingSource } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
@@ -6,6 +7,7 @@ import type { CauseResult } from "./cause-classifier.ts";
 import { periodRange } from "./periods.ts";
 import type { OutageStore, PairSet } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
+import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -34,13 +36,15 @@ export interface CauseStep {
 
 export interface OutagePollerOptions {
   advisories: AdvisorySource;
-  mapping: PairMappingSource;
+  mapping?: PairMappingSource;
   store: OutageStore;
   areas?: AreaStep;
   causes?: CauseStep;
   clock?: Clock;
   logger?: PollerLogger;
   periods?: readonly OutagePeriod[];
+  utilityId?: string;
+  schedule?: string;
   intervalMs?: number;
   mappingRefreshMs?: number;
   /** Never poll: no fetches, no area AI; the store is served as it stands. */
@@ -72,7 +76,7 @@ const describe = (error: unknown) =>
 
 export class OutagePoller {
   private readonly advisories: AdvisorySource;
-  private readonly mapping: PairMappingSource;
+  private readonly mapping: PairMappingSource | undefined;
   private readonly store: OutageStore;
   private readonly areas: AreaStep | undefined;
   private areasRunning: Promise<void> | null = null;
@@ -81,10 +85,13 @@ export class OutagePoller {
   private readonly clock: Clock;
   private readonly logger: PollerLogger;
   private readonly periods: readonly OutagePeriod[];
-  private readonly intervalMs: number;
+  private readonly utilityId: string;
+  private readonly intervalMs: number | undefined;
+  private readonly schedule: string | undefined;
   private readonly mappingRefreshMs: number;
   private readonly frozen: boolean;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private cron: Cron | null = null;
   private controller: AbortController | null = null;
   private started: Promise<void> | null = null;
   private polling = false;
@@ -98,7 +105,11 @@ export class OutagePoller {
     this.clock = options.clock ?? new SystemClock();
     this.logger = options.logger ?? console;
     this.periods = options.periods ?? ["this_week", "last_week"];
-    this.intervalMs = options.intervalMs ?? 5 * MINUTE;
+    this.utilityId = options.utilityId ?? DEFAULT_UTILITY_ID;
+    this.intervalMs = options.intervalMs;
+    this.schedule =
+      options.schedule ??
+      (options.intervalMs === undefined ? "*/5 * * * *" : undefined);
     this.mappingRefreshMs = options.mappingRefreshMs ?? DAY;
     this.frozen = options.frozen ?? false;
   }
@@ -111,11 +122,14 @@ export class OutagePoller {
       return this.started;
     }
     this.controller = new AbortController();
-    this.started = this.loop();
+    this.started =
+      this.schedule === undefined ? this.loop() : this.startScheduled();
     return this.started;
   }
 
   async stop(): Promise<void> {
+    this.cron?.stop();
+    this.cron = null;
     this.controller?.abort();
     this.controller = null;
     this.started = null;
@@ -123,7 +137,20 @@ export class OutagePoller {
     this.timer = null;
   }
 
-  private async loop(): Promise<void> {
+  private async startScheduled(): Promise<void> {
+    const controller = this.controller;
+    const schedule = this.schedule;
+    if (!controller || !schedule || controller.signal.aborted) return;
+    await this.runScheduled();
+    if (controller.signal.aborted) return;
+    this.cron = new Cron(
+      schedule,
+      { timezone: "Asia/Manila", protect: true },
+      () => this.runScheduled(),
+    );
+  }
+
+  private async runScheduled(): Promise<void> {
     const controller = this.controller;
     if (!controller || controller.signal.aborted) return;
     try {
@@ -136,8 +163,17 @@ export class OutagePoller {
     } catch (error) {
       this.logger.error("poll failed", error);
     }
+  }
+
+  private async loop(): Promise<void> {
+    const controller = this.controller;
+    if (!controller || controller.signal.aborted) return;
+    await this.runScheduled();
     if (controller.signal.aborted) return;
-    this.timer = setTimeout(() => void this.loop(), this.intervalMs);
+    this.timer = setTimeout(
+      () => void this.loop(),
+      this.intervalMs ?? 5 * MINUTE,
+    );
   }
 
   async runOnce(signal?: AbortSignal): Promise<PollResult> {
@@ -152,7 +188,12 @@ export class OutagePoller {
         reason: string,
       ) => {
         gaps += 1;
-        await this.store.recordGap({ at: now, source, reason });
+        await this.store.recordGap({
+          at: now,
+          source,
+          reason,
+          utilityId: this.utilityId,
+        });
       };
 
       const { fetched, withdrawn } = await this.pollAdvisories(
@@ -166,7 +207,7 @@ export class OutagePoller {
       return {
         ran: true,
         advisories: fetched.length,
-        open: (await this.store.listOpenAdvisories()).length,
+        open: (await this.store.listOpenAdvisories(this.utilityId)).length,
         gaps,
         withdrawn,
         mapping,
@@ -195,7 +236,8 @@ export class OutagePoller {
         continue;
       }
       for (const advisory of result.value) {
-        byKey.set(`${advisory.kind}:${advisory.id}`, advisory);
+        const tagged = { ...advisory, utilityId: this.utilityId };
+        byKey.set(`${this.utilityId}:${tagged.kind}:${tagged.id}`, tagged);
       }
     }
     await this.store.upsertAdvisories([...byKey.values()]);
@@ -266,8 +308,10 @@ export class OutagePoller {
   private async withdrawMissing(
     seen: ReadonlyMap<string, Advisory>,
   ): Promise<number> {
-    const open = await this.store.listOpenAdvisories();
-    const gone = open.filter((a) => !seen.has(`${a.kind}:${a.id}`));
+    const open = await this.store.listOpenAdvisories(this.utilityId);
+    const gone = open.filter(
+      (a) => !seen.has(`${this.utilityId}:${a.kind}:${a.id}`),
+    );
     await this.store.upsertAdvisories(
       gone.map((a) => ({ ...a, state: "withdrawn" as const })),
     );
@@ -279,6 +323,8 @@ export class OutagePoller {
     signal: AbortSignal | undefined,
     recordGap: (source: "mapping", reason: string) => Promise<void>,
   ): Promise<MappingStatus> {
+    const mapping = this.mapping;
+    if (!mapping) return "cached";
     const cached = await this.store.loadPairs();
     if (
       cached &&
@@ -287,7 +333,7 @@ export class OutagePoller {
       return "cached";
     }
     try {
-      const pairs = await this.mapping.fetchPairs(signal);
+      const pairs = await mapping.fetchPairs(signal);
       await this.store.savePairs({ pairs, refreshedAt: now });
       return "refreshed";
     } catch (error) {

@@ -89,4 +89,28 @@ describe("linkTwins", () => {
   it("does not link a plan without a complete window", () => {
     expect(isTwin({ ...plan, endsAt: null }, report, NOW)).toBe(false);
   });
+
+  it("does not link identical outages from different utilities", () => {
+    const otherPlan = { ...plan, utilityId: "aleco" };
+    const otherReport = { ...report, utilityId: "aleco" };
+    expect(isTwin(otherPlan, report, NOW)).toBe(false);
+    expect(isTwin(plan, otherReport, NOW)).toBe(false);
+    expect(linkTwins([otherPlan, report], NOW)).toHaveLength(2);
+    expect(linkTwins([plan, otherReport], NOW)).toHaveLength(2);
+    const linked = linkTwins(
+      [
+        { ...plan, utilityId: "beneco" },
+        { ...report, utilityId: "beneco" },
+        { ...plan, utilityId: "aleco", area: "Other Area" },
+        { ...report, utilityId: "aleco", area: "Other Area" },
+      ],
+      NOW,
+    );
+    expect(linked).toHaveLength(2);
+    expect(linked.map((a) => a.kind).sort()).toEqual([
+      "scheduled",
+      "scheduled",
+    ]);
+    expect(linked.every((a) => (a.twinIds ?? []).length === 1)).toBe(true);
+  });
 });

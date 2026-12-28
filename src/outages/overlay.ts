@@ -25,10 +25,13 @@ export class OverlayService {
     this.clock = options.clock ?? new SystemClock();
   }
 
-  async getOverlay(period: OutagePeriod): Promise<AreaOverlayOutage[]> {
+  async getOverlay(
+    period: OutagePeriod,
+    utilityId?: string,
+  ): Promise<AreaOverlayOutage[]> {
     const now = this.clock.now();
     const [advisories, pairSet] = await Promise.all([
-      this.store.listAdvisories(periodRange(period, now)),
+      this.store.listAdvisories(periodRange(period, now), utilityId),
       this.store.loadPairs(),
     ]);
     const reference = this.reference.get(pairSet);

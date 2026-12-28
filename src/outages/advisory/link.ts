@@ -1,3 +1,4 @@
+import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import type { Advisory } from "./types.ts";
 
 const TOLERANCE_MS = 60 * 60 * 1000;
@@ -14,6 +15,12 @@ export function isTwin(
   now: Date,
 ): boolean {
   if (scheduled.kind !== "scheduled" || unscheduled.kind !== "unscheduled") {
+    return false;
+  }
+  if (
+    (scheduled.utilityId ?? DEFAULT_UTILITY_ID) !==
+    (unscheduled.utilityId ?? DEFAULT_UTILITY_ID)
+  ) {
     return false;
   }
   if (scheduled.state === "cancelled" || scheduled.state === "withdrawn") {
@@ -42,23 +49,27 @@ export function linkTwins(
 ): Advisory[] {
   const scheduled = advisories.filter((a) => a.kind === "scheduled");
   const unscheduled = advisories.filter((a) => a.kind === "unscheduled");
-  const hidden = new Set<number>();
-  const twinsOf = new Map<number, number[]>();
+  const hidden = new Set<string>();
+  const twinsOf = new Map<string, number[]>();
+  const keyOf = (advisory: Advisory) =>
+    `${advisory.utilityId ?? DEFAULT_UTILITY_ID}:${advisory.id}`;
 
   for (const plan of scheduled) {
     const twins = unscheduled.filter((u) => isTwin(plan, u, now));
     if (twins.length === 0) continue;
     twinsOf.set(
-      plan.id,
+      keyOf(plan),
       twins.map((u) => u.id),
     );
-    for (const twin of twins) hidden.add(twin.id);
+    for (const twin of twins) hidden.add(keyOf(twin));
   }
 
   return advisories.flatMap((advisory) => {
-    if (advisory.kind === "unscheduled" && hidden.has(advisory.id)) return [];
+    if (advisory.kind === "unscheduled" && hidden.has(keyOf(advisory))) {
+      return [];
+    }
     const twinIds =
-      advisory.kind === "scheduled" ? twinsOf.get(advisory.id) : undefined;
+      advisory.kind === "scheduled" ? twinsOf.get(keyOf(advisory)) : undefined;
     return [twinIds ? { ...advisory, twinIds } : advisory];
   });
 }

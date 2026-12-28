@@ -17,8 +17,21 @@ import { type AreaReference, matchAdvisory } from "./areas/reach.ts";
 import { normalizePlace } from "./areas/text.ts";
 import type { Crosswalk, CrosswalkEntry } from "./crosswalk/crosswalk.ts";
 import type { OutageStore } from "./store/types.ts";
+import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 const numericId = (pcode: string) => Number(pcode.replace(/\D/g, ""));
+
+export const advisoryScopeKey = (
+  advisory: Pick<Advisory, "utilityId" | "kind" | "id">,
+) =>
+  `${advisory.utilityId ?? DEFAULT_UTILITY_ID}:${advisory.kind}:${advisory.id}`;
+
+function overlayKey(advisory: Pick<Advisory, "utilityId" | "kind" | "id">) {
+  const utilityId = advisory.utilityId ?? DEFAULT_UTILITY_ID;
+  return utilityId === DEFAULT_UTILITY_ID
+    ? `${advisory.kind}:${advisory.id}`
+    : advisoryScopeKey(advisory);
+}
 
 function normalizeResolutionPcodes(resolution: AreaResolution): AreaResolution {
   return {
@@ -219,7 +232,7 @@ function fromResolution(
     }
   }
   return {
-    key: `${advisory.kind}:${advisory.id}`,
+    key: overlayKey(advisory),
     kind: advisory.kind,
     outageId: advisory.id,
     municipalities,
@@ -280,7 +293,7 @@ function toOutcome(
   );
 
   return {
-    key: `${advisory.kind}:${advisory.id}`,
+    key: overlayKey(advisory),
     kind: advisory.kind,
     outageId: advisory.id,
     municipalities,

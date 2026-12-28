@@ -10,7 +10,7 @@ import { causeCategory, normalizeCause } from "./causes.ts";
 import { type AreaCentroids, loadAreaCentroids } from "./geo-bundle.ts";
 import { clip, type Interval, merge, overlapMs, totalMs } from "./intervals.ts";
 import { toIso } from "./outage-time.ts";
-import { placeAdvisories } from "./placement.ts";
+import { advisoryScopeKey, placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
 import { downtimeInterval } from "./uptime.ts";
 
@@ -200,7 +200,10 @@ export class AnalyticsService {
     }
   }
 
-  async getAnalytics(window: AnalyticsWindow): Promise<OutageAnalytics> {
+  async getAnalytics(
+    window: AnalyticsWindow,
+    utilityId?: string,
+  ): Promise<OutageAnalytics> {
     const now = this.clock.now();
     const to = now.getTime();
     const days = WINDOW_DAYS[window];
@@ -209,8 +212,8 @@ export class AnalyticsService {
 
     const [listed, gaps, coverageStart, pairSet, savedCauses, centroids] =
       await Promise.all([
-        this.store.listAdvisories(range),
-        this.store.listGaps(range),
+        this.store.listAdvisories(range, utilityId),
+        this.store.listGaps(range, utilityId),
         this.store.loadCoverageStart(),
         this.store.loadPairs(),
         this.store.loadCauses(),
@@ -228,7 +231,7 @@ export class AnalyticsService {
       r.interval.start >= from && r.interval.start < to;
     const counted = rows.filter(startedIn);
     const countedKeys = new Set(
-      counted.map((r) => `${r.advisory.kind}:${r.advisory.id}`),
+      counted.map((r) => advisoryScopeKey(r.advisory)),
     );
 
     const placed = await placeAdvisories(
@@ -240,7 +243,9 @@ export class AnalyticsService {
         flags: { ongoing: false, resolvedRecently: false },
       })),
     );
-    const placement = new Map(placed.map((p) => [p.key, p]));
+    const placement = new Map(
+      placed.map((p, index) => [advisoryScopeKey(rows[index].advisory), p]),
+    );
 
     // Per area, accumulated once per advisory.
     const barangays = new Map<string, AreaAcc>();
@@ -283,7 +288,7 @@ export class AnalyticsService {
 
     for (const row of rows) {
       const { advisory } = row;
-      const key = `${advisory.kind}:${advisory.id}`;
+      const key = advisoryScopeKey(advisory);
       const outcome = placement.get(key);
       let any = false;
       for (const m of outcome?.municipalities ?? []) {

@@ -172,9 +172,9 @@ model {
       providers = component "Outage providers" {
         #dormant
         description '''
-          Provider seam: the OutageProvider interface makes room for other
-          electric cooperatives. The list and the map no longer use it; the
-          poller's advisory client replaced it for BENECO.
+          Provider seam for other electric cooperatives. The list and the map
+          no longer use it; the poller's advisory client replaced it for
+          BENECO. The brownoutba.com adapter backs the ALECO pilot utility.
         '''
 
         beneco = component "BENECO adapter" {
@@ -184,15 +184,33 @@ model {
             collapses whitespace, and normalizes through the advisory converters.
           '''
         }
+
+        brownoutba = component "brownoutba.com adapter" {
+          #dormant
+          technology "fetch · cheerio"
+          description '''
+            `src/providers/brownoutba`. Fetches the brownoutba.com advisories
+            HTML page, selects the provider section (for example
+            `section#provider-aleco`), and parses each advisory card's
+            municipality, barangays, PHT time window and reason into a
+            scheduled `Advisory` with a deterministic id. Pure parser, no
+            network; the client is an `AdvisorySource` for the ALECO pilot.
+          '''
+        }
       }
 
       poller = component "Poller" {
-        technology "interval · one poll at a time"
+        technology "croner · one poll at a time"
         description '''
-          Every 5 minutes, fetch the this_week and
-          last_week advisories, refresh the feeder–barangay pairs daily,
-          withdraw ongoing advisories that vanished from
-          the feeds, and record gaps on failures. Nothing is ever deleted.
+          Runs per utility. Uses croner with the utility's cron expression
+          (default `*/5 * * * *`) in Asia/Manila with overrun protection;
+          an explicit `intervalMs` still uses the interval loop. Fetches the
+          this_week and last_week advisories, refreshes the feeder–barangay
+          pairs daily when a mapping source is configured, withdraws ongoing
+          advisories that vanished from the feeds, and records gaps on
+          failures. Advisories, gaps, open-advisory queries and withdrawals
+          are strictly scoped by `utilityId`, so polling one utility never
+          withdraws another's open advisories. Nothing is ever deleted.
           Then, in the background (one run at a time) when LLM_API_KEY is
           set, send notices the code matcher could not
           fully read to the resolver: one call per new area key (feeder +
@@ -409,6 +427,17 @@ model {
     '''
   }
 
+  brownoutbaApi = externalSystem "brownoutba.com advisories" {
+    #external
+    technology "HTTPS/HTML"
+    description '''
+      Public advisories page at brownoutba.com/advisories grouped by
+      electric cooperative (`section#provider-<slug>`), with municipality,
+      barangays, PHT time window and reason per card. Used by the ALECO pilot
+      provider through the brownoutba.com adapter.
+    '''
+  }
+
   benecoBarangayApi = externalSystem "BENECO barangay–feeder mapping" {
     #external
     technology "HTTPS/JSON · CORS open"
@@ -536,6 +565,15 @@ model {
     technology "HTTPS/JSON"
   }
 
+  beacon.server.providers.brownoutba -> brownoutbaApi "GET /advisories" {
+    #dormant
+    technology "HTTPS/HTML · cheerio"
+  }
+  beacon.server.poller -> beacon.server.providers.brownoutba "poll ALECO when enabled" {
+    #dormant
+    technology "AdvisorySource"
+  }
+
   beacon.server.poller -> beacon.server.advisoryClient "fetch advisories"
   beacon.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
     technology "HTTPS/JSON"
@@ -582,6 +620,7 @@ model {
 
   user -> beacon "uses" { #overview }
   beacon -> benecoPublicApi "fetches advisories" { #overview }
+  beacon -> brownoutbaApi "fetches ALECO advisories (pilot)" { #overview }
   beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon -> boundaryTiles "loads admin boundaries" { #overview }
   beacon -> basemap "loads basemap style" { #overview }

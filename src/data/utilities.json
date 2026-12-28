@@ -28,5 +28,40 @@
       "verifiedAt": "2026-12-28",
       "notes": "13 Benguet municipalities plus Baguio City, matching the pcode set in src/outages/crosswalk/tile-barangays.json"
     }
+  },
+  {
+    "id": "aleco",
+    "name": "Albay Electric Cooperative",
+    "shortName": "ALECO",
+    "sourceType": "brownoutba",
+    "providerSlug": "aleco",
+    "municipalities": [
+      "0500501000",
+      "0500502000",
+      "0500503000",
+      "0500504000",
+      "0500505000",
+      "0500506000",
+      "0500507000",
+      "0500508000",
+      "0500509000",
+      "0500510000",
+      "0500511000",
+      "0500512000",
+      "0500513000",
+      "0500514000",
+      "0500515000",
+      "0500516000",
+      "0500517000",
+      "0500518000"
+    ],
+    "hasFeeders": false,
+    "schedule": "*/15 * * * *",
+    "active": false,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-28",
+      "notes": "Albay province 18 municipalities/cities; pilot utility disabled by default"
+    }
   }
 ]

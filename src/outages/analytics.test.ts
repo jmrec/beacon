@@ -109,6 +109,43 @@ describe("AnalyticsService", () => {
     expect(report.byFeeder[0].downtimeHours).toBeCloseTo(4);
   });
 
+  it("isolates advisories with the same id across utilities", async () => {
+    const { service } = await serviceWith([
+      advisory({
+        id: 1,
+        utilityId: "beneco",
+        area: "Baguio City: Asin",
+        startsAt: at(5),
+        endsAt: at(3),
+      }),
+      advisory({
+        id: 1,
+        utilityId: "aleco",
+        area: "Baguio City: Irisan",
+        startsAt: at(8),
+        endsAt: at(4),
+      }),
+    ]);
+
+    const beneco = await service.getAnalytics("7d", "beneco");
+    expect(beneco.totals).toMatchObject({ outages: 1, unscheduled: 1 });
+    expect(beneco.totals.downtimeHours).toBeCloseTo(2);
+    expect(beneco.byFeeder).toMatchObject([
+      { feeder: "FEEDER_03", outages: 1 },
+    ]);
+    expect(beneco.barangays).toMatchObject([
+      { pcode: "1430300002", outages: 1, downtimeHours: 2 },
+    ]);
+
+    const aleco = await service.getAnalytics("7d", "aleco");
+    expect(aleco.totals).toMatchObject({ outages: 1, unscheduled: 1 });
+    expect(aleco.totals.downtimeHours).toBeCloseTo(4);
+    expect(aleco.byFeeder).toMatchObject([{ feeder: "FEEDER_03", outages: 1 }]);
+    expect(aleco.barangays).toMatchObject([
+      { pcode: "1430300050", outages: 1, downtimeHours: 4 },
+    ]);
+  });
+
   it("excludes cancelled scheduled notices from downtime", async () => {
     const { service } = await serviceWith([
       advisory({

@@ -66,9 +66,12 @@ export class OutageFeedService {
     this.clock = options.clock ?? new SystemClock();
   }
 
-  async getFeed(period: OutagePeriod): Promise<OutageFeed> {
+  async getFeed(period: OutagePeriod, utilityId?: string): Promise<OutageFeed> {
     const now = this.clock.now();
-    const advisories = await this.store.listAdvisories(periodSpan(period, now));
+    const advisories = await this.store.listAdvisories(
+      periodSpan(period, now),
+      utilityId,
+    );
     const outages = linkTwins(advisories, now)
       .sort(
         (a, b) =>
