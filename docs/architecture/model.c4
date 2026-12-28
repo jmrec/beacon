@@ -150,7 +150,7 @@ model {
 
       periodStore = component "Period selector" {
         technology "URL search param · TanStack Router"
-        description "today / this_week / last_week and utility `u` (BENECO / ALECO), kept in the URL and shared across the header, map, list and pages."
+        description "today / this_week / last_week and utility `u` (any active utility id), kept in the URL and shared across the header, map, list and pages."
       }
     }
 
@@ -160,7 +160,9 @@ model {
         Server-side data access. A Nitro plugin starts one poller per active
         utility at boot; server functions serve the map overlay, the uptime
         report, and the normalized outage feed, each accepting an optional
-        `utilityId` (default BENECO).
+        `utilityId` (default BENECO). Read-only, cacheable, CORS-enabled public
+        JSON routes under `/api/v1` (utilities, outages, uptime) expose the
+        same services as BetterGov Open Data.
       '''
 
       feed = component "Outage feed service" {
@@ -178,7 +180,8 @@ model {
       providers = component "Outage providers" {
         description '''
           Provider adapters for other electric cooperatives. The
-          brownoutba.com adapter backs the active ALECO utility; the legacy
+          brownoutba.com adapter backs the six active brownoutba utilities:
+          ALECO, ISECO, FICELCO, CAPELCO, GUIMELCO and VECO. The legacy
           BENECO provider is unused since the poller's advisory client and
           mapping client replaced it.
         '''
@@ -196,11 +199,13 @@ model {
           technology "fetch · cheerio"
           description '''
             `src/providers/brownoutba`. Fetches the brownoutba.com advisories
-            HTML page, selects the provider section (for example
-            `section#provider-aleco`), and parses each advisory card's
-            municipality, barangays, PHT time window and reason into a
-            scheduled `Advisory` with a deterministic id. Pure parser, no
-            network; the client is an `AdvisorySource` for ALECO.
+            HTML page, selects the utility's provider section (for example
+            `section#provider-aleco`, `section#provider-veco`), and parses
+            each advisory card's municipality, barangays, PHT time window and
+            reason into a scheduled `Advisory` with a deterministic id. Pure
+            parser, no network; the client is an `AdvisorySource` for the six
+            active brownoutba utilities: ALECO, ISECO, FICELCO, CAPELCO,
+            GUIMELCO and VECO.
           '''
         }
       }
@@ -288,6 +293,26 @@ model {
           (names it, unclear, or elsewhere). Coverage start is tracked per
           utility. `listUptimeBarangays()`: each
           barangay once with its pcode and feeders, for the search.
+        '''
+      }
+
+      openDataApi = component "Open Data API" {
+        technology "TanStack Start server routes · src/server/open-data-api.ts"
+        description '''
+          Read-only public JSON API under `/api/v1` (`src/routes/api/v1/`),
+          CORS-enabled (`GET`, `OPTIONS`) with JSON error objects and a `meta`
+          envelope (`version: "v1"`, `generatedAt`, `psgcVersion: "Q2_2024"`,
+          attribution). `GET /api/v1/utilities` lists active utilities with
+          their franchise metadata (cache 1 h / 1 day). `GET
+          /api/v1/outages?utility=&period=` returns the normalized advisories
+          plus overlay-resolved 10-digit PSGC areas and unresolved count
+          (60 s / 300 s / stale-while-revalidate 600 s). `GET
+          /api/v1/uptime?utility=&window=&pcode=` returns the utility uptime
+          report with barangay count, or one barangay's uptime (404
+          `NOT_FOUND` when absent). Invalid utility, period, window, or pcode
+          returns 400; error responses are `Cache-Control: no-store`.
+          Whole-municipality scopes expand to their barangay pcodes. Internal
+          or dev-only fields and secrets are never exposed. No write path.
         '''
       }
 
@@ -449,8 +474,9 @@ model {
     description '''
       Public advisories page at brownoutba.com/advisories grouped by
       electric cooperative (`section#provider-<slug>`), with municipality,
-      barangays, PHT time window and reason per card. Used by the active
-      ALECO utility through the brownoutba.com adapter.
+      barangays, PHT time window and reason per card. Used by the six active
+      brownoutba utilities (ALECO, ISECO, FICELCO, CAPELCO, GUIMELCO, VECO)
+      through the brownoutba.com adapter.
     '''
   }
 
@@ -576,6 +602,9 @@ model {
   //
 
   beacon.server.feed -> beacon.sqlite "read advisories"
+  beacon.server.openDataApi -> beacon.server.feed "getFeed(period, utilityId)"
+  beacon.server.openDataApi -> beacon.server.overlayFn "getOverlay(period, utilityId)"
+  beacon.server.openDataApi -> beacon.server.uptimeFn "getUptime, getBarangayUptime, listBarangays"
   beacon.server.providers.beneco -> benecoPublicApi "GET ?period=..." {
     #dormant
     technology "HTTPS/JSON"
@@ -584,7 +613,7 @@ model {
   beacon.server.providers.brownoutba -> brownoutbaApi "GET /advisories" {
     technology "HTTPS/HTML · cheerio"
   }
-  beacon.server.poller -> beacon.server.providers.brownoutba "poll ALECO" {
+  beacon.server.poller -> beacon.server.providers.brownoutba "poll active brownoutba utilities" {
     technology "AdvisorySource"
   }
 
@@ -634,7 +663,7 @@ model {
 
   user -> beacon "uses" { #overview }
   beacon -> benecoPublicApi "fetches advisories" { #overview }
-  beacon -> brownoutbaApi "fetches ALECO advisories" { #overview }
+  beacon -> brownoutbaApi "fetches brownoutba advisories" { #overview }
   beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon -> boundaryTiles "loads admin boundaries" { #overview }
   beacon -> basemap "loads basemap style" { #overview }

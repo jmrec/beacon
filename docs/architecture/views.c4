@@ -52,6 +52,17 @@ views {
     autoLayout LeftRight
   }
 
+  view open-data {
+    title "Open Data API"
+    description "Read-only public JSON routes under /api/v1 and the server services they expose."
+    include beacon.server.openDataApi
+    include beacon.server.feed, beacon.server.overlayFn, beacon.server.uptimeFn
+    include beacon.server.areaMatcher, beacon.server.crosswalk
+    include beacon.sqlite
+    exclude * -> * where tag is #overview
+    autoLayout LeftRight
+  }
+
   dynamic view poll-cycle {
     title "One poll cycle"
     description "What the poller does every five minutes, one at a time."

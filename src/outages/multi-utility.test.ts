@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parseBrownoutbaHtml } from "../providers/brownoutba/parser.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { buildUtilityReference, matchAdvisory } from "./areas/reach.ts";
 import { OverlayService } from "./overlay.ts";
@@ -126,5 +128,33 @@ describe("ALECO gazetteer-backed reference", () => {
     expect(reference.barangays).toEqual([]);
     expect(reference.mappedFeeders.size).toBe(0);
     expect(reference.crosswalk.entries.size).toBe(0);
+  });
+});
+
+describe("VECO brownoutba fixture resolution", () => {
+  const fixture = readFileSync(
+    new URL(
+      "../providers/brownoutba/fixtures/advisories.html",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  it("resolves Cebu province-header advisories to the right VECO barangays", () => {
+    const advisories = parseBrownoutbaHtml(fixture, {
+      providerSlug: "veco",
+      utilityId: "veco",
+      now: new Date("2026-12-28T00:00:00Z"),
+    });
+    const reference = buildUtilityReference("veco");
+    const byArea = Object.fromEntries(
+      advisories.map((advisory) => [
+        advisory.area,
+        pcodesOf(matchAdvisory(reference, advisory)),
+      ]),
+    );
+    expect(byArea["Cebu: Ermita"]).toEqual(["0730600028"]);
+    expect(byArea["Cebu: Pangdan"]).toEqual(["0702234020"]);
+    expect(byArea["Cebu: Tunghaan"]).toEqual(["0702232016"]);
   });
 });

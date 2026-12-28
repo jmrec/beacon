@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import utilitiesJson from "../src/data/utilities.json" with { type: "json" };
 import tiles from "../src/outages/crosswalk/tile-barangays.json" with { type: "json" };
-import { pcodeAtLevel } from "../src/lib/psgc.ts";
+import { areaLevelOfPsgc, pcodeAtLevel } from "../src/lib/psgc.ts";
 
 const PAGE_SIZE = 1000;
 export const MAX_PAGES = 200;
@@ -58,6 +58,28 @@ export function allowedMunicipalitiesFromUtilities(
   utilities: readonly { municipalities: readonly string[] }[] = utilitiesJson,
 ): string[] {
   return [...new Set(utilities.flatMap((utility) => utility.municipalities))];
+}
+
+export function withProvinceCityNames(
+  municipalities: readonly BetterGovArea[],
+  provinces: readonly BetterGovArea[],
+  tileCities: readonly { cityPcode: string; city: string }[] = tiles,
+): BetterGovArea[] {
+  const knownCodes = new Set(municipalities.map((item) => item.code));
+  const cityNames = new Map<string, string>(
+    tileCities.map((tile) => [tile.cityPcode, tile.city]),
+  );
+  for (const item of provinces) {
+    if (areaLevelOfPsgc(item.code) === "city" && !cityNames.has(item.code)) {
+      cityNames.set(item.code, item.area_name.trim());
+    }
+  }
+  return [
+    ...municipalities,
+    ...[...cityNames]
+      .filter(([code]) => !knownCodes.has(code))
+      .map(([code, area_name]) => ({ code, area_name })),
+  ];
 }
 
 export function buildGazetteer({
@@ -175,18 +197,14 @@ async function main() {
     : await fetchAllPages<BetterGovArea>(
         `${BETTERGOV_Q2_2024_BASE}/municipalities`,
       );
-  // BetterGov's municipalities list omits highly urbanized cities (e.g. Baguio);
-  // reuse the city names already known from the boundary tiles for those.
-  const knownCodes = new Set(municipalities.map((item) => item.code));
-  const cityNames = new Map<string, string>(
-    tiles.map((tile) => [tile.cityPcode, tile.city]),
-  );
-  const withKnownCities = [
-    ...municipalities,
-    ...[...cityNames]
-      .filter(([code]) => !knownCodes.has(code))
-      .map(([code, area_name]) => ({ code, area_name })),
-  ];
+  // BetterGov's municipalities list omits highly urbanized cities (e.g. Baguio,
+  // Cebu City, Mandaue City); they live under /provinces in PSA's PSGC schema.
+  const provinces = args.municipalitiesFile
+    ? []
+    : await fetchAllPages<BetterGovArea>(
+        `${BETTERGOV_Q2_2024_BASE}/provinces`,
+      );
+  const withKnownCities = withProvinceCityNames(municipalities, provinces);
   const gazetteer = buildGazetteer({
     barangays,
     municipalities: withKnownCities,

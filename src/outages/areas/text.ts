@@ -10,6 +10,7 @@ export function normalize(value: string): string {
 
 export const normalizePlace = (value: string) =>
   normalize(value)
+    .replace(/\b(?:city|municipality)\s+of\b/g, " ")
     .replace(/\b(city|municipality|barangay|brgy)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();

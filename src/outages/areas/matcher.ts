@@ -368,6 +368,7 @@ export class AreaMatcher {
     }
     for (const piece of pieces) {
       let body = piece;
+      let unknownHeader: string | null = null;
       const header = this.header(piece);
       if (header) {
         if (header.outside) {
@@ -376,14 +377,22 @@ export class AreaMatcher {
           continue;
         }
         if (header.key === null) {
-          unexplained.push(piece);
-          municipalityKey = "?";
-          continue;
+          if (!header.rest) {
+            unexplained.push(piece);
+            municipalityKey = "?";
+            continue;
+          }
+          unknownHeader = piece;
+          municipalityKey = null;
+          body = header.rest;
+        } else {
+          municipalityKey = header.key;
+          body = header.rest;
+          if (!body) continue;
         }
-        municipalityKey = header.key;
-        body = header.rest;
-        if (!body) continue;
       }
+      const hitsBefore = hits.length;
+      const unexplainedBefore = unexplained.length;
       for (const part of splitTopLevel(body, /^\s+and\s+/i)) {
         const raw = part.replace(/^and\s+/i, "");
         const item = parseItem(raw);
@@ -392,7 +401,9 @@ export class AreaMatcher {
           outside.push(raw);
           continue;
         }
-        const found = this.lookup(item.name, municipalityKey, feeder);
+        const found =
+          this.lookup(item.name, municipalityKey, feeder) ??
+          (municipalityKey ? this.lookup(item.name, null, feeder) : null);
         if (!found) {
           unexplained.push(raw);
           continue;
@@ -402,6 +413,10 @@ export class AreaMatcher {
           item,
           confidence: found.fuzzy || !municipalityKey ? "medium" : "high",
         });
+      }
+      if (unknownHeader && hits.length === hitsBefore) {
+        unexplained.splice(unexplainedBefore);
+        unexplained.push(unknownHeader);
       }
     }
   }

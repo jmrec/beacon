@@ -46,6 +46,13 @@ describe("PSGC helpers", () => {
     expect(pcodeAtLevel("1430300000", "province")).toBe("1401100000");
     expect(pcodeAtLevel("PH1401102002", "province")).toBe("1401100000");
     expect(pcodeAtLevel("1401103001", "province")).toBe("1401100000");
+    expect(pcodeAtLevel("0730600028", "city")).toBe("0730600000");
+    expect(pcodeAtLevel("0730600000", "city")).toBe("0730600000");
+    expect(pcodeAtLevel("0730600000", "province")).toBe("0702200000");
+    expect(pcodeAtLevel("0730600028", "province")).toBe("0702200000");
+    expect(pcodeAtLevel("0731300001", "city")).toBe("0731300000");
+    expect(pcodeAtLevel("0731300000", "city")).toBe("0731300000");
+    expect(pcodeAtLevel("0731300000", "province")).toBe("0702200000");
     expect(pcodeAtLevel("bad", "barangay")).toBeUndefined();
   });
 

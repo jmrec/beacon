@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { separateRunOns, splitList } from "./text.ts";
+import { normalizePlace, separateRunOns, splitList } from "./text.ts";
 
 describe("separateRunOns", () => {
   it("splits an item that follows a closing parenthesis without a comma", () => {
@@ -34,5 +34,19 @@ describe("splitList", () => {
       "Poliwes",
       "San Vicente",
     ]);
+  });
+});
+
+describe("normalizePlace", () => {
+  it("strips city of and municipality of prefixes cleanly", () => {
+    expect(normalizePlace("City of Cebu")).toBe("cebu");
+    expect(normalizePlace("City of Naga")).toBe("naga");
+    expect(normalizePlace("Municipality of Guinobatan")).toBe("guinobatan");
+  });
+
+  it("strips embedded city of phrases and standalone place words", () => {
+    expect(normalizePlace("Poblacion, City of Vigan")).toBe("poblacion vigan");
+    expect(normalizePlace("City of Roxas")).toBe("roxas");
+    expect(normalizePlace("Brgy. Poblacion")).toBe("poblacion");
   });
 });

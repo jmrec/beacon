@@ -36,6 +36,68 @@ describe("utility franchise registry", () => {
     expect(getUtility("missing")).toBeUndefined();
   });
 
+  it("loads all seven active utilities with expected capabilities and municipality counts", () => {
+    const expected = [
+      {
+        id: "beneco",
+        capabilities: { feeders: true, unscheduled: true },
+        municipalities: 14,
+      },
+      {
+        id: "aleco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 18,
+      },
+      {
+        id: "iseco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 34,
+      },
+      {
+        id: "ficelco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 11,
+      },
+      {
+        id: "capelco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 17,
+      },
+      {
+        id: "guimelco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 5,
+      },
+      {
+        id: "veco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 8,
+      },
+      {
+        id: "meralco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 31,
+      },
+      {
+        id: "penelco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 12,
+      },
+    ];
+    expect(listActiveUtilities().map((utility) => utility.id)).toEqual(
+      expected.map((utility) => utility.id),
+    );
+    for (const item of expected) {
+      const utility = getUtility(item.id);
+      expect(utility).toMatchObject({
+        id: item.id,
+        active: true,
+        capabilities: item.capabilities,
+      });
+      expect(utility?.municipalities).toHaveLength(item.municipalities);
+    }
+  });
+
   it("covers all 14 Benguet and Baguio municipalities from the boundary tiles", () => {
     const beneco = getUtility("beneco");
     expect(beneco).toBeDefined();

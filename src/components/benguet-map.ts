@@ -48,8 +48,14 @@ for (const row of psgcGazetteer.barangays) {
   if (!CITY_NAMES.has(row.cityPcode)) CITY_NAMES.set(row.cityPcode, row.city);
 }
 const PROVINCE_NAMES: Record<string, string> = {
-  "1401100000": "Benguet",
+  "0102900000": "Ilocos Sur",
+  "0300800000": "Bataan",
   "0500500000": "Albay",
+  "0502000000": "Catanduanes",
+  "0601900000": "Capiz",
+  "0607900000": "Guimaras",
+  "0702200000": "Cebu",
+  "1401100000": "Benguet",
 };
 const AREA_BOUNDS = areaBounds as Record<string, number[]>;
 

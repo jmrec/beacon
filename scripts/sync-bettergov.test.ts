@@ -6,6 +6,7 @@ import {
   buildGazetteer,
   fetchAllPages,
   MAX_PAGES,
+  withProvinceCityNames,
 } from "./sync-bettergov.ts";
 
 const municipalities: BetterGovArea[] = [
@@ -72,6 +73,47 @@ describe("buildGazetteer", () => {
       cityPcode: "1401104000",
       city: "Bokod",
     });
+  });
+
+  it("populates HUC city names from the provinces fallback", () => {
+    const merged = withProvinceCityNames(
+      [{ code: "0702227000", area_name: "Liloan" }],
+      [
+        { code: "0702200000", area_name: "Cebu" },
+        { code: "0730600000", area_name: "Cebu City" },
+        { code: "0731300000", area_name: "Mandaue City" },
+      ],
+      [],
+    );
+    expect(merged).toEqual([
+      { code: "0702227000", area_name: "Liloan" },
+      { code: "0730600000", area_name: "Cebu City" },
+      { code: "0731300000", area_name: "Mandaue City" },
+    ]);
+
+    const gg = buildGazetteer({
+      barangays: [
+        { code: "0730600028", area_name: "Ermita" },
+        { code: "0731300001", area_name: "Alang-alang" },
+      ],
+      municipalities: merged,
+      allowedMunicipalities: ["0730600000", "0731300000"],
+      syncedAt: "2026-12-28T00:00:00.000Z",
+    });
+    expect(gg.barangays).toEqual([
+      {
+        pcode: "0730600028",
+        barangay: "Ermita",
+        cityPcode: "0730600000",
+        city: "Cebu City",
+      },
+      {
+        pcode: "0731300001",
+        barangay: "Alang-alang",
+        cityPcode: "0731300000",
+        city: "Mandaue City",
+      },
+    ]);
   });
 
   it("unions and deduplicates utility municipality codes", () => {

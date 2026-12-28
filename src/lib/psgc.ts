@@ -29,6 +29,12 @@ export function normalizeLegacyPcode(
   return code;
 }
 
+const HUC_PROVINCE: Record<string, string> = {
+  "14303": "1401100000",
+  "07306": "0702200000",
+  "07313": "0702200000",
+};
+
 export function pcodeAtLevel(
   code: string | undefined,
   level: AreaLevel,
@@ -41,8 +47,9 @@ export function pcodeAtLevel(
     if (kind === "province") return undefined;
     return `${normalized.slice(0, 7)}000`;
   }
-  if (normalized.startsWith("14303")) return "1401100000";
-  return `${normalized.slice(0, 5)}00000`;
+  return (
+    HUC_PROVINCE[normalized.slice(0, 5)] ?? `${normalized.slice(0, 5)}00000`
+  );
 }
 
 export function psgcToTileId(code: string): number {
