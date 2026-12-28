@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
+import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import {
   decodeAdvisory,
   decodeResolution,
@@ -26,9 +27,10 @@ CREATE TABLE IF NOT EXISTS advisories (
   starts_at INTEGER,
   ends_at INTEGER,
   data TEXT NOT NULL,
-  PRIMARY KEY (kind, id)
+  utility_id TEXT NOT NULL DEFAULT 'beneco',
+  PRIMARY KEY (utility_id, kind, id)
 );
-CREATE INDEX IF NOT EXISTS advisories_starts_at ON advisories (starts_at);
+CREATE INDEX IF NOT EXISTS advisories_utility_starts_at ON advisories (utility_id, starts_at);
 CREATE INDEX IF NOT EXISTS advisories_ends_at ON advisories (ends_at);
 CREATE INDEX IF NOT EXISTS advisories_state ON advisories (state);
 CREATE TABLE IF NOT EXISTS pairs (
@@ -41,9 +43,10 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS gaps (
   at INTEGER NOT NULL,
   source TEXT NOT NULL,
-  reason TEXT NOT NULL
+  reason TEXT NOT NULL,
+  utility_id TEXT NOT NULL DEFAULT 'beneco'
 );
-CREATE INDEX IF NOT EXISTS gaps_at ON gaps (at);
+CREATE INDEX IF NOT EXISTS gaps_utility_at ON gaps (utility_id, at);
 CREATE TABLE IF NOT EXISTS area_resolutions (
   key TEXT PRIMARY KEY,
   data TEXT NOT NULL
@@ -66,6 +69,7 @@ export class SqliteOutageStore implements OutageStore {
       throw new Error(`Cannot open SQLITE_FILE "${file}"`, { cause: error });
     }
     this.db.exec("PRAGMA journal_mode = WAL");
+    this.migrate();
     this.db.exec(SCHEMA);
   }
 
@@ -75,9 +79,9 @@ export class SqliteOutageStore implements OutageStore {
 
   async upsertAdvisories(advisories: readonly Advisory[]): Promise<void> {
     const insert = this.db.prepare(
-      `INSERT INTO advisories (kind, id, state, starts_at, ends_at, data)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (kind, id) DO UPDATE SET
+      `INSERT INTO advisories (utility_id, kind, id, state, starts_at, ends_at, data)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (utility_id, kind, id) DO UPDATE SET
          state = excluded.state,
          starts_at = excluded.starts_at,
          ends_at = excluded.ends_at,
@@ -90,26 +94,48 @@ export class SqliteOutageStore implements OutageStore {
         const endsAt =
           a.endsAt?.getTime() ??
           (isOpen(a) ? Number.MAX_SAFE_INTEGER : startsAt);
-        insert.run(a.kind, a.id, a.state, startsAt, endsAt, encodeAdvisory(a));
+        const utilityId = a.utilityId ?? DEFAULT_UTILITY_ID;
+        insert.run(
+          utilityId,
+          a.kind,
+          a.id,
+          a.state,
+          startsAt,
+          endsAt,
+          encodeAdvisory(a),
+        );
       }
     });
   }
 
-  async listAdvisories(range: TimeRange): Promise<Advisory[]> {
+  async listAdvisories(
+    range: TimeRange,
+    utilityId?: string,
+  ): Promise<Advisory[]> {
+    const filter = utilityId === undefined ? "" : " AND utility_id = ?";
+    const params =
+      utilityId === undefined
+        ? [range.to.getTime(), range.from.getTime()]
+        : [range.to.getTime(), range.from.getTime(), utilityId];
     const rows = this.db
       .prepare(
         `SELECT data FROM advisories
-         WHERE (starts_at IS NULL AND state = 'ongoing')
-            OR (starts_at <= ? AND ends_at >= ?)`,
+         WHERE ((starts_at IS NULL AND state = 'ongoing')
+            OR (starts_at <= ? AND ends_at >= ?))${filter}`,
       )
-      .all(range.to.getTime(), range.from.getTime()) as { data: string }[];
+      .all(...params) as { data: string }[];
     return rows.map((row) => decodeAdvisory(row.data));
   }
 
-  async listOpenAdvisories(): Promise<Advisory[]> {
+  async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
     const rows = this.db
-      .prepare("SELECT data FROM advisories WHERE state = 'ongoing'")
-      .all() as { data: string }[];
+      .prepare(
+        `SELECT data FROM advisories
+         WHERE state = 'ongoing'${utilityId === undefined ? "" : " AND utility_id = ?"}`,
+      )
+      .all(...(utilityId === undefined ? [] : [utilityId])) as {
+      data: string;
+    }[];
     return rows.map((row) => decodeAdvisory(row.data));
   }
 
@@ -158,21 +184,39 @@ export class SqliteOutageStore implements OutageStore {
 
   async recordGap(gap: Gap): Promise<void> {
     this.db
-      .prepare("INSERT INTO gaps (at, source, reason) VALUES (?, ?, ?)")
-      .run(gap.at.getTime(), gap.source, gap.reason);
+      .prepare(
+        "INSERT INTO gaps (at, source, reason, utility_id) VALUES (?, ?, ?, ?)",
+      )
+      .run(
+        gap.at.getTime(),
+        gap.source,
+        gap.reason,
+        gap.utilityId ?? DEFAULT_UTILITY_ID,
+      );
   }
 
-  async listGaps(range: TimeRange): Promise<Gap[]> {
+  async listGaps(range: TimeRange, utilityId?: string): Promise<Gap[]> {
+    const filter = utilityId === undefined ? "" : " AND utility_id = ?";
+    const params =
+      utilityId === undefined
+        ? [range.from.getTime(), range.to.getTime()]
+        : [range.from.getTime(), range.to.getTime(), utilityId];
     const rows = this.db
       .prepare(
-        "SELECT at, source, reason FROM gaps WHERE at BETWEEN ? AND ? ORDER BY at, rowid",
+        `SELECT at, source, reason, utility_id AS utilityId
+         FROM gaps WHERE at BETWEEN ? AND ?${filter} ORDER BY at, rowid`,
       )
-      .all(range.from.getTime(), range.to.getTime()) as {
+      .all(...params) as {
       at: number;
       source: GapSource;
       reason: string;
+      utilityId: string;
     }[];
-    return rows.map((row) => ({ ...row, at: new Date(row.at) }));
+    return rows.map((row) => ({
+      ...row,
+      at: new Date(row.at),
+      utilityId: row.utilityId ?? DEFAULT_UTILITY_ID,
+    }));
   }
 
   async saveResolution(saved: SavedResolution): Promise<void> {
@@ -231,6 +275,52 @@ export class SqliteOutageStore implements OutageStore {
         { ...r, classifiedAt: new Date(r.classifiedAt) },
       ]),
     );
+  }
+
+  private tableColumns(table: string): string[] {
+    const rows = this.db.prepare(`PRAGMA table_info(${table})`).all() as {
+      name: string;
+    }[];
+    return rows.map((row) => row.name);
+  }
+
+  private migrate(): void {
+    const advisoryColumns = this.tableColumns("advisories");
+    const gapColumns = this.tableColumns("gaps");
+    const migrateAdvisories =
+      advisoryColumns.length > 0 && !advisoryColumns.includes("utility_id");
+    const migrateGaps =
+      gapColumns.length > 0 && !gapColumns.includes("utility_id");
+    if (!migrateAdvisories && !migrateGaps) return;
+    this.transaction(() => {
+      if (migrateAdvisories) {
+        this.db.exec(`
+          CREATE TABLE advisories_new (
+            kind TEXT NOT NULL,
+            id INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            starts_at INTEGER,
+            ends_at INTEGER,
+            data TEXT NOT NULL,
+            utility_id TEXT NOT NULL DEFAULT 'beneco',
+            PRIMARY KEY (utility_id, kind, id)
+          );
+          INSERT INTO advisories_new (utility_id, kind, id, state, starts_at, ends_at, data)
+            SELECT 'beneco', kind, id, state, starts_at, ends_at, data FROM advisories;
+          DROP TABLE advisories;
+          ALTER TABLE advisories_new RENAME TO advisories;
+          CREATE INDEX IF NOT EXISTS advisories_utility_starts_at ON advisories (utility_id, starts_at);
+          CREATE INDEX IF NOT EXISTS advisories_ends_at ON advisories (ends_at);
+          CREATE INDEX IF NOT EXISTS advisories_state ON advisories (state);
+        `);
+      }
+      if (migrateGaps) {
+        this.db.exec(`
+          ALTER TABLE gaps ADD COLUMN utility_id TEXT NOT NULL DEFAULT 'beneco';
+          CREATE INDEX IF NOT EXISTS gaps_utility_at ON gaps (utility_id, at);
+        `);
+      }
+    });
   }
 
   private getMeta(key: string): string | null {

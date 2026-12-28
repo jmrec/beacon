@@ -1,0 +1,32 @@
+[
+  {
+    "id": "beneco",
+    "name": "Benguet Electric Cooperative",
+    "shortName": "BENECO",
+    "sourceType": "beneco-adms",
+    "municipalities": [
+      "1401101000",
+      "1401103000",
+      "1401104000",
+      "1401105000",
+      "1401106000",
+      "1401107000",
+      "1401108000",
+      "1401109000",
+      "1401110000",
+      "1401111000",
+      "1401112000",
+      "1401113000",
+      "1401114000",
+      "1430300000"
+    ],
+    "hasFeeders": true,
+    "schedule": "*/5 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "BENECO ADMS barangay.php (api.beneco.com.ph/cwp/barangay.php) cross-referenced with BetterGov Q2_2024 PSGC boundaries",
+      "verifiedAt": "2026-12-28",
+      "notes": "13 Benguet municipalities plus Baguio City, matching the pcode set in src/outages/crosswalk/tile-barangays.json"
+    }
+  }
+]

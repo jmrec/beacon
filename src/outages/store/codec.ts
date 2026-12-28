@@ -1,10 +1,15 @@
 import type { Advisory } from "../advisory/types.ts";
+import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import type { SavedResolution } from "./types.ts";
 
 const toDate = (value: string | null): Date | null =>
   value === null ? null : new Date(value);
 
-export const encodeAdvisory = (advisory: Advisory) => JSON.stringify(advisory);
+export const encodeAdvisory = (advisory: Advisory) =>
+  JSON.stringify({
+    ...advisory,
+    utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+  });
 
 export function decodeAdvisory(json: string): Advisory {
   const raw = JSON.parse(json) as Omit<
@@ -18,6 +23,7 @@ export function decodeAdvisory(json: string): Advisory {
   const { restoredAheadAt, ...rest } = raw;
   return {
     ...rest,
+    utilityId: rest.utilityId ?? DEFAULT_UTILITY_ID,
     startsAt: toDate(raw.startsAt),
     endsAt: toDate(raw.endsAt),
     ...(restoredAheadAt ? { restoredAheadAt: new Date(restoredAheadAt) } : {}),

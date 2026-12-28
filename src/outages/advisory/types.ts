@@ -11,6 +11,7 @@ export type AdvisoryState =
 export interface Advisory {
   id: number;
   kind: AdvisoryKind;
+  utilityId?: string;
   state: AdvisoryState;
   feederRaw: string;
   feeder: string | null;

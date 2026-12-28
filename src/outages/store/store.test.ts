@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
+import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
 import { SqliteOutageStore } from "./sqlite-store.ts";
 import type { OutageStore, SavedResolution } from "./types.ts";
@@ -99,7 +100,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       from: at("2026-11-01T00:00:00Z"),
       to: at("2026-12-01T00:00:00Z"),
     });
-    expect(found).toEqual(original);
+    expect(found).toEqual({ ...original, utilityId: DEFAULT_UTILITY_ID });
     expect(found.startsAt).toBeInstanceOf(Date);
   });
 
@@ -113,8 +114,75 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       from: at("2026-11-01T00:00:00Z"),
       to: at("2026-12-01T00:00:00Z"),
     });
-    expect(found).toEqual(original);
+    expect(found).toEqual({ ...original, utilityId: DEFAULT_UTILITY_ID });
     expect(found.restoredAheadAt).toBeInstanceOf(Date);
+  });
+
+  it("defaults a missing utilityId to BENECO and keeps it on read", async () => {
+    await store.upsertAdvisories([advisory({ id: 11 })]);
+    const [found] = await store.listAdvisories(
+      {
+        from: at("2026-11-01T00:00:00Z"),
+        to: at("2026-12-01T00:00:00Z"),
+      },
+      DEFAULT_UTILITY_ID,
+    );
+    expect(found.utilityId).toBe(DEFAULT_UTILITY_ID);
+  });
+
+  it("keeps the same kind and id for two utilities apart", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 1, area: "BENECO area" }),
+      advisory({ id: 1, utilityId: "other-coop", area: "Other area" }),
+    ]);
+    const range = {
+      from: at("2026-11-01T00:00:00Z"),
+      to: at("2026-12-01T00:00:00Z"),
+    };
+    const all = await store.listAdvisories(range);
+    expect(all).toHaveLength(2);
+    expect(all.map((a) => a.utilityId).sort()).toEqual([
+      DEFAULT_UTILITY_ID,
+      "other-coop",
+    ]);
+
+    const beneco = await store.listAdvisories(range, DEFAULT_UTILITY_ID);
+    expect(beneco).toHaveLength(1);
+    expect(beneco[0].area).toBe("BENECO area");
+    const other = await store.listAdvisories(range, "other-coop");
+    expect(other).toHaveLength(1);
+    expect(other[0].area).toBe("Other area");
+
+    await store.upsertAdvisories([
+      advisory({ id: 1, utilityId: "other-coop", area: "Updated other" }),
+    ]);
+    expect(
+      (await store.listAdvisories(range, DEFAULT_UTILITY_ID))[0].area,
+    ).toBe("BENECO area");
+    expect((await store.listAdvisories(range, "other-coop"))[0].area).toBe(
+      "Updated other",
+    );
+  });
+
+  it("filters open advisories by utility", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 1, state: "ongoing", endsAt: null }),
+      advisory({
+        id: 2,
+        utilityId: "other-coop",
+        state: "ongoing",
+        endsAt: null,
+      }),
+    ]);
+    expect((await store.listOpenAdvisories()).map((a) => a.id).sort()).toEqual([
+      1, 2,
+    ]);
+    expect(
+      (await store.listOpenAdvisories(DEFAULT_UTILITY_ID)).map((a) => a.id),
+    ).toEqual([1]);
+    expect(
+      (await store.listOpenAdvisories("other-coop")).map((a) => a.id),
+    ).toEqual([2]);
   });
 
   it("moves coverage only earlier under concurrent calls", async () => {
@@ -189,6 +257,49 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     });
     expect(gaps.map((g) => g.reason)).toEqual(["stale", "timeout"]);
     expect(gaps[0].at).toBeInstanceOf(Date);
+  });
+
+  it("records gaps per utility and filters by utility", async () => {
+    const range = {
+      from: at("2026-11-23T00:00:00Z"),
+      to: at("2026-11-24T00:00:00Z"),
+    };
+    await store.recordGap({
+      at: at("2026-11-23T02:00:00Z"),
+      source: "advisories",
+      reason: "beneco-default",
+    });
+    await store.recordGap({
+      at: at("2026-11-23T03:00:00Z"),
+      source: "advisories",
+      reason: "beneco-explicit",
+      utilityId: DEFAULT_UTILITY_ID,
+    });
+    await store.recordGap({
+      at: at("2026-11-23T04:00:00Z"),
+      source: "mapping",
+      reason: "other",
+      utilityId: "other-coop",
+    });
+    const all = await store.listGaps(range);
+    expect(all.map((g) => g.reason)).toEqual([
+      "beneco-default",
+      "beneco-explicit",
+      "other",
+    ]);
+    expect(all.map((g) => g.utilityId)).toEqual([
+      DEFAULT_UTILITY_ID,
+      DEFAULT_UTILITY_ID,
+      "other-coop",
+    ]);
+    const beneco = await store.listGaps(range, DEFAULT_UTILITY_ID);
+    expect(beneco.map((g) => g.reason)).toEqual([
+      "beneco-default",
+      "beneco-explicit",
+    ]);
+    expect(
+      (await store.listGaps(range, "other-coop")).map((g) => g.reason),
+    ).toEqual(["other"]);
   });
 
   it("saves AI answers and loads only the keys that have one", async () => {
@@ -337,6 +448,115 @@ it("keeps data in a file across opens, in WAL mode", async () => {
       journal_mode: "wal",
     });
     check.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("migrates a legacy SQLite file to utility_id without losing data", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "beacon-"));
+  const file = join(dir, "legacy.db");
+  const legacy = advisory({ id: 42, area: "Legacy area" });
+  const legacyData = JSON.stringify({
+    ...legacy,
+    startsAt: legacy.startsAt?.toISOString() ?? null,
+    endsAt: legacy.endsAt?.toISOString() ?? null,
+  });
+  try {
+    const raw = new DatabaseSync(file);
+    raw.exec(`
+      CREATE TABLE advisories (
+        kind TEXT NOT NULL,
+        id INTEGER NOT NULL,
+        state TEXT NOT NULL,
+        starts_at INTEGER,
+        ends_at INTEGER,
+        data TEXT NOT NULL,
+        PRIMARY KEY (kind, id)
+      );
+      CREATE INDEX advisories_starts_at ON advisories (starts_at);
+      CREATE TABLE gaps (
+        at INTEGER NOT NULL,
+        source TEXT NOT NULL,
+        reason TEXT NOT NULL
+      );
+      CREATE INDEX gaps_at ON gaps (at);
+    `);
+    raw
+      .prepare(
+        "INSERT INTO advisories (kind, id, state, starts_at, ends_at, data) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        legacy.kind,
+        legacy.id,
+        legacy.state,
+        legacy.startsAt?.getTime() ?? null,
+        legacy.endsAt?.getTime() ?? null,
+        legacyData,
+      );
+    raw
+      .prepare("INSERT INTO gaps (at, source, reason) VALUES (?, ?, ?)")
+      .run(at("2026-11-23T05:00:00Z").getTime(), "advisories", "legacy gap");
+    raw.close();
+
+    const store = new SqliteOutageStore(file);
+    const range = {
+      from: at("2026-11-01T00:00:00Z"),
+      to: at("2026-12-01T00:00:00Z"),
+    };
+    const legacyRows = await store.listAdvisories(range);
+    expect(legacyRows).toHaveLength(1);
+    expect(legacyRows[0]).toMatchObject({
+      id: 42,
+      area: "Legacy area",
+      utilityId: DEFAULT_UTILITY_ID,
+    });
+    expect(legacyRows[0].startsAt).toBeInstanceOf(Date);
+    const legacyGaps = await store.listGaps(range);
+    expect(legacyGaps).toHaveLength(1);
+    expect(legacyGaps[0]).toMatchObject({
+      reason: "legacy gap",
+      utilityId: DEFAULT_UTILITY_ID,
+    });
+
+    await store.upsertAdvisories([
+      advisory({ id: 42, utilityId: "other-coop", area: "New area" }),
+    ]);
+    await store.recordGap({
+      at: at("2026-11-23T06:00:00Z"),
+      source: "mapping",
+      reason: "new gap",
+      utilityId: "other-coop",
+    });
+    expect(await store.listAdvisories(range, DEFAULT_UTILITY_ID)).toHaveLength(
+      1,
+    );
+    expect(await store.listAdvisories(range, "other-coop")).toHaveLength(1);
+    expect(await store.listAdvisories(range)).toHaveLength(2);
+    expect(
+      (await store.listGaps(range, DEFAULT_UTILITY_ID)).map((g) => g.reason),
+    ).toEqual(["legacy gap"]);
+    expect(
+      (await store.listGaps(range, "other-coop")).map((g) => g.reason),
+    ).toEqual(["new gap"]);
+    expect(await store.listGaps(range)).toHaveLength(2);
+    store.close();
+
+    const reopened = new SqliteOutageStore(file);
+    expect(await reopened.listAdvisories(range)).toHaveLength(2);
+    expect(await reopened.listGaps(range)).toHaveLength(2);
+    reopened.close();
+
+    const check = new DatabaseSync(file);
+    const advisoryColumns = check
+      .prepare("PRAGMA table_info(advisories)")
+      .all() as { name: string }[];
+    const gapColumns = check.prepare("PRAGMA table_info(gaps)").all() as {
+      name: string;
+    }[];
+    check.close();
+    expect(advisoryColumns.map((c) => c.name)).toContain("utility_id");
+    expect(gapColumns.map((c) => c.name)).toContain("utility_id");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

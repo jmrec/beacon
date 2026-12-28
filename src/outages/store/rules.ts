@@ -1,8 +1,11 @@
 import type { Advisory } from "../advisory/types.ts";
+import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import type { TimeRange } from "./types.ts";
 
-export const advisoryKey = (advisory: Pick<Advisory, "kind" | "id">) =>
-  `${advisory.kind}:${advisory.id}`;
+export const advisoryKey = (
+  advisory: Pick<Advisory, "kind" | "id" | "utilityId">,
+) =>
+  `${advisory.utilityId ?? DEFAULT_UTILITY_ID}:${advisory.kind}:${advisory.id}`;
 
 export const isOpen = (advisory: Advisory) => advisory.state === "ongoing";
 

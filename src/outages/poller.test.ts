@@ -137,6 +137,7 @@ describe("OutagePoller.runOnce", () => {
         at: NOW,
         source: "advisories",
         reason: "last_week: last_week timed out",
+        utilityId: "beneco",
       },
     ]);
   });

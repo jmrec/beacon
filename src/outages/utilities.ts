@@ -1,0 +1,44 @@
+import { z } from "zod";
+import utilitiesJson from "../data/utilities.json";
+import { isPsgc } from "../lib/psgc.ts";
+
+export const DEFAULT_UTILITY_ID = "beneco";
+
+const utilityConfigSchema = z.object({
+  id: z
+    .string()
+    .min(1)
+    .regex(/^[a-z0-9-]+$/, "must be a lowercase slug"),
+  name: z.string().min(1),
+  shortName: z.string().min(1),
+  sourceType: z.enum(["beneco-adms", "brownoutba", "html"]),
+  municipalities: z
+    .array(z.string().refine(isPsgc, "must be a 10-digit PSGC"))
+    .min(1),
+  hasFeeders: z.boolean(),
+  schedule: z.string().min(1),
+  active: z.boolean(),
+  provenance: z.object({
+    source: z.string().min(1),
+    verifiedAt: z.string().min(1),
+    notes: z.string().optional(),
+  }),
+});
+
+export type UtilityConfig = z.infer<typeof utilityConfigSchema>;
+
+const utilities: readonly UtilityConfig[] = z
+  .array(utilityConfigSchema)
+  .parse(utilitiesJson);
+
+export function loadUtilities(): UtilityConfig[] {
+  return [...utilities];
+}
+
+export function getUtility(id: string): UtilityConfig | undefined {
+  return utilities.find((utility) => utility.id === id);
+}
+
+export function listActiveUtilities(): UtilityConfig[] {
+  return utilities.filter((utility) => utility.active);
+}

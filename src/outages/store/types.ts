@@ -8,6 +8,7 @@ export interface Gap {
   at: Date;
   source: GapSource;
   reason: string;
+  utilityId?: string;
 }
 
 export interface PairSet {
@@ -22,8 +23,8 @@ export interface TimeRange {
 
 export interface AdvisoryStore {
   upsertAdvisories(advisories: readonly Advisory[]): Promise<void>;
-  listAdvisories(range: TimeRange): Promise<Advisory[]>;
-  listOpenAdvisories(): Promise<Advisory[]>;
+  listAdvisories(range: TimeRange, utilityId?: string): Promise<Advisory[]>;
+  listOpenAdvisories(utilityId?: string): Promise<Advisory[]>;
 }
 
 export interface ReferenceStore {
@@ -35,7 +36,7 @@ export interface ReferenceStore {
 
 export interface GapStore {
   recordGap(gap: Gap): Promise<void>;
-  listGaps(range: TimeRange): Promise<Gap[]>;
+  listGaps(range: TimeRange, utilityId?: string): Promise<Gap[]>;
 }
 
 /** An AI answer for one area text, saved so the same text is never sent twice. */

@@ -369,11 +369,17 @@ model {
     sqlite = database "SQLite" {
       technology "SQLite (node:sqlite) · WAL · one file on a volume"
       description '''
-        Tables `advisories` (keyed by kind and id, indexed by start time and
-        state), `pairs`, `gaps` (indexed by time), `area_resolutions` (saved
+        Tables `advisories` (keyed by utility_id, kind and id, indexed by
+        utility_id and start time, plus state), `pairs`, `gaps` (with
+        utility_id, indexed by utility_id and time), `area_resolutions` (saved
         AI answers keyed by a hash of feeder and area text), `cause_categories`
         (the category the AI gave each cause wording; editable by hand), and `meta` (pairs
-        refresh time, coverage start). History is never deleted. One server
+        refresh time, coverage start). Existing rows default to utility_id
+        'beneco' and migrate in place without data loss. The utility franchise
+        registry (`src/data/utilities.json`, validated by
+        `src/outages/utilities.ts`) defines each utility's PSGC
+        municipalities, source type, feeder support and poll schedule.
+        History is never deleted. One server
         copy only. Without `SQLITE_FILE` the server falls back to an
         in-memory store and loses history on restart.
       '''

@@ -1,4 +1,5 @@
 import type { Advisory } from "../advisory/types.ts";
+import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import { advisoryKey, isOpen, overlaps } from "./rules.ts";
 import type {
   Gap,
@@ -19,19 +20,36 @@ export class InMemoryOutageStore implements OutageStore {
 
   async upsertAdvisories(advisories: readonly Advisory[]): Promise<void> {
     for (const advisory of advisories) {
-      this.advisories.set(advisoryKey(advisory), structuredClone(advisory));
+      const normalized = {
+        ...advisory,
+        utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+      };
+      this.advisories.set(advisoryKey(normalized), structuredClone(normalized));
     }
   }
 
-  async listAdvisories(range: TimeRange): Promise<Advisory[]> {
+  async listAdvisories(
+    range: TimeRange,
+    utilityId?: string,
+  ): Promise<Advisory[]> {
     return [...this.advisories.values()]
       .filter((a) => overlaps(a, range))
+      .filter(
+        (a) =>
+          utilityId === undefined ||
+          (a.utilityId ?? DEFAULT_UTILITY_ID) === utilityId,
+      )
       .map((a) => structuredClone(a));
   }
 
-  async listOpenAdvisories(): Promise<Advisory[]> {
+  async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
     return [...this.advisories.values()]
       .filter(isOpen)
+      .filter(
+        (a) =>
+          utilityId === undefined ||
+          (a.utilityId ?? DEFAULT_UTILITY_ID) === utilityId,
+      )
       .map((a) => structuredClone(a));
   }
 
@@ -54,15 +72,25 @@ export class InMemoryOutageStore implements OutageStore {
   }
 
   async recordGap(gap: Gap): Promise<void> {
-    this.gaps.push(structuredClone(gap));
+    this.gaps.push(
+      structuredClone({
+        ...gap,
+        utilityId: gap.utilityId ?? DEFAULT_UTILITY_ID,
+      }),
+    );
   }
 
-  async listGaps(range: TimeRange): Promise<Gap[]> {
+  async listGaps(range: TimeRange, utilityId?: string): Promise<Gap[]> {
     return this.gaps
       .filter(
         (g) =>
           g.at.getTime() >= range.from.getTime() &&
           g.at.getTime() <= range.to.getTime(),
+      )
+      .filter(
+        (g) =>
+          utilityId === undefined ||
+          (g.utilityId ?? DEFAULT_UTILITY_ID) === utilityId,
       )
       .sort((a, b) => a.at.getTime() - b.at.getTime())
       .map((g) => structuredClone(g));
