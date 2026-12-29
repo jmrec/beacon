@@ -7,11 +7,17 @@ import type {
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { FeederBarangayPair } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
-import { buildReference, buildUtilityReference } from "./areas/reach.ts";
+import {
+  buildReference,
+  buildUtilityReference,
+  matchAdvisory,
+  reachOf,
+} from "./areas/reach.ts";
 import {
   computePlacements,
   gateAiResolution,
   placeAdvisories,
+  placementReach,
 } from "./placement.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 
@@ -573,6 +579,13 @@ describe("pre-computed placements", () => {
         updatedAt: placedAt,
       });
       expect(placement.aiPcodes).toEqual(outage.aiPcodes);
+      expect(placement.resolution).toEqual({
+        municipalities: outage.municipalities,
+        unresolved: outage.unresolved,
+      });
+      expect(placement.rulesComplete).toBe(
+        matchAdvisory(reference, advisories[index])?.complete === true,
+      );
     });
     expect(placements.map((p) => p.placedBy)).toEqual([
       "rules",
@@ -585,6 +598,70 @@ describe("pre-computed placements", () => {
     expect(placements[2].affected).toEqual({
       "1430300002": { kind: "partial" },
     });
+  });
+
+  it("recomputes live instead of reusing a stored placement", async () => {
+    const store = new InMemoryOutageStore();
+    const item = advisory({ id: 231, area: "Baguio City: Asin" });
+    await store.upsertAdvisories([item]);
+    const [fresh] = await computePlacements(
+      store,
+      reference,
+      pairs,
+      [item],
+      placedAt,
+    );
+    await store.savePlacements([
+      {
+        ...fresh,
+        placedBy: "feeder",
+        affected: { "1430300002": { kind: "partial" } },
+        resolution: { municipalities: [], unresolved: ["wrong"] },
+        rulesComplete: false,
+      },
+    ]);
+
+    const [recomputed] = await computePlacements(
+      store,
+      reference,
+      pairs,
+      [item],
+      placedAt,
+    );
+
+    expect(recomputed).toEqual(fresh);
+    expect(recomputed.placedBy).toBe("rules");
+    expect(recomputed.rulesComplete).toBe(true);
+  });
+
+  it("matches live reach for partial-rules placements", async () => {
+    const store = new InMemoryOutageStore();
+    const aleco = buildUtilityReference("aleco");
+    const item = advisory({
+      id: 232,
+      utilityId: "aleco",
+      feeder: null,
+      feederRaw: "",
+      area: "Daraga: Alobo, Zzyzx",
+    });
+    const [placement] = await computePlacements(
+      store,
+      aleco,
+      [],
+      [item],
+      placedAt,
+    );
+    const barangay = aleco.barangays.find(
+      (candidate) => candidate.pcode === "0500503002",
+    );
+    if (!barangay) throw new Error("Alobo fixture missing");
+
+    expect(placement.placedBy).toBe("rules");
+    expect(placement.rulesComplete).toBe(false);
+    expect(placementReach(aleco, placement, item, barangay)).toEqual(
+      reachOf(aleco, item, barangay),
+    );
+    expect(reachOf(aleco, item, barangay)).toEqual({ kind: "unclear" });
   });
 
   it("reuses a saved placement without touching AreaMatcher", async () => {

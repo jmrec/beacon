@@ -93,6 +93,10 @@ export interface SavedPlacement {
   aiPcodes?: string[];
   unresolved: string[];
   updatedAt: Date;
+  /** Exact resolution used for the overlay; absent on older rows. */
+  resolution?: AreaResolution;
+  /** Whether the code matcher read the advisory completely; absent on older rows. */
+  rulesComplete?: boolean;
 }
 
 export interface PlacementStore {

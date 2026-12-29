@@ -18,6 +18,7 @@ import {
   type AreaReference,
   matchAdvisory,
   type Reach,
+  reachOfResolution,
   type ServedBarangay,
 } from "./areas/reach.ts";
 import { normalizePlace } from "./areas/text.ts";
@@ -116,6 +117,11 @@ type PlacementFlags = {
   scheduled?: boolean;
 };
 
+interface LivePlacement {
+  outage: AreaOverlayOutage;
+  rulesComplete: boolean;
+}
+
 /** Places each advisory on the map: saved placement first, then code matcher, saved AI answers, then every barangay on its feeder. */
 export async function placeAdvisories(
   store: OutageStore,
@@ -154,25 +160,48 @@ export async function placeAdvisories(
   const pending = items.flatMap(({ advisory, flags }, index) =>
     fresh[index] ? [] : [{ index, advisory, flags }],
   );
-  if (pending.length === 0) return results as AreaOverlayOutage[];
+  if (pending.length > 0) {
+    const placed = await placeLive(
+      store,
+      reference,
+      pairs,
+      pending.map(({ advisory, flags }) => ({ advisory, flags })),
+    );
+    pending.forEach(({ index }, i) => {
+      results[index] = placed[i].outage;
+    });
+  }
+  return results as AreaOverlayOutage[];
+}
 
+async function placeLive(
+  store: OutageStore,
+  reference: AreaReference,
+  pairs: readonly FeederBarangayPair[],
+  items: readonly { advisory: Advisory; flags: PlacementFlags }[],
+): Promise<LivePlacement[]> {
+  if (items.length === 0) return [];
   const pairsByFeeder = groupByFeeder(pairs);
-  const active = pending.map(({ index, advisory, flags }) => {
+  const active = items.map(({ advisory, flags }) => {
     const match = matchAdvisory(reference, advisory);
     const aiKey =
       match?.complete || !advisory.area.trim()
         ? null
         : resolutionKey(advisory.area, advisory.feeder);
-    return { index, advisory, flags, match, aiKey };
+    return { advisory, flags, match, aiKey };
   });
 
   const aiKeys = active.flatMap(({ aiKey }) => (aiKey ? [aiKey] : []));
   const savedResolutions =
     aiKeys.length > 0 ? await store.loadResolutions(aiKeys) : undefined;
 
-  const placed = active.map(({ advisory, flags, match, aiKey }) => {
+  return active.map(({ advisory, flags, match, aiKey }) => {
+    const rulesComplete = match?.complete === true;
     if (match?.complete) {
-      return fromResolution(advisory, match.resolution, flags, "rules");
+      return {
+        outage: fromResolution(advisory, match.resolution, flags, "rules"),
+        rulesComplete,
+      };
     }
     const ai = aiKey ? savedResolutions?.get(aiKey) : undefined;
     let fallbackUnresolved: string[] = [];
@@ -200,8 +229,11 @@ export async function placeAdvisories(
       });
       if (merged.municipalities.length > 0) {
         return {
-          ...fromResolution(advisory, merged, flags, "ai"),
-          aiPcodes: aiAdded(rules, merged),
+          outage: {
+            ...fromResolution(advisory, merged, flags, "ai"),
+            aiPcodes: aiAdded(rules, merged),
+          },
+          rulesComplete,
         };
       }
       fallbackUnresolved = [...new Set([...merged.unresolved, ...held])];
@@ -212,34 +244,36 @@ export async function placeAdvisories(
       match &&
       match.resolution.municipalities.length > 0
     ) {
-      return fromResolution(
-        advisory,
-        {
-          municipalities: match.resolution.municipalities,
-          unresolved: [
-            ...new Set([
-              ...match.resolution.unresolved,
-              ...match.unexplained,
-              ...fallbackUnresolved,
-            ]),
-          ],
-        },
-        flags,
-        "rules",
-      );
+      return {
+        outage: fromResolution(
+          advisory,
+          {
+            municipalities: match.resolution.municipalities,
+            unresolved: [
+              ...new Set([
+                ...match.resolution.unresolved,
+                ...match.unexplained,
+                ...fallbackUnresolved,
+              ]),
+            ],
+          },
+          flags,
+          "rules",
+        ),
+        rulesComplete,
+      };
     }
-    return toOutcome(
-      advisory,
-      feederPairs,
-      reference.crosswalk,
-      flags,
-      fallbackUnresolved,
-    );
+    return {
+      outage: toOutcome(
+        advisory,
+        feederPairs,
+        reference.crosswalk,
+        flags,
+        fallbackUnresolved,
+      ),
+      rulesComplete,
+    };
   });
-  active.forEach(({ index }, i) => {
-    results[index] = placed[i];
-  });
-  return results as AreaOverlayOutage[];
 }
 
 export async function computePlacements(
@@ -250,7 +284,7 @@ export async function computePlacements(
   now = new Date(),
 ): Promise<SavedPlacement[]> {
   const flags: PlacementFlags = { ongoing: false, resolvedRecently: false };
-  const placed = await placeAdvisories(
+  const live = await placeLive(
     store,
     reference,
     pairs,
@@ -258,7 +292,7 @@ export async function computePlacements(
   );
   const gazetteerVersion = reference.matcher.version();
   return advisories.map((advisory, index) => {
-    const outage = placed[index];
+    const { outage, rulesComplete } = live[index];
     return {
       utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
       kind: advisory.kind,
@@ -267,6 +301,11 @@ export async function computePlacements(
       gazetteerVersion,
       placedBy: outage.placedBy,
       affected: affectedOf(outage),
+      resolution: {
+        municipalities: outage.municipalities,
+        unresolved: [...outage.unresolved],
+      },
+      rulesComplete,
       ...(outage.aiPcodes ? { aiPcodes: [...outage.aiPcodes] } : {}),
       unresolved: [...outage.unresolved],
       updatedAt: now,
@@ -285,6 +324,10 @@ export function placementReach(
     (!advisory.feeder || !barangay.feeders.includes(advisory.feeder))
   ) {
     return { kind: "elsewhere" };
+  }
+  if (placement.rulesComplete === false) return { kind: "unclear" };
+  if (placement.resolution) {
+    return reachOfResolution(placement.resolution, barangay);
   }
   const pcode = barangay.pcode;
   if (pcode) {
@@ -382,6 +425,17 @@ function fromPlacement(
   flags: PlacementFlags,
   metadata: AreaMetadata,
 ): AreaOverlayOutage {
+  if (placement.resolution) {
+    const outage = fromResolution(
+      advisory,
+      placement.resolution,
+      flags,
+      placement.placedBy,
+    );
+    return placement.aiPcodes
+      ? { ...outage, aiPcodes: [...placement.aiPcodes] }
+      : outage;
+  }
   const groups = new Map<
     string,
     {
@@ -516,7 +570,7 @@ function fromResolution(
   advisory: Advisory,
   resolution: AreaResolution,
   flags: { ongoing: boolean; resolvedRecently: boolean; scheduled?: boolean },
-  placedBy: Exclude<PlacedBy, "feeder">,
+  placedBy: PlacedBy,
 ): AreaOverlayOutage {
   const unresolved = [...resolution.unresolved];
   const municipalities: MunicipalityAffect[] = [];

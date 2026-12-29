@@ -1,5 +1,8 @@
 import { pcodeAtLevel } from "../../lib/psgc.ts";
-import type { BarangayScope } from "../../resolver/area-types.ts";
+import type {
+  AreaResolution,
+  BarangayScope,
+} from "../../resolver/area-types.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 import {
@@ -214,20 +217,11 @@ export function matchAdvisory(
   return reference.matcher.match({ feeder: null, text: advisory.area });
 }
 
-export function reachOf(
-  reference: AreaReference,
-  advisory: Advisory,
+export function reachOfResolution(
+  resolution: AreaResolution,
   barangay: ServedBarangay,
 ): Reach {
-  if (
-    reference.mappedFeeders.size > 0 &&
-    (!advisory.feeder || !barangay.feeders.includes(advisory.feeder))
-  ) {
-    return { kind: "elsewhere" };
-  }
-  const match = matchAdvisory(reference, advisory);
-  if (!match?.complete) return { kind: "unclear" };
-  for (const municipality of match.resolution.municipalities) {
+  for (const municipality of resolution.municipalities) {
     const scope = municipality.scope;
     if (scope.kind === "included") {
       const hit = scope.barangays.find(
@@ -255,4 +249,20 @@ export function reachOf(
       : { kind: "unclear" };
   }
   return { kind: "elsewhere" };
+}
+
+export function reachOf(
+  reference: AreaReference,
+  advisory: Advisory,
+  barangay: ServedBarangay,
+): Reach {
+  if (
+    reference.mappedFeeders.size > 0 &&
+    (!advisory.feeder || !barangay.feeders.includes(advisory.feeder))
+  ) {
+    return { kind: "elsewhere" };
+  }
+  const match = matchAdvisory(reference, advisory);
+  if (!match?.complete) return { kind: "unclear" };
+  return reachOfResolution(match.resolution, barangay);
 }
