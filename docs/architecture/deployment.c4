@@ -1,20 +1,35 @@
 deployment {
   environment production {
-    zone app {
-      host dockerHost {
-        description "Node 24 container built from the Dockerfile and run by Compose. It serves the built client and the server functions, and keeps the SQLite file on a named volume."
+    zone cloudflare {
+      host workers {
+        description "Cloudflare Workers Free at https://beacon.jmrecondo.com: serves the built client and server functions, reads D1 via the DB binding, loads pre-sliced geo JSON from R2, and runs the Cron Trigger (*/5 * * * *)."
         web = instanceOf beacon.web
         server = instanceOf beacon.server
-        db = instanceOf beacon.sqlite
       }
 
+      host d1Database {
+        description "Cloudflare D1 database beacon-db (bound as DB): advisories, advisory_placements, pairs, gaps, area_resolutions, cause_categories, meta. Migrations applied by deploy.yml."
+        db = instanceOf beacon.d1
+      }
+    }
+
+    zone github {
+      host actions {
+        description "GitHub Actions on ubuntu-latest (Node 24): deploy.yml checks PRs/pushes and deploys main; poll.yml runs pnpm poll:once every 5 minutes when dispatched by the Worker Cron Trigger; backup.yml exports D1 nightly to R2."
+        poller = instanceOf beacon.poller
+        poll = instanceOf githubActions.pollWorkflow
+        deploy = instanceOf githubActions.deployWorkflow
+        backup = instanceOf githubActions.backupWorkflow
+      }
     }
 
     zone external {
       outageApi = instanceOf benecoPublicApi
+      brownoutbaApi = instanceOf brownoutbaApi
       mappingApi = instanceOf benecoBarangayApi
       llm = instanceOf llmProvider
       backups = instanceOf backupBucket
+      geo = instanceOf geoBundle
       tiles = instanceOf boundaryTiles
       basemapApi = instanceOf basemap
     }
@@ -24,7 +39,7 @@ deployment {
 views {
   deployment view deployment-production {
     title "Production deployment (current)"
-    description "One Node container with the poller and the SQLite file on a volume, and external APIs. Boundary tiles are a static PMTiles file read by the browser."
+    description "Cloudflare Workers and D1 at beacon.jmrecondo.com; the Workers Cron Trigger dispatches GitHub Actions poll.yml; deploy.yml applies D1 migrations and runs cf deploy; backup.yml exports D1 nightly to R2; pre-sliced geo JSON and PMTiles are served from R2."
     include production.**
     autoLayout LeftRight
   }

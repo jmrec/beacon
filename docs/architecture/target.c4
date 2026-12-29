@@ -1,11 +1,11 @@
 model {
-  extend beacon.server {
+  extend beacon.poller {
     coopSource = component "Cooperative source" {
       #planned
       description '''
         One adapter per cooperative: fetches its feed and returns `Advisory`
         rows with a coop-prefixed id (`beneco:unscheduled:55385`) and an
-        optional feeder. The [[beacon.server.advisoryClient]] is BENECO's.
+        optional feeder. The [[beacon.poller.advisoryClient]] is BENECO's.
       '''
     }
   }
@@ -15,21 +15,21 @@ model {
     description "Feeds with their own formats; some may have no feeders at all."
   }
 
-  beacon.server.coopSource -> otherCoops "fetches advisories"
-  beacon.server.advisoryClient -> beacon.server.coopSource "implements for BENECO" {
+  beacon.poller.coopSource -> otherCoops "fetches advisories"
+  beacon.poller.advisoryClient -> beacon.poller.coopSource "implements for BENECO" {
     style {
       line dashed
       color muted
     }
   }
-  beacon.server.poller -> beacon.server.coopSource "fetch advisories"
+  beacon.poller.run -> beacon.poller.coopSource "fetch advisories"
 }
 
 views "Target" {
   view multi-coop {
     title "Planned: other cooperatives"
     description "One adapter per cooperative behind the poller; BENECO's advisory client becomes the first."
-    include beacon.server.poller, beacon.server.coopSource, beacon.server.advisoryClient
+    include beacon.poller.run, beacon.poller.coopSource, beacon.poller.advisoryClient
     include benecoPublicApi, otherCoops
     exclude * -> * where tag is #overview
     autoLayout LeftRight
