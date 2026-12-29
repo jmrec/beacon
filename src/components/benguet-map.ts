@@ -17,21 +17,21 @@ export const LEVELS = [
     sourceLayer: "PH_Adm4_BgySubMuns",
     pcodeKey: "adm4_psgc",
     label: "Barangay",
-    color: "#0a44bd",
+    color: "#088",
   },
   {
     id: "city",
     sourceLayer: "PH_Adm3_MuniCities",
     pcodeKey: "adm3_psgc",
     label: "City/Mun.",
-    color: "#0a44bd",
+    color: "#088",
   },
   {
     id: "province",
     sourceLayer: "PH_Adm2_ProvDists",
     pcodeKey: "adm2_psgc",
     label: "Province",
-    color: "#0a44bd",
+    color: "#088",
   },
 ] as const;
 

@@ -917,7 +917,7 @@ function setSelectOutline(
   ]);
 }
 
-const HIGHLIGHT_COLOR = "#0b4fd9";
+const HIGHLIGHT_COLOR = "#38bdf8";
 const HIGHLIGHT_OPACITY = 0.85;
 
 function highlightFillId(level: AdminLevel): string {
@@ -1016,7 +1016,7 @@ function setMineOutline(map: MapLibreMap, pcode: Pcode | null) {
     map.setPaintProperty(
       line,
       "line-color",
-      only(dark ? "#78a8ff" : "#0a44bd"),
+      only(dark ? "#8de5db" : "#1f6f76"),
     );
   }
 }
@@ -1113,7 +1113,7 @@ function addBoundaryLevels(map: MapLibreMap) {
       source: MAP_ID.source,
       "source-layer": "PH_Adm3_MuniCities",
       paint: {
-        "line-color": "#0a44bd",
+        "line-color": "#088",
         "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.0, 11, 1.6],
         "line-opacity": 0.65,
       },
