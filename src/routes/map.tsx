@@ -21,7 +21,12 @@ import {
 import OutageMap, { type FitArea } from "../components/OutageMap";
 import { settings } from "../components/settings.ts";
 import type { SheetNode } from "../components/sheet.ts";
-import { getOutageFeed, getOutageOverlay } from "../outages/outage.functions";
+import {
+  getOutageFeed,
+  getOutageOverlay,
+  getUtilitiesOverview,
+} from "../outages/outage.functions";
+import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
 
 const EMPTY_FEED: OutageFeed = { unscheduled: [], scheduled: [] };
 
@@ -44,12 +49,14 @@ function parseNodes(raw: string | undefined): SheetNode[] {
 export interface MapSearch {
   v?: string;
   f?: string;
+  scope?: "national";
 }
 
 export function validateMapSearch(search: Record<string, unknown>): MapSearch {
   return {
     v: typeof search.v === "string" ? search.v : undefined,
     f: typeof search.f === "string" ? search.f : undefined,
+    scope: search.scope === "national" ? "national" : undefined,
   };
 }
 
@@ -63,6 +70,7 @@ function MapPage() {
   const { u } = useSearch({ from: "__root__" });
   const navigate = useNavigate({ from: Route.fullPath });
   const { period } = search;
+  const isNational = search.scope === "national";
 
   const nodes = useMemo<SheetNode[]>(() => parseNodes(search.v), [search.v]);
 
@@ -86,6 +94,7 @@ function MapPage() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once on load
   useEffect(() => {
+    if (search.scope === "national") return;
     const asked = takeShowHomeArea();
     const linked = nodes.find((n) => n.kind === "area");
     if (linked?.kind === "area") return fitTo(linked.pcode);
@@ -106,6 +115,7 @@ function MapPage() {
       void navigate({
         search: (prev) => ({
           ...prev,
+          scope: undefined,
           v: JSON.stringify([
             { kind: "area", pcode: home.pcode, labels: home.labels },
           ]),
@@ -127,10 +137,51 @@ function MapPage() {
       ]);
       return { resolvedAreas, outages };
     },
+    // National mode has its own overview query; do not block on utility data.
+    enabled: !isNational,
     // Keep the previous period's map visible while the new period loads.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === u ? previous : undefined,
   });
+
+  const nationalOverview = useQuery<UtilitiesOverview>({
+    queryKey: ["utilities-overview", period],
+    queryFn: () => getUtilitiesOverview({ data: { period } }),
+    enabled: isNational,
+    staleTime: 60_000,
+  });
+
+  const onScopeChange = useCallback(() => {
+    void navigate({
+      search: (prev) => {
+        const entering = prev.scope !== "national";
+        return entering
+          ? {
+              ...prev,
+              scope: "national" as const,
+              v: undefined,
+              f: undefined,
+            }
+          : { ...prev, scope: undefined };
+      },
+    });
+  }, [navigate]);
+
+  const onSelectUtility = useCallback(
+    (utilityId: string) => {
+      void navigate({
+        to: "/map",
+        search: (prev) => ({
+          ...prev,
+          u: utilityId,
+          scope: undefined,
+          v: undefined,
+          f: undefined,
+        }),
+      });
+    },
+    [navigate],
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -152,8 +203,14 @@ function MapPage() {
           myArea={currentArea?.pcode ?? null}
           onNodesChange={setNodes}
           fitArea={fitArea}
-          loading={!data}
+          loading={isNational ? nationalOverview.isPending : !data}
           feeder={search.f ?? null}
+          scope={search.scope}
+          nationalOverview={nationalOverview.data}
+          nationalError={isNational && nationalOverview.isError}
+          onRetryNational={() => void nationalOverview.refetch()}
+          onScopeChange={onScopeChange}
+          onSelectUtility={onSelectUtility}
           onFeederChange={(f) =>
             void navigate({
               search: (prev) => ({ ...prev, f: f ?? undefined }),
@@ -162,7 +219,7 @@ function MapPage() {
         />
       </section>
       <HomeAreaDialog
-        open={asking}
+        open={asking && !isNational}
         onChoose={(area) => {
           saveHomeArea({ ...area, utilityId: area.utilityId ?? u });
           setAsking(false);

@@ -55,6 +55,10 @@ model {
           (status, Details, Power history) and Details opens the sheet.
           Shows a feeder's barangays (`?f=<feeder>`), picked from the
           settings menu, the area sheet or the Feeders page.
+          With `?scope=national`, toggled from the Globe button, shows all
+          133 active utility service areas from the utilities registry shaded
+          by notice count, with count pills for utilities that have notices;
+          clicking a utility returns to that utility's single-utility map.
           Control settings (base map, boundaries, resolved outages, admin
           level, legend) live in a TanStack Store so they survive navigation;
           preferences (zoom on hover) live in a second store saved to
@@ -133,6 +137,21 @@ model {
           and each barangay to the map and its power history; lists the
           barangays with no boundary. Says a feeder may serve only part of a
           barangay.
+        '''
+      }
+
+      utilitiesPage = component "Utilities page" {
+        technology "TanStack Router · TanStack Query"
+        description '''
+          `/utilities`: the national directory of all 133 active electric
+          utilities, loaded with `getUtilitiesOverview({ period })`. Shows a
+          summary strip (utilities tracked, utilities with notices, total
+          notices), search by short name, full name or id, island filter
+          (All/Luzon/Visayas/Mindanao), and a "with notices only" toggle.
+          Each card shows LGU count, capability badge (live + scheduled or
+          scheduled only), period notice count, and links to the utility's
+          map, outages and uptime pages. Links to the national map view at
+          `/map?scope=national`.
         '''
       }
 
@@ -269,7 +288,10 @@ model {
       overlayFn = component "Map overlay" {
         technology "server function"
         description '''
-          `getOutageOverlay({ period, utilityId? })` and `getUtilityGeo({ utilityId? })`:
+          `getOutageOverlay({ period, utilityId? })`, `getUtilityGeo({ utilityId? })`,
+          and `getUtilitiesOverview({ period })` (per-utility notice counts,
+          island, LGU count, capabilities and map center for the directory and
+          national map):
           `getUtilityGeo` slices bounds, city names, and province names for the
           requested utility from the national R2 geo bundle (`beacon-area-bounds.json`
           and `beacon-psgc-gazetteer.json`, with a compact offline fixture for
@@ -554,11 +576,19 @@ model {
   beacon.web.startPage -> beacon.web.map "forwards map links (?v=, ?f=)"
   user -> beacon.web.summaryPage "checks their area at a glance"
   user -> beacon.web.uptimePage "checks a barangay's history"
+  user -> beacon.web.utilitiesPage "browses electric utilities"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"
 
   beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })" {
     technology "TanStack Start server function"
   }
+  beacon.web.map -> beacon.server.overlayFn "getUtilitiesOverview({ period }) in national scope" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.utilitiesPage -> beacon.server.overlayFn "getUtilitiesOverview({ period })" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.utilitiesPage -> beacon.web.map "links to a utility (?u=) or national map (?scope=national)"
   beacon.web.map -> beacon.server.feed "getOutageFeed({ period })" {
     technology "TanStack Start server function"
   }

@@ -42,7 +42,9 @@ import {
 } from "./ui/sheet";
 
 const NAV = [
-  ...START_PAGES,
+  ...START_PAGES.slice(0, 4),
+  { to: "/utilities", label: "Utilities" },
+  ...START_PAGES.slice(4),
   { value: "analytics", to: "/analytics", label: "Analytics" },
   { value: "about", to: "/about", label: "About" },
 ];
@@ -286,6 +288,7 @@ function UtilitySelect({
   onOpenChange?: (open: boolean) => void;
 }) {
   const { u } = useSearch({ from: "__root__" });
+  const scope = (useSearch({ strict: false }) as { scope?: string }).scope;
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -339,7 +342,7 @@ function UtilitySelect({
   const choose = (next: string) => {
     close(!onSelect);
     setQuery("");
-    if (next !== u) {
+    if (next !== u || scope === "national") {
       void navigate({
         to: ".",
         search: (prev) => {
@@ -347,6 +350,7 @@ function UtilitySelect({
             v: _v,
             f: _f,
             b: _b,
+            scope: _scope,
             ...rest
           } = prev as Record<string, unknown>;
           return { ...rest, u: next };
@@ -502,6 +506,18 @@ function UtilitySelect({
                 );
               })
             )}
+          </div>
+          <div className="border-t p-1">
+            <Link
+              to="/utilities"
+              onClick={() => {
+                close(false);
+                onSelect?.();
+              }}
+              className="flex min-h-9 items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-xs font-semibold text-foreground no-underline transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Browse all utilities →
+            </Link>
           </div>
         </div>
       )}

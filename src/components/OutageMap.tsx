@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import {
   Cable,
+  Globe,
   Layers,
   Map as MapIcon,
   Scan,
@@ -10,6 +11,8 @@ import {
 } from "lucide-react";
 import type {
   DataDrivenPropertyValueSpecification,
+  FilterSpecification,
+  GeoJSONSource,
   MapLayerMouseEvent,
   Map as MapLibreMap,
 } from "maplibre-gl";
@@ -19,6 +22,7 @@ import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { getPeriodLabel } from "../outages/outage-period";
 import { getUtility } from "../outages/utilities";
+import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
 import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
 import {
@@ -54,6 +58,13 @@ import {
   setMapSetting,
   useMapSettings,
 } from "./map-settings.ts";
+import {
+  allUtilityMunicipalityTileIds,
+  nationalCountGeoJson,
+  nationalFillColorExpression,
+  resolveTileUtilityId,
+  utilitiesByMunicipalityTileId,
+} from "./national-map.ts";
 import { setSetting, useSettings } from "./settings.ts";
 import {
   affectedPcodesOf,
@@ -65,6 +76,7 @@ import {
   type SheetNode,
 } from "./sheet.ts";
 import UnresolvedAreas from "./UnresolvedAreas";
+import { Button } from "./ui/button";
 import {
   Card,
   CardContent,
@@ -108,6 +120,17 @@ const MAP_ID = {
   serviceAreaOutline: "service-area-outline",
 } as const;
 
+const NATIONAL_ID = {
+  fill: "national-utility-fill",
+  line: "national-utility-line",
+  countsSource: "national-utility-counts",
+  countsCircle: "national-utility-circles",
+  countsSymbol: "national-utility-labels",
+} as const;
+
+const UTILITIES_BY_TILE = utilitiesByMunicipalityTileId();
+const UTILITY_TILES = allUtilityMunicipalityTileIds();
+
 const CUSTOM_LAYER_IDS = new Set([
   ...LEVELS.flatMap((level) => [
     MAP_ID.boundaryFill(level.id),
@@ -121,6 +144,10 @@ const CUSTOM_LAYER_IDS = new Set([
     highlightFillId(level.id),
   ]),
   MAP_ID.serviceAreaOutline,
+  NATIONAL_ID.fill,
+  NATIONAL_ID.line,
+  NATIONAL_ID.countsCircle,
+  NATIONAL_ID.countsSymbol,
 ]);
 
 const OVERLAY_OPACITY: Record<AdminLevel, number> = {
@@ -234,13 +261,17 @@ export interface FitArea {
 function FitToArea({
   area,
   areaBounds,
+  paused = false,
 }: {
   area: FitArea | null;
   areaBounds?: Record<string, number[]>;
+  paused?: boolean;
 }) {
   const { map, isLoaded } = useMap();
+  const lastFittedKey = useRef<number | null>(null);
   useEffect(() => {
-    if (!map || !isLoaded || !area) return;
+    if (!map || !isLoaded || !area || paused) return;
+    if (lastFittedKey.current === area.key) return;
     const bounds = highlightBounds(
       {
         level: areaLevelOf(area.pcode) ?? "barangay",
@@ -249,8 +280,9 @@ function FitToArea({
       areaBounds,
     );
     if (!bounds) return;
+    lastFittedKey.current = area.key;
     return fitAfterSheet(map, bounds);
-  }, [map, isLoaded, area, areaBounds]);
+  }, [map, isLoaded, area, areaBounds, paused]);
   return null;
 }
 
@@ -292,11 +324,13 @@ function FitToUtility({
   fitKey,
   utilityId,
   hasGeo,
+  paused = false,
 }: {
   bounds: Bounds;
   fitKey: number;
   utilityId: string;
   hasGeo: boolean;
+  paused?: boolean;
 }) {
   const { map, isLoaded } = useMap();
   // Fit on first load, whenever the utility or its bounds change, or when
@@ -304,28 +338,41 @@ function FitToUtility({
   // after this, so an explicit selection still wins on initial load.
   // biome-ignore lint/correctness/useExhaustiveDependencies: fitKey triggers an explicit refit
   useEffect(() => {
-    if (!map || !isLoaded) return;
+    if (!map || !isLoaded || paused) return;
     if (utilityId !== "beneco" && !hasGeo) return;
     map.fitBounds(bounds, {
       padding: sheetPadding(map),
       duration: 600,
     });
-  }, [map, isLoaded, bounds, fitKey, utilityId, hasGeo]);
+  }, [map, isLoaded, bounds, fitKey, utilityId, hasGeo, paused]);
+  return null;
+}
+
+function FitToNational({ active }: { active: boolean }) {
+  const { map, isLoaded } = useMap();
+  useEffect(() => {
+    if (!map || !isLoaded || !active) return;
+    map.fitBounds(PHILIPPINES_BOUNDS, { padding: 24, duration: 600 });
+  }, [map, isLoaded, active]);
   return null;
 }
 
 function FitToFeeder({
   feeder,
   areaBounds,
+  paused = false,
 }: {
   feeder: FeederCoverage | null;
   areaBounds?: Record<string, number[]>;
+  paused?: boolean;
 }) {
   const { map, isLoaded } = useMap();
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const id = feeder?.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: refit only when the feeder or its geo bounds change
   useEffect(() => {
-    if (!map || !isLoaded || !feeder) return;
+    if (!map || !isLoaded || !feeder || pausedRef.current) return;
     const bounds = highlightBounds(
       {
         level: "barangay",
@@ -344,6 +391,16 @@ type HoverInfo = {
   x: number;
   y: number;
   props: Record<string, unknown>;
+} | null;
+
+type NationalHover = {
+  x: number;
+  y: number;
+  utilityId: string;
+  shortName: string;
+  name: string;
+  total: number;
+  ongoing: number;
 } | null;
 
 function pcodeOf(props: Record<string, unknown>, key: string) {
@@ -997,10 +1054,105 @@ function removeBoundaryLayers(map: MapLibreMap) {
   if (map.getSource(MAP_ID.source)) map.removeSource(MAP_ID.source);
 }
 
+function nationalFilter(): FilterSpecification {
+  if (UTILITY_TILES.length === 0) return ["==", ["get", "adm3_psgc"], -1];
+  return ["in", ["get", "adm3_psgc"], ["literal", UTILITY_TILES]];
+}
+
+function addNationalLayers(map: MapLibreMap) {
+  if (!map.getSource(NATIONAL_ID.countsSource)) {
+    map.addSource(NATIONAL_ID.countsSource, {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+  }
+  const filter = nationalFilter();
+  if (!map.getLayer(NATIONAL_ID.fill)) {
+    map.addLayer({
+      id: NATIONAL_ID.fill,
+      type: "fill",
+      source: MAP_ID.source,
+      "source-layer": "PH_Adm3_MuniCities",
+      filter,
+      layout: { visibility: "none" },
+      paint: { "fill-color": "#cbd5e1", "fill-opacity": 0.55 },
+    });
+  }
+  if (!map.getLayer(NATIONAL_ID.line)) {
+    map.addLayer({
+      id: NATIONAL_ID.line,
+      type: "line",
+      source: MAP_ID.source,
+      "source-layer": "PH_Adm3_MuniCities",
+      filter,
+      layout: { visibility: "none" },
+      paint: {
+        "line-color": "rgba(100,116,139,0.45)",
+        "line-width": 0.8,
+      },
+    });
+  }
+  if (!map.getLayer(NATIONAL_ID.countsCircle)) {
+    map.addLayer({
+      id: NATIONAL_ID.countsCircle,
+      type: "circle",
+      source: NATIONAL_ID.countsSource,
+      layout: { visibility: "none" },
+      paint: {
+        "circle-radius": 13,
+        "circle-color": [
+          "case",
+          [">", ["get", "ongoing"], 0],
+          "#b91c1c",
+          "#b45309",
+        ],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": ["case", [">", ["get", "ongoing"], 0], 3, 1.5],
+      },
+    });
+  }
+  if (!map.getLayer(NATIONAL_ID.countsSymbol)) {
+    map.addLayer({
+      id: NATIONAL_ID.countsSymbol,
+      type: "symbol",
+      source: NATIONAL_ID.countsSource,
+      layout: {
+        visibility: "none",
+        "text-field": [
+          "case",
+          [">", ["get", "ongoing"], 0],
+          ["concat", ["to-string", ["get", "total"]], "•"],
+          ["to-string", ["get", "total"]],
+        ],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 12,
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+      },
+      paint: { "text-color": "#ffffff" },
+    });
+  }
+}
+
+function removeNationalLayers(map: MapLibreMap) {
+  for (const id of [
+    NATIONAL_ID.countsSymbol,
+    NATIONAL_ID.countsCircle,
+    NATIONAL_ID.line,
+    NATIONAL_ID.fill,
+  ]) {
+    if (map.getLayer(id)) map.removeLayer(id);
+  }
+  if (map.getSource(NATIONAL_ID.countsSource)) {
+    map.removeSource(NATIONAL_ID.countsSource);
+  }
+}
+
 type RefreshArgs = {
   activeLevel: AdminLevel;
   showBaseMap: boolean;
   showBoundaries: boolean;
+  national: boolean;
   counts: AreaOverlayCounts;
   partial: AreaOverlayPartial;
   hoveredPcode: Pcode | null;
@@ -1008,13 +1160,18 @@ type RefreshArgs = {
 };
 
 function refreshBoundaries(map: MapLibreMap, args: RefreshArgs) {
+  const single = !args.national;
   updateBaseMapVisibility(map, args.showBaseMap);
-  updateBoundaryVisibility(map, args.activeLevel, args.showBoundaries);
+  updateBoundaryVisibility(
+    map,
+    args.activeLevel,
+    single && args.showBoundaries,
+  );
   updateAreaOverlays(
     map,
     args.counts,
     args.activeLevel,
-    args.showBoundaries,
+    single && args.showBoundaries,
     args.partial,
   );
   setAreaOpacity(
@@ -1029,7 +1186,7 @@ function refreshBoundaries(map: MapLibreMap, args: RefreshArgs) {
     setSelectOutline(
       map,
       level.id,
-      args.showBoundaries && level.id === args.activeLevel
+      single && args.showBoundaries && level.id === args.activeLevel
         ? args.selectedPcodes
         : null,
     );
@@ -1059,8 +1216,12 @@ type BoundaryLayersProps = {
   selected: MapSelection | null;
   highlight: MapHighlight | null;
   mine: Pcode | null;
+  scope?: "national";
+  nationalOverview?: UtilitiesOverview;
   onHover: (info: HoverInfo) => void;
   onSelect: (sel: SelectedArea) => void;
+  onNationalHover: (info: NationalHover) => void;
+  onSelectUtility?: (utilityId: string) => void;
 };
 
 function BoundaryLayers({
@@ -1074,10 +1235,15 @@ function BoundaryLayers({
   selected,
   highlight,
   mine,
+  scope,
+  nationalOverview,
   onHover,
   onSelect,
+  onNationalHover,
+  onSelectUtility,
 }: BoundaryLayersProps) {
-  const { map, isLoaded } = useMap();
+  const { map, isLoaded, resolvedTheme } = useMap();
+  const isNational = scope === "national";
 
   const utilityIdRef = useRef(utilityId);
   utilityIdRef.current = utilityId;
@@ -1102,6 +1268,14 @@ function BoundaryLayers({
   highlightRef.current = highlight;
   const mineRef = useRef(mine);
   mineRef.current = mine;
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const nationalOverviewRef = useRef(nationalOverview);
+  nationalOverviewRef.current = nationalOverview;
+  const onNationalHoverRef = useRef(onNationalHover);
+  onNationalHoverRef.current = onNationalHover;
+  const onSelectUtilityRef = useRef(onSelectUtility);
+  onSelectUtilityRef.current = onSelectUtility;
 
   useEffect(() => {
     const m = map;
@@ -1109,11 +1283,14 @@ function BoundaryLayers({
 
     addBenguetSource(m);
     addBoundaryLevels(m);
+    addNationalLayers(m);
     updateBoundaryFilters(m, utilityIdRef.current);
+    const national = scopeRef.current === "national";
     refreshBoundaries(m, {
       activeLevel: activeLevelRef.current,
       showBaseMap: showBaseMapRef.current,
       showBoundaries: showBoundariesRef.current,
+      national,
       counts: countsRef.current,
       partial: partialRef.current,
       hoveredPcode: hoveredRef.current,
@@ -1123,8 +1300,8 @@ function BoundaryLayers({
           : null,
     });
     ensureHighlightLayers(m);
-    updateHighlightLayers(m, highlightRef.current);
-    setMineOutline(m, mineRef.current);
+    updateHighlightLayers(m, national ? null : highlightRef.current);
+    setMineOutline(m, national ? null : mineRef.current);
 
     const moves: Array<[string, (e: MapLayerMouseEvent) => void]> = [];
     const leaves: Array<[string, () => void]> = [];
@@ -1132,6 +1309,7 @@ function BoundaryLayers({
     for (const level of LEVELS) {
       const id = MAP_ID.boundaryFill(level.id);
       const move = (e: MapLayerMouseEvent) => {
+        if (scopeRef.current === "national") return;
         const feature = e.features?.[0];
         if (feature && activeLevelRef.current === level.id) {
           m.getCanvas().style.cursor = "pointer";
@@ -1159,6 +1337,7 @@ function BoundaryLayers({
         }
       };
       const leave = () => {
+        if (scopeRef.current === "national") return;
         m.getCanvas().style.cursor = "";
         onHoverRef.current(null);
         hoveredRef.current = null;
@@ -1176,6 +1355,7 @@ function BoundaryLayers({
         );
       };
       const click = (e: MapLayerMouseEvent) => {
+        if (scopeRef.current === "national") return;
         const feature = e.features?.[0];
         if (feature && activeLevelRef.current === level.id) {
           const raw = feature.properties?.[level.pcodeKey];
@@ -1196,10 +1376,97 @@ function BoundaryLayers({
       clicks.push([id, click]);
     }
 
+    const utilityForTile = (raw: unknown) => {
+      if (raw == null) return undefined;
+      const tileId = Number(raw);
+      if (!Number.isFinite(tileId)) return undefined;
+      return resolveTileUtilityId(
+        tileId,
+        nationalOverviewRef.current,
+        UTILITIES_BY_TILE,
+      );
+    };
+    const fillMove = (e: MapLayerMouseEvent) => {
+      if (scopeRef.current !== "national") return;
+      const utilityId = utilityForTile(e.features?.[0]?.properties?.adm3_psgc);
+      if (!utilityId) return;
+      m.getCanvas().style.cursor = "pointer";
+      const overviewItem = nationalOverviewRef.current?.utilities.find(
+        (u) => u.id === utilityId,
+      );
+      const registry = getUtility(utilityId);
+      onNationalHoverRef.current({
+        x: e.point.x,
+        y: e.point.y,
+        utilityId,
+        shortName: overviewItem?.shortName ?? registry?.shortName ?? utilityId,
+        name: overviewItem?.name ?? registry?.name ?? "",
+        total: overviewItem?.counts.total ?? 0,
+        ongoing: overviewItem?.counts.ongoing ?? 0,
+      });
+    };
+    const nationalLeave = () => {
+      if (scopeRef.current !== "national") return;
+      m.getCanvas().style.cursor = "";
+      onNationalHoverRef.current(null);
+    };
+    const fillClick = (e: MapLayerMouseEvent) => {
+      if (scopeRef.current !== "national") return;
+      const utilityId = utilityForTile(e.features?.[0]?.properties?.adm3_psgc);
+      if (utilityId) onSelectUtilityRef.current?.(utilityId);
+    };
+    const countsMove = (e: MapLayerMouseEvent) => {
+      if (scopeRef.current !== "national") return;
+      const props = e.features?.[0]?.properties;
+      if (!props?.utilityId) return;
+      m.getCanvas().style.cursor = "pointer";
+      onNationalHoverRef.current({
+        x: e.point.x,
+        y: e.point.y,
+        utilityId: String(props.utilityId),
+        shortName: String(props.shortName ?? ""),
+        name: String(props.name ?? ""),
+        total: Number(props.total ?? 0),
+        ongoing: Number(props.ongoing ?? 0),
+      });
+    };
+    const countsClick = (e: MapLayerMouseEvent) => {
+      if (scopeRef.current !== "national") return;
+      const utilityId = e.features?.[0]?.properties?.utilityId;
+      if (utilityId != null) {
+        onSelectUtilityRef.current?.(String(utilityId));
+      }
+    };
+
+    m.on("mousemove", NATIONAL_ID.fill, fillMove);
+    m.on("mouseleave", NATIONAL_ID.fill, nationalLeave);
+    m.on("click", NATIONAL_ID.fill, fillClick);
+    for (const id of [NATIONAL_ID.countsCircle, NATIONAL_ID.countsSymbol]) {
+      m.on("mousemove", id, countsMove);
+      m.on("mouseleave", id, nationalLeave);
+      m.on("click", id, countsClick);
+    }
+    moves.push(
+      [NATIONAL_ID.fill, fillMove],
+      [NATIONAL_ID.countsCircle, countsMove],
+      [NATIONAL_ID.countsSymbol, countsMove],
+    );
+    leaves.push(
+      [NATIONAL_ID.fill, nationalLeave],
+      [NATIONAL_ID.countsCircle, nationalLeave],
+      [NATIONAL_ID.countsSymbol, nationalLeave],
+    );
+    clicks.push(
+      [NATIONAL_ID.fill, fillClick],
+      [NATIONAL_ID.countsCircle, countsClick],
+      [NATIONAL_ID.countsSymbol, countsClick],
+    );
+
     return () => {
       for (const [id, move] of moves) m.off("mousemove", id, move);
       for (const [id, leave] of leaves) m.off("mouseleave", id, leave);
       for (const [id, click] of clicks) m.off("click", id, click);
+      removeNationalLayers(m);
       removeBoundaryLayers(m);
     };
   }, [map, isLoaded]);
@@ -1217,6 +1484,7 @@ function BoundaryLayers({
       activeLevel,
       showBaseMap,
       showBoundaries,
+      national: isNational,
       counts,
       partial,
       hoveredPcode: hoveredRef.current,
@@ -1228,6 +1496,7 @@ function BoundaryLayers({
     activeLevel,
     showBaseMap,
     showBoundaries,
+    isNational,
     counts,
     partial,
     selected,
@@ -1237,13 +1506,56 @@ function BoundaryLayers({
     const m = map;
     if (!m || !isLoaded || !m.getSource(MAP_ID.source)) return;
     ensureHighlightLayers(m);
-    updateHighlightLayers(m, highlight);
-  }, [map, isLoaded, highlight]);
+    updateHighlightLayers(m, isNational ? null : highlight);
+  }, [map, isLoaded, highlight, isNational]);
 
   useEffect(() => {
     if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
-    setMineOutline(map, mine);
-  }, [map, isLoaded, mine]);
+    setMineOutline(map, isNational ? null : mine);
+  }, [map, isLoaded, mine, isNational]);
+
+  useEffect(() => {
+    const m = map;
+    if (!m || !isLoaded || !m.getLayer(NATIONAL_ID.fill)) return;
+    const visibility = isNational ? "visible" : "none";
+    for (const id of [
+      NATIONAL_ID.fill,
+      NATIONAL_ID.line,
+      NATIONAL_ID.countsCircle,
+      NATIONAL_ID.countsSymbol,
+    ]) {
+      m.setLayoutProperty(id, "visibility", visibility);
+    }
+    if (!isNational) {
+      onNationalHoverRef.current(null);
+      return;
+    }
+    const filter = nationalFilter();
+    for (const id of [NATIONAL_ID.fill, NATIONAL_ID.line]) {
+      m.setFilter(id, filter);
+    }
+    const dark = resolvedTheme === "dark";
+    m.setPaintProperty(
+      NATIONAL_ID.fill,
+      "fill-color",
+      nationalFillColorExpression(nationalOverview, dark),
+    );
+    m.setPaintProperty(NATIONAL_ID.fill, "fill-opacity", 0.55);
+    m.setPaintProperty(
+      NATIONAL_ID.line,
+      "line-color",
+      dark ? "rgba(148,163,184,0.55)" : "rgba(100,116,139,0.45)",
+    );
+    m.setPaintProperty(NATIONAL_ID.line, "line-width", 0.8);
+    m.setPaintProperty(NATIONAL_ID.countsCircle, "circle-color", [
+      "case",
+      [">", ["get", "ongoing"], 0],
+      dark ? "#dc2626" : "#b91c1c",
+      dark ? "#d97706" : "#b45309",
+    ]);
+    const source = m.getSource<GeoJSONSource>(NATIONAL_ID.countsSource);
+    source?.setData(nationalCountGeoJson(nationalOverview));
+  }, [map, isLoaded, isNational, nationalOverview, resolvedTheme]);
 
   useEffect(() => {
     const m = map;
@@ -1279,6 +1591,12 @@ export default function OutageMap({
   loading = false,
   feeder = null,
   onFeederChange,
+  scope,
+  nationalOverview,
+  nationalError = false,
+  onRetryNational,
+  onScopeChange,
+  onSelectUtility,
 }: {
   resolvedAreas?: AreaOverlayOutage[];
   utilityId?: string;
@@ -1292,7 +1610,14 @@ export default function OutageMap({
   loading?: boolean;
   feeder?: string | null;
   onFeederChange: (feeder: string | null) => void;
+  scope?: "national";
+  nationalOverview?: UtilitiesOverview;
+  nationalError?: boolean;
+  onRetryNational?: () => void;
+  onScopeChange?: () => void;
+  onSelectUtility?: (utilityId: string) => void;
 }) {
+  const isNational = scope === "national";
   const containerRef = useRef<HTMLDivElement>(null);
   const {
     showBaseMap,
@@ -1335,6 +1660,7 @@ export default function OutageMap({
     if (level) setMapSetting("activeLevel", level);
   }, [fitArea]);
   const [hoveredInfo, setHoveredInfo] = useState<HoverInfo>(null);
+  const [nationalHover, setNationalHover] = useState<NationalHover>(null);
   const [highlight, setHighlight] = useState<MapHighlight | null>(null);
 
   const mappedBarangays = useMappedBarangays(utilityId);
@@ -1370,12 +1696,14 @@ export default function OutageMap({
   const popupWidthRef = useRef(0);
   const [popupSide, setPopupSide] = useState<"left" | "right">("right");
 
+  const tooltipAnchor = isNational ? nationalHover : hoveredInfo;
+
   useLayoutEffect(() => {
     const el = popupRef.current;
-    if (!el || !hoveredInfo) return;
+    if (!el || !tooltipAnchor) return;
     popupWidthRef.current = el.offsetWidth;
     const containerWidth = containerRef.current?.clientWidth ?? 0;
-    const useRightSide = hoveredInfo.x <= containerWidth / 1.3;
+    const useRightSide = tooltipAnchor.x <= containerWidth / 1.3;
     setPopupSide((prev) =>
       prev === (useRightSide ? "right" : "left")
         ? prev
@@ -1383,20 +1711,30 @@ export default function OutageMap({
           ? "right"
           : "left",
     );
-  }, [hoveredInfo]);
+  }, [tooltipAnchor]);
 
-  const labels = hoveredInfo
-    ? tooltipLabels(hoveredInfo.props, geo?.cityNames, geo?.provinceNames)
-    : null;
+  const labels =
+    !isNational && hoveredInfo
+      ? tooltipLabels(hoveredInfo.props, geo?.cityNames, geo?.provinceNames)
+      : null;
   const hoveredKey = LEVELS.find((l) => l.id === activeLevel)?.pcodeKey;
   const hoveredPcode =
-    hoveredInfo && hoveredKey && hoveredInfo.props[hoveredKey] != null
+    !isNational &&
+    hoveredInfo &&
+    hoveredKey &&
+    hoveredInfo.props[hoveredKey] != null
       ? tileIdToPsgc(hoveredInfo.props[hoveredKey])
       : null;
 
   // A clicked area gets a quick look first; the sheet opens from its "Details".
   const [peeked, setPeeked] = useState<PeekedArea | null>(null);
   const isMobile = useIsMobile();
+
+  useEffect(() => {
+    setHoveredInfo(null);
+    setNationalHover(null);
+    if (isNational) setPeeked(null);
+  }, [isNational]);
 
   // The map outlines what the sheet is about (the deepest area or outage
   // crumb), or else the area being looked at.
@@ -1532,25 +1870,43 @@ export default function OutageMap({
           selected={mapSelected}
           highlight={highlight ?? feederHighlight}
           mine={myArea}
+          scope={scope}
+          nationalOverview={nationalOverview}
           onHover={setHoveredInfo}
           onSelect={handleSelect}
+          onNationalHover={setNationalHover}
+          onSelectUtility={onSelectUtility}
         />
         <FitToUtility
           bounds={utilityBounds}
           fitKey={fitUtilityKey}
           utilityId={utilityId}
           hasGeo={geo !== undefined}
+          paused={isNational}
         />
-        <FitToArea area={fitArea} areaBounds={geo?.bounds} />
-        <FitToArea area={clickFit} areaBounds={geo?.bounds} />
+        <FitToNational active={isNational} />
+        <FitToArea
+          area={fitArea}
+          areaBounds={geo?.bounds}
+          paused={isNational}
+        />
+        <FitToArea
+          area={clickFit}
+          areaBounds={geo?.bounds}
+          paused={isNational}
+        />
         <FitOnce
-          selection={openedOnOutage ? mapSelected : null}
+          selection={!isNational && openedOnOutage ? mapSelected : null}
           areaBounds={geo?.bounds}
         />
-        <FitToFeeder feeder={shownFeeder} areaBounds={geo?.bounds} />
+        <FitToFeeder
+          feeder={shownFeeder}
+          areaBounds={geo?.bounds}
+          paused={isNational}
+        />
       </MapView>
 
-      {shownFeeder && (
+      {shownFeeder && !isNational && (
         <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-12rem)] -translate-x-1/2 items-center gap-1 rounded-md border bg-background py-1 pl-3 pr-1 text-xs shadow-sm">
           <button
             type="button"
@@ -1577,10 +1933,12 @@ export default function OutageMap({
         </div>
       )}
 
-      <UnresolvedAreas
-        overlay={overlayAreas}
-        outages={outages ?? { unscheduled: [], scheduled: [] }}
-      />
+      {!isNational && (
+        <UnresolvedAreas
+          overlay={overlayAreas}
+          outages={outages ?? { unscheduled: [], scheduled: [] }}
+        />
+      )}
 
       <TooltipProvider delayDuration={200}>
         <div className="absolute right-2 top-3 z-10 hidden flex-col overflow-hidden rounded-md border bg-background shadow-sm lg:flex [&>*:not(:last-child)]:border-b">
@@ -1639,7 +1997,7 @@ export default function OutageMap({
             </Tooltip>
           )}
 
-          {feedersEnabled && (
+          {feedersEnabled && !isNational && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <MapButton
@@ -1664,6 +2022,27 @@ export default function OutageMap({
               </MapButton>
             </TooltipTrigger>
             <TooltipContent side="left">{fitUtilityLabel}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <MapButton
+                pressed={isNational}
+                aria-label={
+                  isNational
+                    ? `Return to ${utilityName}`
+                    : "Show all Philippines utilities"
+                }
+                onClick={() => onScopeChange?.()}
+              >
+                <Globe />
+              </MapButton>
+            </TooltipTrigger>
+            <TooltipContent side="left">
+              {isNational
+                ? `Return to ${utilityName}`
+                : "Show all Philippines utilities"}
+            </TooltipContent>
           </Tooltip>
 
           <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -1825,7 +2204,19 @@ export default function OutageMap({
         >
           <Scan />
         </MapButton>
-        {feedersEnabled && (
+        <MapButton
+          pressed={isNational}
+          aria-label={
+            isNational
+              ? `Return to ${utilityName}`
+              : "Show all Philippines utilities"
+          }
+          onClick={() => onScopeChange?.()}
+          className={MAP_BUTTON_FRAME}
+        >
+          <Globe />
+        </MapButton>
+        {feedersEnabled && !isNational && (
           <MapButton
             pressed={feedersOpen || shownFeeder !== null}
             aria-label={feedersLabel}
@@ -1856,45 +2247,138 @@ export default function OutageMap({
             <CardTitle className="text-xs font-semibold">Legend</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-2 text-xs px-3">
-            <div className="flex items-center gap-2">
-              <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
-              <span>Active outage</span>
-            </div>
-            {unscheduledEnabled && (
-              <div className="flex items-center gap-2">
-                <span className="size-3 shrink-0 rounded-full bg-[#22c55e]" />
-                <span>Resolved outage within period</span>
-              </div>
+            {isNational ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full bg-[#cbd5e1] dark:bg-[#334155]" />
+                  <span>No notices</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full bg-[#f59e0b] dark:bg-[#fbbf24]" />
+                  <span>1-2 notices</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full bg-[#ea580c] dark:bg-[#fb923c]" />
+                  <span>3-5 notices</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full bg-[#dc2626] dark:bg-[#f87171]" />
+                  <span>6+ notices</span>
+                </div>
+                <Separator />
+                <div className="flex items-center gap-2">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground bg-muted text-[9px] font-bold text-foreground">
+                    2
+                  </span>
+                  <span>Number circle = scheduled notices</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full border-[3px] border-foreground bg-muted text-[9px] font-bold text-foreground">
+                    2•
+                  </span>
+                  <span>Thick ring + • = ongoing</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
+                  <span>Active outage</span>
+                </div>
+                {unscheduledEnabled && (
+                  <div className="flex items-center gap-2">
+                    <span className="size-3 shrink-0 rounded-full bg-[#22c55e]" />
+                    <span>Resolved outage within period</span>
+                  </div>
+                )}
+                <Separator />
+                <p>Solid = Whole area</p>
+                <p>Striped = Partial area</p>
+              </>
             )}
-            <Separator />
-            <p>Solid = Whole area</p>
-            <p>Striped = Partial area</p>
           </CardContent>
           <Separator />
           <CardFooter className="flex flex-col gap-1 px-2">
-            <p className="text-muted-foreground text-xs">
-              No color = no outage
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Period: {getPeriodLabel(period)}
-            </p>
-            {capabilities?.unscheduled === false && (
-              <p className="text-muted-foreground text-xs">
-                Scheduled notices only — live unscheduled outages are not
-                available for {utilityName} yet.
-              </p>
+            {isNational ? (
+              <>
+                <p className="text-muted-foreground text-xs">
+                  Period: {getPeriodLabel(period)}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  Click a utility to open its map.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-muted-foreground text-xs">
+                  No color = no outage
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  Period: {getPeriodLabel(period)}
+                </p>
+                {capabilities?.unscheduled === false && (
+                  <p className="text-muted-foreground text-xs">
+                    Scheduled notices only — live unscheduled outages are not
+                    available for {utilityName} yet.
+                  </p>
+                )}
+              </>
             )}
           </CardFooter>
         </Card>
       </div>
 
-      {peeked && isMobile && (
+      {peeked && isMobile && !isNational && (
         <AreaPeek
           area={peeked}
           overlay={resolvedAreas ?? []}
           onDetails={() => openDetails(peeked)}
           onClose={() => setPeeked(null)}
         />
+      )}
+
+      {isNational && nationalHover && (
+        <div
+          ref={popupRef}
+          className="pointer-events-none absolute z-30 flex flex-col gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-sm"
+          style={{
+            left:
+              popupSide === "left"
+                ? nationalHover.x - popupWidthRef.current - 12
+                : nationalHover.x + 12,
+            top: nationalHover.y + 12,
+          }}
+        >
+          <p className="font-semibold">{nationalHover.shortName}</p>
+          <p className="text-muted-foreground">{nationalHover.name}</p>
+          {nationalOverview && (
+            <p className="mt-0.5 border-t pt-1">
+              {nationalHover.total >= 1
+                ? `${nationalHover.total} ${nationalHover.total === 1 ? "notice" : "notices"}`
+                : "No notices"}
+              {nationalHover.ongoing > 0 &&
+                ` · ${nationalHover.ongoing} ongoing`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {isNational && nationalError && (
+        <div
+          role="alert"
+          className="absolute left-3 right-14 top-3 z-20 flex flex-col items-start gap-2 rounded-md border bg-background p-3 text-sm shadow-md sm:right-auto sm:w-80"
+        >
+          <p className="font-medium">
+            Couldn't load the national utility overview.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onRetryNational?.()}
+          >
+            Try again
+          </Button>
+        </div>
       )}
 
       {labels && hoveredInfo && !peeked && (
@@ -1926,17 +2410,19 @@ export default function OutageMap({
         </div>
       )}
 
-      <AreaSheet
-        nodes={nodes}
-        onNodesChange={onNodesChange}
-        activeLevel={activeLevel}
-        resolvedAreas={resolvedAreas ?? []}
-        outages={outages ?? { unscheduled: [], scheduled: [] }}
-        onHighlight={setHighlight}
-        feeders={feeders}
-        shownFeeder={shownFeeder?.id ?? null}
-        onShowFeeder={onFeederChange}
-      />
+      {!isNational && (
+        <AreaSheet
+          nodes={nodes}
+          onNodesChange={onNodesChange}
+          activeLevel={activeLevel}
+          resolvedAreas={resolvedAreas ?? []}
+          outages={outages ?? { unscheduled: [], scheduled: [] }}
+          onHighlight={setHighlight}
+          feeders={feeders}
+          shownFeeder={shownFeeder?.id ?? null}
+          onShowFeeder={onFeederChange}
+        />
+      )}
     </div>
   );
 }

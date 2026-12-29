@@ -20,6 +20,7 @@ import { SqliteOutageStore } from "./store/sqlite-store.ts";
 import type { OutageStore } from "./store/types.ts";
 import { UptimeService } from "./uptime.ts";
 import { listActiveUtilities, type UtilityConfig } from "./utilities.ts";
+import { UtilitiesOverviewService } from "./utilities-overview.ts";
 
 interface Runtime {
   store: OutageStore;
@@ -30,6 +31,7 @@ interface Runtime {
   feed: OutageFeedService;
   uptime: UptimeService;
   analytics: AnalyticsService;
+  overview: UtilitiesOverviewService;
   inspector: ResolverInspector;
 }
 
@@ -150,6 +152,7 @@ function getRuntime(): Runtime {
     feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
     analytics: new AnalyticsService({ store }),
+    overview: new UtilitiesOverviewService({ store }),
     inspector: new ResolverInspector({
       store,
       resolve: llmEnv.LLM_API_KEY ? resolveArea : undefined,
@@ -160,7 +163,7 @@ function getRuntime(): Runtime {
 }
 
 export async function getOutageServices(): Promise<
-  Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics">
+  Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics" | "overview">
 > {
   await ensureGeoBundleLoaded();
   const current = getRuntime();
@@ -171,6 +174,7 @@ export async function getOutageServices(): Promise<
     feed: current.feed,
     uptime: current.uptime,
     analytics: current.analytics,
+    overview: current.overview,
   };
 }
 

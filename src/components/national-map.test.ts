@@ -1,0 +1,310 @@
+import { describe, expect, it } from "vitest";
+import { psgcToTileId } from "../lib/psgc.ts";
+import { listActiveUtilities } from "../outages/utilities.ts";
+import type {
+  UtilitiesOverview,
+  UtilityOverviewItem,
+} from "../outages/utilities-overview.ts";
+import {
+  allUtilityMunicipalityTileIds,
+  nationalCountGeoJson,
+  nationalFillColorExpression,
+  resolveTileUtilityId,
+  utilitiesByMunicipalityTileId,
+  utilityByMunicipalityTileId,
+} from "./national-map.ts";
+
+function overview(utilities: UtilityOverviewItem[]): UtilitiesOverview {
+  return {
+    period: "today",
+    generatedAt: "2026-12-29T04:00:00.000Z",
+    utilities,
+    totals: {
+      utilities: utilities.length,
+      utilitiesWithNotices: utilities.filter((u) => u.counts.total > 0).length,
+      notices: utilities.reduce((sum, u) => sum + u.counts.total, 0),
+      ongoing: utilities.reduce((sum, u) => sum + u.counts.ongoing, 0),
+    },
+  };
+}
+
+function item(
+  overrides: Partial<UtilityOverviewItem> = {},
+): UtilityOverviewItem {
+  return {
+    id: "utility",
+    shortName: "UTIL",
+    name: "Utility Cooperative",
+    island: "luzon",
+    municipalityCount: 1,
+    capabilities: { feeders: true, unscheduled: true },
+    counts: { total: 0, ongoing: 0, scheduled: 0, unscheduled: 0 },
+    center: [120.5, 16.5],
+    ...overrides,
+  };
+}
+
+function overlappingMunicipality(): { pcode: string; utilities: string[] } {
+  const byPcode = new Map<string, string[]>();
+  for (const utility of listActiveUtilities()) {
+    for (const pcode of utility.municipalities) {
+      const serving = byPcode.get(pcode) ?? [];
+      if (!serving.includes(utility.id)) serving.push(utility.id);
+      byPcode.set(pcode, serving);
+    }
+  }
+  const found = [...byPcode].find(([, serving]) => serving.length > 1);
+  if (!found) throw new Error("expected a shared municipality in the registry");
+  return { pcode: found[0], utilities: found[1] };
+}
+
+function countColor(
+  expression: ReturnType<typeof nationalFillColorExpression>,
+  tileId: number,
+): unknown {
+  const parts = expression as unknown as unknown[];
+  for (let index = 2; index < parts.length - 1; index += 2) {
+    if (parts[index] === tileId) return parts[index + 1];
+  }
+  return parts[parts.length - 1];
+}
+
+describe("utilityByMunicipalityTileId", () => {
+  it("maps each municipality to the first utility in registry order", () => {
+    const utilities = [
+      { id: "first", municipalities: ["1401101000", "1401103000"] },
+      { id: "second", municipalities: ["1401103000", "1401104000"] },
+    ];
+    const map = utilityByMunicipalityTileId(utilities);
+    expect(map.get(psgcToTileId("1401101000"))).toBe("first");
+    expect(map.get(psgcToTileId("1401103000"))).toBe("first");
+    expect(map.get(psgcToTileId("1401104000"))).toBe("second");
+    expect(map.size).toBe(3);
+  });
+
+  it("covers every active utility municipality by default", () => {
+    const registry = listActiveUtilities();
+    expect(registry.map((u) => u.id)).toContain("beneco");
+    expect(registry.map((u) => u.id)).toContain("meralco");
+    const map = utilityByMunicipalityTileId();
+    for (const utility of registry) {
+      for (const pcode of utility.municipalities) {
+        expect(map.has(psgcToTileId(pcode))).toBe(true);
+      }
+    }
+  });
+});
+
+describe("allUtilityMunicipalityTileIds", () => {
+  it("returns unique tile IDs in first-seen order", () => {
+    const utilities = [
+      { id: "first", municipalities: ["1401101000", "1401103000"] },
+      { id: "second", municipalities: ["1401103000", "1401104000"] },
+    ];
+    expect(allUtilityMunicipalityTileIds(utilities)).toEqual([
+      1401101000, 1401103000, 1401104000,
+    ]);
+  });
+
+  it("has no duplicates across the active registry", () => {
+    const ids = allUtilityMunicipalityTileIds();
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(listActiveUtilities().length);
+  });
+
+  it("includes shared municipalities served by multiple active utilities", () => {
+    const overlapping = overlappingMunicipality();
+    expect(
+      utilitiesByMunicipalityTileId().get(psgcToTileId(overlapping.pcode))
+        ?.length,
+    ).toBeGreaterThan(1);
+  });
+});
+
+describe("utilitiesByMunicipalityTileId", () => {
+  it("maps shared municipalities to every serving utility in registry order", () => {
+    const utilities = [
+      { id: "first", municipalities: ["1401101000", "1401103000"] },
+      { id: "second", municipalities: ["1401103000", "1401104000"] },
+      { id: "third", municipalities: ["1401103000"] },
+    ];
+    const map = utilitiesByMunicipalityTileId(utilities);
+    expect(map.get(psgcToTileId("1401101000"))).toEqual(["first"]);
+    expect(map.get(psgcToTileId("1401103000"))).toEqual([
+      "first",
+      "second",
+      "third",
+    ]);
+    expect(map.get(psgcToTileId("1401104000"))).toEqual(["second"]);
+  });
+
+  it("returns multiple utilities for an overlapping municipality", () => {
+    const { pcode, utilities } = overlappingMunicipality();
+    const map = utilitiesByMunicipalityTileId();
+    expect(map.get(psgcToTileId(pcode))).toEqual(utilities);
+    expect(utilities.length).toBeGreaterThan(1);
+  });
+});
+
+describe("resolveTileUtilityId", () => {
+  const utilities = [
+    { id: "first", municipalities: ["1401101000", "1401103000"] },
+    { id: "second", municipalities: ["1401103000"] },
+  ];
+  const tileId = psgcToTileId("1401103000");
+  const map = utilitiesByMunicipalityTileId(utilities);
+
+  it("picks the serving utility with active notices", () => {
+    const data = overview([
+      item({
+        id: "first",
+        counts: { total: 0, ongoing: 0, scheduled: 0, unscheduled: 0 },
+      }),
+      item({
+        id: "second",
+        counts: { total: 4, ongoing: 1, scheduled: 3, unscheduled: 1 },
+      }),
+    ]);
+    expect(resolveTileUtilityId(tileId, data, map)).toBe("second");
+  });
+
+  it("picks the highest notice count when several utilities have notices", () => {
+    const data = overview([
+      item({
+        id: "first",
+        counts: { total: 2, ongoing: 0, scheduled: 2, unscheduled: 0 },
+      }),
+      item({
+        id: "second",
+        counts: { total: 5, ongoing: 1, scheduled: 4, unscheduled: 1 },
+      }),
+    ]);
+    expect(resolveTileUtilityId(tileId, data, map)).toBe("second");
+  });
+
+  it("falls back to the first serving utility when none has notices", () => {
+    const data = overview([
+      item({
+        id: "first",
+        counts: { total: 0, ongoing: 0, scheduled: 0, unscheduled: 0 },
+      }),
+      item({
+        id: "second",
+        counts: { total: 0, ongoing: 0, scheduled: 0, unscheduled: 0 },
+      }),
+    ]);
+    expect(resolveTileUtilityId(tileId, data, map)).toBe("first");
+    expect(resolveTileUtilityId(tileId, undefined, map)).toBe("first");
+  });
+});
+
+describe("nationalFillColorExpression", () => {
+  const first = listActiveUtilities()[0];
+  const tileId = psgcToTileId(first.municipalities[0] ?? "1401101000");
+  const utilityId = utilityByMunicipalityTileId().get(tileId) ?? first.id;
+
+  it.each([
+    [0, "#cbd5e1", "#334155"],
+    [1, "#f59e0b", "#fbbf24"],
+    [3, "#ea580c", "#fb923c"],
+    [6, "#dc2626", "#f87171"],
+  ])("colors %i notices in light and dark", (total, light, dark) => {
+    const data = overview([
+      item({
+        id: utilityId,
+        counts: { total, ongoing: 0, scheduled: total, unscheduled: 0 },
+      }),
+    ]);
+    expect(countColor(nationalFillColorExpression(data, false), tileId)).toBe(
+      light,
+    );
+    expect(countColor(nationalFillColorExpression(data, true), tileId)).toBe(
+      dark,
+    );
+  });
+
+  it("uses the max notice count across overlapping utilities", () => {
+    const { pcode, utilities } = overlappingMunicipality();
+    const [primary, secondary] = utilities;
+    if (!primary || !secondary) throw new Error("expected two utilities");
+    const tile = psgcToTileId(pcode);
+    const counts = (total: number) => ({
+      total,
+      ongoing: 0,
+      scheduled: total,
+      unscheduled: 0,
+    });
+    const data = overview([
+      item({ id: primary, counts: counts(2) }),
+      item({ id: secondary, counts: counts(6) }),
+    ]);
+    expect(countColor(nationalFillColorExpression(data, false), tile)).toBe(
+      "#dc2626",
+    );
+    // And the secondary's lower count still wins over a primary with none.
+    const lower = overview([
+      item({ id: primary, counts: counts(0) }),
+      item({ id: secondary, counts: counts(3) }),
+    ]);
+    expect(countColor(nationalFillColorExpression(lower, false), tile)).toBe(
+      "#ea580c",
+    );
+  });
+
+  it("uses the neutral fallback when no overview is loaded", () => {
+    const expression = nationalFillColorExpression(undefined, false);
+    const parts = expression as unknown as unknown[];
+    expect(parts[0]).toBe("match");
+    expect(parts[1]).toEqual(["get", "adm3_psgc"]);
+    expect(
+      countColor(expression, psgcToTileId(first.municipalities[0] ?? "")),
+    ).toBe("#cbd5e1");
+  });
+});
+
+describe("nationalCountGeoJson", () => {
+  it("keeps only utilities with notices and a center", () => {
+    const data = overview([
+      item({
+        id: "active",
+        shortName: "ACT",
+        name: "Active Electric Cooperative",
+        counts: { total: 3, ongoing: 1, scheduled: 2, unscheduled: 1 },
+        center: [120.5, 16.4],
+      }),
+      item({
+        id: "quiet",
+        counts: { total: 0, ongoing: 0, scheduled: 0, unscheduled: 0 },
+        center: [121, 17],
+      }),
+      item({
+        id: "offmap",
+        counts: { total: 2, ongoing: 1, scheduled: 1, unscheduled: 1 },
+        center: null,
+      }),
+    ]);
+    const collection = nationalCountGeoJson(data);
+    expect(collection.type).toBe("FeatureCollection");
+    expect(collection.features).toHaveLength(1);
+    expect(collection.features[0]?.geometry).toEqual({
+      type: "Point",
+      coordinates: [120.5, 16.4],
+    });
+    expect(collection.features[0]?.properties).toEqual({
+      utilityId: "active",
+      shortName: "ACT",
+      name: "Active Electric Cooperative",
+      total: 3,
+      ongoing: 1,
+      scheduled: 2,
+      unscheduled: 1,
+    });
+  });
+
+  it("returns an empty collection without an overview", () => {
+    expect(nationalCountGeoJson(undefined)).toEqual({
+      type: "FeatureCollection",
+      features: [],
+    });
+  });
+});

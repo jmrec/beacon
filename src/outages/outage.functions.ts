@@ -18,6 +18,7 @@ import type {
   UptimeWindow,
 } from "./uptime.ts";
 import { DEFAULT_UTILITY_ID, listActiveUtilities } from "./utilities.ts";
+import type { UtilitiesOverview } from "./utilities-overview.ts";
 
 const UPTIME_WINDOW_VALUES = [
   "24h",
@@ -111,6 +112,17 @@ const analyticsInput = z.object({
   window: z.enum(ANALYTICS_WINDOWS),
   utilityId,
 });
+
+const overviewInput = z.object({
+  period: z.enum(["today", "this_week", "last_week"]),
+});
+
+export const getUtilitiesOverview = createServerFn({ method: "GET" })
+  .validator((data: { period: OutagePeriod }) => overviewInput.parse(data))
+  .handler(async ({ data }): Promise<UtilitiesOverview> => {
+    const { overview } = await getOutageServices();
+    return overview.getOverview(data.period);
+  });
 
 export const getUtilityGeo = createServerFn({ method: "GET" })
   .validator((data?: { utilityId?: string }) =>
