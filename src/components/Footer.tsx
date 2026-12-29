@@ -51,7 +51,7 @@ export default function Footer() {
 
   if (isMap) {
     return (
-      <footer className="flex-none border-t border-white/10 bg-[var(--ed-navy-2)] px-4 py-1.5 text-white">
+      <footer className="flex-none border-t border-white/10 bg-[var(--ed-navy-2)] px-4 py-1.5 text-center text-white">
         <p className="font-mono text-[9px] leading-4 font-medium tracking-[0.14em] text-white/85 uppercase sm:text-[10px]">
           {disclaimer}
         </p>
@@ -88,9 +88,6 @@ export default function Footer() {
           >
             <Link to="/map" className={FOOTER_LINK}>
               Map
-            </Link>
-            <Link to="/about" className={FOOTER_LINK}>
-              About
             </Link>
             <a
               href={GITHUB_URL}

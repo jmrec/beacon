@@ -57,7 +57,6 @@ const NAV = [
   { to: "/utilities", label: "Utilities" },
   ...START_PAGES.slice(4),
   { value: "analytics", to: "/analytics", label: "Analytics" },
-  { value: "about", to: "/about", label: "About" },
 ];
 
 const GITHUB_URL = "https://github.com/jmrec/beacon";
@@ -93,11 +92,11 @@ export default function Header() {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-50 bg-[var(--header-bg)]">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-[var(--ed-navy-2)] px-4 py-1 text-white">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 bg-[var(--ed-navy-2)] px-4 py-1 text-center text-white">
         <span className="inline-flex shrink-0 items-center bg-white px-1.5 py-0.5 font-mono text-[9px] leading-none font-semibold tracking-[0.14em] text-[var(--ed-navy-2)] uppercase">
           Independent
         </span>
-        <p className="min-w-0 flex-1 font-mono text-[10px] leading-tight font-medium tracking-[0.02em] text-white">
+        <p className="min-w-0 font-mono text-[10px] leading-tight font-medium tracking-[0.02em] text-white">
           <span className="sm:hidden">Unofficial PH outage tracker.</span>
           <span className="hidden sm:inline">
             Open power outage tracker for the Philippines — not affiliated with
