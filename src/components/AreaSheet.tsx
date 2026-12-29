@@ -43,7 +43,9 @@ import {
   affectedPcodesOf,
   areaLevelOf,
   areaNote,
+  areaOutageSummary,
   outagesAffecting,
+  overlayFallbackStatus,
   pushNode,
   type SheetNode,
 } from "./sheet.ts";
@@ -115,7 +117,7 @@ function outageRow(outage: AreaOverlayOutage, feed: OutageFeed): AreaOutageRow {
     schedule: dateTimeText(item?.startsAt),
     endTime: dateTimeText(item?.endsAt),
     purpose: item?.purpose?.trim() ?? "",
-    status: item ? statusKey(item.status) : "ongoing",
+    status: item ? statusKey(item.status) : overlayFallbackStatus(outage),
   };
 }
 
@@ -627,11 +629,9 @@ export default function AreaSheet({
                 />
               )}
               <p className="text-xs text-muted-foreground">
-                {areaRows.length === 0
-                  ? "No active outages affecting this area."
-                  : `${areaRows.length} active ${
-                      areaRows.length === 1 ? "outage" : "outages"
-                    } · ${isMobile ? "tap for details" : "hover to preview on the map"}`}
+                {areaOutageSummary(areaRows.map((r) => r.status))}
+                {areaRows.length > 0 &&
+                  ` · ${isMobile ? "tap for details" : "hover to preview on the map"}`}
               </p>
               {areaRows.length > 0 && (
                 <table

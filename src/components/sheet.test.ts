@@ -3,6 +3,8 @@ import type { AreaOverlayOutage } from "./area-overlay.ts";
 import {
   affectedAreasOf,
   areaNote,
+  areaOutageSummary,
+  overlayFallbackStatus,
   pushNode,
   type SheetNode,
 } from "./sheet.ts";
@@ -103,5 +105,86 @@ describe("AI-matched and approximate rows", () => {
     const o = outage({ placedBy: "feeder" });
     expect(notes(o, "barangay")).toEqual(["Approximate", "Approximate"]);
     expect(notes(o, "city")).toEqual(["Approximate"]);
+  });
+});
+
+describe("areaOutageSummary", () => {
+  it("says there are no outages for an empty list", () => {
+    expect(areaOutageSummary([])).toBe("No outages affecting this area.");
+  });
+
+  it("uses singular and plural for one bucket", () => {
+    expect(areaOutageSummary(["ongoing"])).toBe("1 ongoing outage");
+    expect(areaOutageSummary(["ongoing", "ongoing"])).toBe("2 ongoing outages");
+    expect(areaOutageSummary(["scheduled"])).toBe("1 scheduled outage");
+    expect(areaOutageSummary(["scheduled", "scheduled"])).toBe(
+      "2 scheduled outages",
+    );
+    expect(areaOutageSummary(["restored"])).toBe("1 resolved outage");
+    expect(areaOutageSummary(["restored", "completed"])).toBe(
+      "2 resolved outages",
+    );
+    expect(areaOutageSummary(["cancelled"])).toBe("1 cancelled outage");
+    expect(areaOutageSummary(["cancelled", "cancelled"])).toBe(
+      "2 cancelled outages",
+    );
+    expect(
+      areaOutageSummary(Array.from({ length: 9 }, () => "completed" as const)),
+    ).toBe("9 resolved outages");
+  });
+
+  it("joins multiple non-zero buckets in ongoing, scheduled, resolved, cancelled order", () => {
+    expect(
+      areaOutageSummary([
+        "cancelled",
+        "completed",
+        "restored",
+        "scheduled",
+        "scheduled",
+        "ongoing",
+      ]),
+    ).toBe("1 ongoing, 2 scheduled, 2 resolved, 1 cancelled");
+    expect(areaOutageSummary(["restored", "ongoing"])).toBe(
+      "1 ongoing, 1 resolved",
+    );
+    expect(areaOutageSummary(["cancelled", "scheduled"])).toBe(
+      "1 scheduled, 1 cancelled",
+    );
+  });
+});
+
+describe("overlayFallbackStatus", () => {
+  const base: AreaOverlayOutage = {
+    key: "unscheduled:1",
+    kind: "unscheduled",
+    outageId: 1,
+    ongoing: false,
+    resolvedRecently: false,
+    placedBy: "rules",
+    unresolved: [],
+    municipalities: [],
+  };
+
+  it("returns ongoing when the overlay says it is ongoing", () => {
+    expect(overlayFallbackStatus({ ...base, ongoing: true })).toBe("ongoing");
+    expect(
+      overlayFallbackStatus({ ...base, ongoing: true, kind: "scheduled" }),
+    ).toBe("ongoing");
+  });
+
+  it("returns scheduled when the overlay says it is scheduled", () => {
+    expect(
+      overlayFallbackStatus({ ...base, scheduled: true, kind: "scheduled" }),
+    ).toBe("scheduled");
+  });
+
+  it("falls back to completed for a scheduled-kind outage", () => {
+    expect(overlayFallbackStatus({ ...base, kind: "scheduled" })).toBe(
+      "completed",
+    );
+  });
+
+  it("falls back to restored for an unscheduled-kind outage", () => {
+    expect(overlayFallbackStatus(base)).toBe("restored");
   });
 });

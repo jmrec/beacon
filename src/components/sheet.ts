@@ -1,4 +1,5 @@
 import { type AreaLevel, areaLevelOfPsgc, pcodeAtLevel } from "#/lib/psgc.ts";
+import type { StatusKey } from "#/outages/outage-status.ts";
 import type {
   BarangayAffect,
   MunicipalityAffect,
@@ -193,8 +194,37 @@ export function affectedPcodesOf(
 }
 
 /** Whether an outage is currently shown/colored on the map. */
-export function isActiveOverlay(outage: AreaOverlayOutage): boolean {
+export function isVisibleOverlay(outage: AreaOverlayOutage): boolean {
   return outage.ongoing || outage.resolvedRecently || !!outage.scheduled;
+}
+
+export function overlayFallbackStatus(outage: AreaOverlayOutage): StatusKey {
+  if (outage.ongoing) return "ongoing";
+  if (outage.scheduled) return "scheduled";
+  return outage.kind === "scheduled" ? "completed" : "restored";
+}
+
+export function areaOutageSummary(statuses: readonly StatusKey[]): string {
+  if (statuses.length === 0) return "No outages affecting this area.";
+  let ongoing = 0;
+  let scheduled = 0;
+  let resolved = 0;
+  let cancelled = 0;
+  for (const status of statuses) {
+    if (status === "ongoing") ongoing++;
+    else if (status === "scheduled") scheduled++;
+    else if (status === "restored" || status === "completed") resolved++;
+    else if (status === "cancelled") cancelled++;
+  }
+  const labels: string[] = [];
+  if (ongoing > 0) labels.push(`${ongoing} ongoing`);
+  if (scheduled > 0) labels.push(`${scheduled} scheduled`);
+  if (resolved > 0) labels.push(`${resolved} resolved`);
+  if (cancelled > 0) labels.push(`${cancelled} cancelled`);
+  if (labels.length === 1) {
+    return `${labels[0]} ${statuses.length === 1 ? "outage" : "outages"}`;
+  }
+  return labels.join(", ");
 }
 
 /**
@@ -209,7 +239,7 @@ export function outagesAffecting(
   const want = pcodeAtLevel(pcode, level) ?? pcode;
   const result: AreaOverlayOutage[] = [];
   for (const outage of outages) {
-    if (!isActiveOverlay(outage)) continue;
+    if (!isVisibleOverlay(outage)) continue;
     if (affectedPcodesOf(outage, level).has(want)) result.push(outage);
   }
   return result;
