@@ -46,7 +46,7 @@ export const Route = createFileRoute("/summary")({
 });
 
 const LINK =
-  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline";
+  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]";
 
 function SummaryPage() {
   const { period } = Route.useSearch();
@@ -55,23 +55,29 @@ function SummaryPage() {
   const utility = getUtility(u);
 
   return (
-    <main className="page-wrap px-4 py-10 sm:py-14">
-      <div className="flex max-w-3xl flex-col gap-10">
-        <div className="flex flex-col gap-5">
-          {utility && !utility.capabilities.unscheduled && (
-            <p
-              role="note"
-              className="rounded-xl border border-(--line) bg-(--surface-strong) px-4 py-3 text-sm text-(--sea-ink-soft)"
-            >
-              {utility.shortName} currently provides scheduled advisories only —
-              live unscheduled outages are not available yet. An empty "Today"
-              view does not mean there are no outages.
-            </p>
-          )}
-          <HomeSection window={window} utilityId={u} />
+    <main id="main-content">
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="page-wrap px-4 py-7 sm:py-10">
+          <div className="flex max-w-3xl flex-col gap-5">
+            {utility && !utility.capabilities.unscheduled && (
+              <p
+                role="note"
+                className="rounded-none border border-(--line) bg-(--surface-strong) px-4 py-3 text-sm text-(--sea-ink-soft)"
+              >
+                {utility.shortName} currently provides scheduled advisories only
+                — live unscheduled outages are not available yet. An empty
+                "Today" view does not mean there are no outages.
+              </p>
+            )}
+            <HomeSection window={window} utilityId={u} />
+          </div>
         </div>
-        <PinnedAreas window={window} />
-        <ReliabilitySection period={period} window={window} utilityId={u} />
+      </section>
+      <div className="page-wrap px-4 py-10 sm:py-14">
+        <div className="flex max-w-3xl flex-col gap-10">
+          <PinnedAreas window={window} />
+          <ReliabilitySection period={period} window={window} utilityId={u} />
+        </div>
       </div>
     </main>
   );
@@ -91,10 +97,7 @@ function HomeSection({
   if (!hydrated) return <HomeSkeleton />;
 
   return (
-    <section
-      aria-labelledby="home-heading"
-      className="flex flex-col gap-6 border-b border-(--line) pb-10"
-    >
+    <section aria-labelledby="home-heading" className="flex flex-col gap-6">
       {home && isAreaForUtility(home, utilityId) ? (
         <HomeStatus home={home} window={window} utilityId={utilityId} />
       ) : home ? (
@@ -169,10 +172,7 @@ function CrossUtilityHome({
 
 function HomeSkeleton() {
   return (
-    <div
-      aria-hidden="true"
-      className="flex flex-col gap-4 border-b border-(--line) pb-10"
-    >
+    <div aria-hidden="true" className="flex flex-col gap-4">
       <Skeleton className="h-9 w-3/4" />
       <Skeleton className="h-5 w-1/3" />
       <Skeleton className="h-8 w-full" />
@@ -353,7 +353,7 @@ function OutageRows({
   describe: (outage: Outage | null) => string;
 }) {
   return (
-    <ul className="flex flex-col divide-y divide-(--line) rounded-xl border border-(--line) bg-(--surface-strong)">
+    <ul className="flex flex-col divide-y divide-(--line) rounded-none border border-(--line) bg-(--surface-strong)">
       {items.map((item) => {
         const detail = detailOf(item, feed);
         const purpose = detail?.purpose?.trim() ?? "";
@@ -535,11 +535,11 @@ function ReliabilitySection({
           </button>
         </p>
       ) : ranked.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-(--line) px-4 py-6 text-center text-sm text-(--sea-ink-soft)">
+        <p className="rounded-none border border-dashed border-(--line) px-4 py-6 text-center text-sm text-(--sea-ink-soft)">
           No feeder lost power in the {text.label}.
         </p>
       ) : (
-        <ol className="flex flex-col divide-y divide-(--line) rounded-xl border border-(--line) bg-(--surface-strong)">
+        <ol className="flex flex-col divide-y divide-(--line) rounded-none border border-(--line) bg-(--surface-strong)">
           {ranked.map((feeder, index) => (
             <li key={feeder.feeder}>
               <Link

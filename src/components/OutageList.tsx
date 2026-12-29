@@ -45,21 +45,27 @@ if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") {
 }
 
 const gridTheme = themeQuartz.withParams({
-  fontFamily: [
-    "Atkinson Hyperlegible Next Variable",
-    "ui-sans-serif",
-    "system-ui",
-    "sans-serif",
+  fontFamily: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+  headerFontFamily: [
+    "JetBrains Mono",
+    "ui-monospace",
+    "SFMono-Regular",
+    "Menlo",
+    "monospace",
   ],
-  backgroundColor: "var(--bg-base)",
+  borderRadius: 0,
+  wrapperBorderRadius: 0,
+  backgroundColor: "var(--surface-strong)",
   foregroundColor: "var(--sea-ink)",
   textColor: "var(--sea-ink)",
   cellTextColor: "var(--sea-ink)",
   headerTextColor: "var(--sea-ink-soft)",
   headerBackgroundColor: "var(--surface)",
   dataBackgroundColor: "var(--surface-strong)",
+  oddRowBackgroundColor: "transparent",
   borderColor: "var(--line)",
-  accentColor: "var(--lagoon)",
+  rowBorder: { style: "solid", width: 1, color: "var(--line)" },
+  accentColor: "var(--ed-navy)",
 });
 
 const defaultColDef = {
@@ -175,7 +181,7 @@ function MapCell({ data }: { data?: OutageRow }) {
       to="/map"
       search={outageMapSearch(data)}
       aria-label={`View ${data.feeder.trim() || data.area} outage on the map`}
-      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
+      className="inline-flex items-center gap-1 rounded-none px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)] hover:text-[var(--ed-red)] dark:hover:text-[var(--ed-red-ink)]"
     >
       <MapPin className="size-3.5" />
       Map
@@ -414,112 +420,116 @@ export default function OutageList() {
   };
 
   return (
-    <div className="flex flex-col gap-6 sm:gap-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="display-title text-3xl font-bold tracking-[-0.02em] text-[var(--sea-ink)]">
-          Outages
-        </h1>
-        <p className="text-sm text-[var(--sea-ink-soft)]">
-          Power interruptions reported by {utilityName}.
-        </p>
-        {capabilities?.unscheduled === false && (
-          <p className="text-xs text-[var(--sea-ink-soft)]">
-            Scheduled notices only — live unscheduled outages are not published
-            yet.
+    <>
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="page-wrap flex flex-col gap-1 px-4 py-7 sm:py-10">
+          <h1 className="display-title text-3xl font-bold tracking-[-0.02em] text-[var(--sea-ink)]">
+            Outages
+          </h1>
+          <p className="text-sm text-[var(--sea-ink-soft)]">
+            Power interruptions reported by {utilityName}.
+          </p>
+          {capabilities?.unscheduled === false && (
+            <p className="text-xs text-[var(--sea-ink-soft)]">
+              Scheduled notices only — live unscheduled outages are not
+              published yet.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <div className="page-wrap flex flex-col gap-6 px-4 py-8 sm:gap-8 sm:py-10">
+        {isLoading && (
+          <p className="text-sm text-[var(--sea-ink-soft)]">Loading outages…</p>
+        )}
+        {isError && (
+          <p className="text-sm text-rose-600 dark:text-rose-400">
+            Failed to load outages. Please try again later.
           </p>
         )}
-      </div>
 
-      {isLoading && (
-        <p className="text-sm text-[var(--sea-ink-soft)]">Loading outages…</p>
-      )}
-      {isError && (
-        <p className="text-sm text-rose-600 dark:text-rose-400">
-          Failed to load outages. Please try again later.
-        </p>
-      )}
-
-      {!isLoading && !isError && data && (
-        <>
-          <Overview data={data} showUnscheduled={unscheduledEnabled} />
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <ViewTabs
-                view={activeView}
-                onChange={setView}
-                allCount={allCount}
-                unscheduledCount={unscheduledCount}
-                scheduledCount={scheduledCount}
-                showUnscheduled={unscheduledEnabled}
-              />
-              <div className="relative min-w-55 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--sea-ink-soft)]" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search outages…"
-                  aria-label="Search outages"
-                  className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] py-2 pl-9 pr-3 text-sm text-[var(--sea-ink)] outline-none transition placeholder:text-[var(--sea-ink-soft)] focus:border-[var(--lagoon)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        {!isLoading && !isError && data && (
+          <>
+            <Overview data={data} showUnscheduled={unscheduledEnabled} />
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <ViewTabs
+                  view={activeView}
+                  onChange={setView}
+                  allCount={allCount}
+                  unscheduledCount={unscheduledCount}
+                  scheduledCount={scheduledCount}
+                  showUnscheduled={unscheduledEnabled}
                 />
+                <div className="relative min-w-55 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--sea-ink-soft)]" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Try: Feeder 3, Baguio, or scheduled"
+                    aria-label="Search outages"
+                    className="w-full rounded-none border border-[var(--input)] bg-[var(--surface-strong)] py-2 pl-9 pr-3 text-sm text-[var(--sea-ink)] outline-none transition placeholder:text-[var(--sea-ink-soft)] focus:border-[var(--lagoon)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </div>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  aria-label="Filter by status"
+                  className="rounded-none border border-[var(--input)] bg-[var(--surface-strong)] px-3 py-2 text-sm font-medium text-[var(--sea-ink)] outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="all">All statuses</option>
+                  {statusOptions.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                aria-label="Filter by status"
-                className="rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] px-3 py-2 text-sm font-medium text-[var(--sea-ink)] outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="all">All statuses</option>
-                {statusOptions.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {viewRows.length === 0 ? (
-              <EmptyNote text="No outages in this view." />
-            ) : isMobile ? (
-              mobileRows.length === 0 ? (
-                <EmptyNote text="No outages match your filters." />
+              {viewRows.length === 0 ? (
+                <EmptyNote text="No outages in this view." />
+              ) : isMobile ? (
+                mobileRows.length === 0 ? (
+                  <EmptyNote text="No outages match your filters." />
+                ) : (
+                  <MobileOutageCards rows={mobileRows} />
+                )
               ) : (
-                <MobileOutageCards rows={mobileRows} />
-              )
-            ) : (
-              <GridShell>
-                <AgGridReact
-                  theme={gridTheme}
-                  rowData={viewRows}
-                  columnDefs={columnDefs}
-                  defaultColDef={defaultColDef}
-                  quickFilterText={search}
-                  rowClass="cursor-pointer"
-                  onRowClicked={handleRowClicked}
-                  onCellKeyDown={handleCellKeyDown}
-                  onGridReady={(params) => {
-                    gridApiRef.current = params.api;
-                    if (status !== "all") {
-                      applyStatusFilter(params.api, status);
+                <GridShell>
+                  <AgGridReact
+                    theme={gridTheme}
+                    rowData={viewRows}
+                    columnDefs={columnDefs}
+                    defaultColDef={defaultColDef}
+                    quickFilterText={search}
+                    rowClass="cursor-pointer"
+                    onRowClicked={handleRowClicked}
+                    onCellKeyDown={handleCellKeyDown}
+                    onGridReady={(params) => {
+                      gridApiRef.current = params.api;
+                      if (status !== "all") {
+                        applyStatusFilter(params.api, status);
+                      }
+                      setResultCount(params.api.getDisplayedRowCount());
+                    }}
+                    onModelUpdated={(event) =>
+                      setResultCount(event.api.getDisplayedRowCount())
                     }
-                    setResultCount(params.api.getDisplayedRowCount());
-                  }}
-                  onModelUpdated={(event) =>
-                    setResultCount(event.api.getDisplayedRowCount())
-                  }
-                  getRowId={(params) => String(params.data.id)}
-                />
-              </GridShell>
-            )}
-          </div>
-        </>
-      )}
-    </div>
+                    getRowId={(params) => String(params.data.id)}
+                  />
+                </GridShell>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
 function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
   return (
-    <ul className="flex flex-col divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)]">
+    <ul className="flex flex-col divide-y divide-[var(--line)] rounded-none border border-[var(--line)] bg-[var(--surface-strong)]">
       {rows.map((row) => (
         <li key={row.id} className="flex flex-col gap-2 px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -534,7 +544,7 @@ function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
               to="/map"
               search={outageMapSearch(row)}
               aria-label={`View ${row.feeder.trim() || row.area} outage on the map`}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)]"
+              className="inline-flex items-center gap-1 rounded-none px-2 py-1 text-xs font-semibold text-[var(--lagoon-deep)] no-underline transition hover:bg-[var(--line)] hover:text-[var(--ed-red)] dark:hover:text-[var(--ed-red-ink)]"
             >
               <MapPin className="size-3.5" aria-hidden="true" />
               Map
@@ -597,7 +607,7 @@ function ViewTabs({
     { key: "scheduled", label: "Scheduled", count: scheduledCount },
   ];
   return (
-    <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-none border border-[var(--line)] bg-[var(--surface)] p-1">
       {tabs.map((tab) => {
         const active = view === tab.key;
         return (
@@ -606,17 +616,17 @@ function ViewTabs({
             type="button"
             onClick={() => onChange(tab.key)}
             aria-pressed={active}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-none border-b-2 border-transparent px-2 py-1.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
               active
-                ? "bg-[var(--sea-ink)] text-[var(--foam)]"
-                : "text-[var(--sea-ink-soft)] hover:text-[var(--sea-ink)]"
+                ? "border-[var(--ed-navy)] bg-[var(--ed-navy-tint)] text-[var(--lagoon-deep)]"
+                : "text-[var(--sea-ink-soft)] hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
             }`}
           >
             {tab.label}
             <span
-              className={`rounded-full px-1.5 text-[10px] font-bold ${
+              className={`rounded-none px-1.5 font-mono text-[10px] font-medium tabular-nums ${
                 active
-                  ? "bg-white/20 text-[var(--foam)]"
+                  ? "bg-[var(--ed-navy)] text-white"
                   : "bg-[var(--line)] text-[var(--sea-ink-soft)]"
               }`}
             >
@@ -632,7 +642,7 @@ function ViewTabs({
 function GridShell({ children }: { children: ReactNode }) {
   return (
     <div
-      className="outage-grid overflow-hidden rounded-2xl"
+      className="outage-grid overflow-hidden rounded-none"
       style={{ height: 480 }}
     >
       {children}
@@ -642,7 +652,7 @@ function GridShell({ children }: { children: ReactNode }) {
 
 function EmptyNote({ text }: { text: string }) {
   return (
-    <p className="rounded-xl border border-dashed border-[var(--line)] px-3 py-6 text-center text-sm text-[var(--sea-ink-soft)]">
+    <p className="rounded-none border border-dashed border-[var(--line)] px-3 py-6 text-center text-sm text-[var(--sea-ink-soft)]">
       {text}
     </p>
   );
@@ -722,19 +732,19 @@ function Overview({
         return (
           <div
             key={stat.label}
-            className="rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] p-2.5 sm:p-3"
+            className="rounded-none border border-[var(--line)] bg-[var(--surface-strong)] p-2.5 sm:p-3"
           >
             <div className="flex items-center gap-2">
               <span
-                className={`flex size-7 items-center justify-center rounded-lg ${stat.iconClass}`}
+                className={`flex size-7 items-center justify-center rounded-none ${stat.iconClass}`}
               >
                 <Icon className="size-4" />
               </span>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sea-ink-soft)]">
+              <span className="font-mono text-[10px] font-medium tracking-[0.14em] text-[var(--sea-ink-soft)] uppercase">
                 {stat.label}
               </span>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[var(--sea-ink)]">
+            <p className="mt-2 font-display text-2xl font-bold tracking-[-0.02em] text-[var(--sea-ink)]">
               {stat.value}
             </p>
           </div>

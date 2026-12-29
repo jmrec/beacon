@@ -64,134 +64,139 @@ function UtilitiesPage() {
   };
 
   return (
-    <main className="page-wrap px-4 py-10 text-(--sea-ink) sm:py-14">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <main id="main-content" className="text-(--sea-ink)">
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="page-wrap flex flex-wrap items-start justify-between gap-4 px-4 py-7 sm:py-10">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="island-kicker m-0">Beacon directory</p>
             <h1 className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) sm:text-4xl">
               Electric utilities
             </h1>
             <p className="max-w-[62ch] text-sm text-(--sea-ink-soft) sm:text-base">
-              Electric cooperatives and utilities Beacon tracks across the
-              Philippines, with outage notices for {getPeriodLabel(period)}.
+              {overview.data
+                ? `Beacon tracks ${overview.data.totals.utilities} electric cooperatives and utilities across the Philippines, with outage notices for ${getPeriodLabel(period)}.`
+                : `Electric cooperatives and utilities Beacon tracks across the Philippines, with outage notices for ${getPeriodLabel(period)}.`}
             </p>
           </div>
           <Link
             to="/map"
             search={{ scope: "national", period }}
-            className="inline-flex min-h-10 items-center rounded-lg border border-(--line) bg-(--surface-strong) px-3 text-sm font-semibold text-(--sea-ink) no-underline transition hover:bg-(--link-bg-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-10 items-center rounded-none border border-(--line) bg-(--surface-strong) px-3 text-sm font-semibold text-(--sea-ink) no-underline transition hover:bg-(--link-bg-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             View on national map
           </Link>
         </div>
+      </section>
 
-        <div className="grid grid-cols-3 divide-x divide-(--line) rounded-xl border border-(--line) bg-(--surface-strong)">
-          <Stat
-            label="Utilities tracked"
-            value={overview.data?.totals.utilities}
-            pending={overview.isPending}
-          />
-          <Stat
-            label="With notices"
-            value={overview.data?.totals.utilitiesWithNotices}
-            pending={overview.isPending}
-          />
-          <Stat
-            label="Total notices"
-            value={overview.data?.totals.notices}
-            pending={overview.isPending}
-          />
-        </div>
-
-        <search
-          aria-label="Filter utilities"
-          className="flex flex-col gap-3 rounded-xl border border-(--line) bg-(--surface-strong) p-3"
-        >
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--sea-ink-soft)"
+      <div className="page-wrap px-4 py-10 sm:py-14">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+          <div className="grid grid-cols-3 divide-x divide-(--line) rounded-none border border-(--line) bg-(--surface-strong)">
+            <Stat
+              label="Utilities tracked"
+              value={overview.data?.totals.utilities}
+              pending={overview.isPending}
             />
-            <input
-              type="search"
-              aria-label="Search utilities"
-              placeholder="Search utility or province…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-11 w-full rounded-lg border border-(--line) bg-(--bg-base) pl-9 pr-3 text-base text-(--sea-ink) outline-none transition placeholder:text-(--sea-ink-soft)/80 focus-visible:border-(--lagoon-deep) focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+            <Stat
+              label="With notices"
+              value={overview.data?.totals.utilitiesWithNotices}
+              pending={overview.isPending}
+            />
+            <Stat
+              label="Total notices"
+              value={overview.data?.totals.notices}
+              pending={overview.isPending}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
-              <legend className="sr-only">Island group</legend>
-              {ISLANDS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={island === option.value}
-                  onClick={() => setIsland(option.value)}
-                  className={cn(
-                    "min-h-9 cursor-pointer rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    island === option.value
-                      ? "border-(--sea-ink) bg-(--sea-ink) text-(--bg-base)"
-                      : "border-(--line) bg-(--surface) text-(--sea-ink-soft) hover:bg-(--link-bg-hover)",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </fieldset>
-            <button
-              type="button"
-              aria-pressed={withNotices}
-              onClick={() => setWithNotices((value) => !value)}
-              className={cn(
-                "min-h-9 cursor-pointer rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto",
-                withNotices
-                  ? "border-amber-700 bg-amber-500/20 text-amber-800 dark:border-amber-400 dark:text-amber-300"
-                  : "border-(--line) bg-(--surface) text-(--sea-ink-soft) hover:bg-(--link-bg-hover)",
-              )}
-            >
-              With notices only
-            </button>
-          </div>
-        </search>
 
-        {overview.isError ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-(--line) bg-(--surface-strong) p-6 text-sm text-(--sea-ink-soft)">
-            <p>Couldn't load the utility directory.</p>
-            <Button variant="outline" onClick={() => void overview.refetch()}>
-              Try again
-            </Button>
-          </div>
-        ) : overview.isPending ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton
-                // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-                key={index}
-                className="h-40 rounded-xl"
-              />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-(--line) bg-(--surface-strong) p-6 text-sm text-(--sea-ink-soft)">
-            <p>No utilities match your search or filters.</p>
-            <Button variant="outline" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </div>
-        ) : (
-          <ul
-            aria-label="Electric utilities"
-            className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          <search
+            aria-label="Filter utilities"
+            className="flex flex-col gap-3 rounded-none border border-(--line) bg-(--surface-strong) p-3"
           >
-            {filtered.map((item) => (
-              <UtilityCard key={item.id} item={item} period={period} />
-            ))}
-          </ul>
-        )}
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--sea-ink-soft)"
+              />
+              <input
+                type="search"
+                aria-label="Search utilities"
+                placeholder="Try: BENECO or Benguet"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="h-11 w-full rounded-none border border-(--input) bg-(--bg-base) pl-9 pr-3 text-base text-(--sea-ink) outline-none transition placeholder:text-(--sea-ink-soft)/80 focus-visible:border-(--lagoon-deep) focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
+                <legend className="sr-only">Island group</legend>
+                {ISLANDS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={island === option.value}
+                    onClick={() => setIsland(option.value)}
+                    className={cn(
+                      "min-h-9 cursor-pointer rounded-none border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      island === option.value
+                        ? "border-(--sea-ink) bg-(--sea-ink) text-(--bg-base)"
+                        : "border-(--line) bg-(--surface) text-(--sea-ink-soft) hover:bg-(--link-bg-hover)",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </fieldset>
+              <button
+                type="button"
+                aria-pressed={withNotices}
+                onClick={() => setWithNotices((value) => !value)}
+                className={cn(
+                  "min-h-9 cursor-pointer rounded-none border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto",
+                  withNotices
+                    ? "border-amber-700 bg-amber-500/20 text-amber-800 dark:border-amber-400 dark:text-amber-300"
+                    : "border-(--line) bg-(--surface) text-(--sea-ink-soft) hover:bg-(--link-bg-hover)",
+                )}
+              >
+                With notices only
+              </button>
+            </div>
+          </search>
+
+          {overview.isError ? (
+            <div className="flex flex-col items-start gap-3 rounded-none border border-(--line) bg-(--surface-strong) p-6 text-sm text-(--sea-ink-soft)">
+              <p>Couldn't load the utility directory.</p>
+              <Button variant="outline" onClick={() => void overview.refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : overview.isPending ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }, (_, index) => (
+                <Skeleton
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+                  key={index}
+                  className="h-40 rounded-none"
+                />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-start gap-3 rounded-none border border-dashed border-(--line) bg-(--surface-strong) p-6 text-sm text-(--sea-ink-soft)">
+              <p>No utilities match your search or filters.</p>
+              <Button variant="outline" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <ul
+              aria-label="Electric utilities"
+              className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+            >
+              {filtered.map((item) => (
+                <UtilityCard key={item.id} item={item} period={period} />
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </main>
   );
@@ -231,7 +236,7 @@ function UtilityCard({
 }) {
   const hasNotices = item.counts.total > 0;
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--line) bg-(--surface-strong) p-4">
+    <li className="flex min-w-0 flex-col gap-3 rounded-none border border-(--line) bg-(--surface-strong) p-4">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <h2 className="min-w-0 text-base font-bold text-(--sea-ink)">
           <Link
@@ -243,7 +248,7 @@ function UtilityCard({
               v: undefined,
               f: undefined,
             }}
-            className="flex flex-col gap-0.5 rounded-md no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex flex-col gap-0.5 rounded-none no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="underline-offset-4 hover:underline">
               {item.shortName}
@@ -255,7 +260,7 @@ function UtilityCard({
         </h2>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+            "shrink-0 rounded-none px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase tabular-nums",
             hasNotices
               ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
               : "bg-muted text-muted-foreground",
@@ -268,11 +273,11 @@ function UtilityCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-(--sea-ink-soft)">
-        <span className="rounded-full border border-(--line) px-2 py-0.5 font-medium">
+        <span className="rounded-none border border-(--line) px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase">
           {item.municipalityCount}{" "}
           {item.municipalityCount === 1 ? "LGU" : "LGUs"}
         </span>
-        <span className="rounded-full border border-(--line) px-2 py-0.5 font-medium">
+        <span className="rounded-none border border-(--line) px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase">
           {item.capabilities.unscheduled
             ? "Live + Scheduled"
             : "Scheduled only"}
@@ -284,7 +289,7 @@ function UtilityCard({
           to="/outages"
           search={{ u: item.id, period, scope: undefined }}
           aria-label={`${item.shortName} outages`}
-          className="inline-flex min-h-9 items-center rounded-md px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-9 items-center rounded-none px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
         >
           Outages
         </Link>
@@ -292,7 +297,7 @@ function UtilityCard({
           to="/uptime"
           search={{ u: item.id, scope: undefined }}
           aria-label={`${item.shortName} uptime`}
-          className="inline-flex min-h-9 items-center rounded-md px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-9 items-center rounded-none px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
         >
           Uptime
         </Link>

@@ -245,7 +245,7 @@ function FeederList({
           The feeder list isn't available yet.
         </p>
       ) : (
-        <ul className="flex flex-col overflow-hidden rounded-lg border border-[var(--line)]">
+        <ul className="flex flex-col overflow-hidden rounded-none border border-[var(--line)]">
           {feeders.map((feeder) => {
             const on = shown === feeder.id;
             const count = feeder.barangays.length;
@@ -290,7 +290,7 @@ function FeederList({
       <p className="text-[11px] text-muted-foreground">{FEEDER_CAVEAT}</p>
       <Link
         to="/feeders"
-        className="self-start text-xs font-semibold text-[var(--lagoon-deep)] underline-offset-4 hover:underline"
+        className="self-start text-xs font-semibold text-[var(--lagoon-deep)] underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]"
       >
         Every feeder and the barangays it reaches
       </Link>
@@ -610,7 +610,7 @@ export default function AreaSheet({
                 <Link
                   to="/uptime"
                   search={{ b: top.pcode }}
-                  className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[var(--lagoon-deep)] underline-offset-4 hover:underline"
+                  className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[var(--lagoon-deep)] underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]"
                 >
                   <Activity aria-hidden="true" className="size-3.5" />
                   Power history for {top.labels.primary}
@@ -636,7 +636,7 @@ export default function AreaSheet({
               {areaRows.length > 0 && (
                 <table
                   onMouseLeave={clearHighlight}
-                  className="w-full table-fixed overflow-hidden rounded-lg border border-[var(--line)]"
+                  className="w-full table-fixed overflow-hidden rounded-none border border-[var(--line)]"
                 >
                   <tbody>
                     {outageTable.getRowModel().rows.map((row) => {
@@ -686,13 +686,19 @@ export default function AreaSheet({
                   </p>
                 )}
                 <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">Start</dt>
+                  <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                    Start
+                  </dt>
                   <dd>{dateTimeText(detail?.startsAt) || "—"}</dd>
-                  <dt className="text-muted-foreground">End</dt>
+                  <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                    End
+                  </dt>
                   <dd>{dateTimeText(detail?.endsAt) || "—"}</dd>
                   {outageFocus.kind === "unscheduled" && (
                     <>
-                      <dt className="text-muted-foreground">Status</dt>
+                      <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                        Status
+                      </dt>
                       <dd>
                         {detail ? STATUS_LABEL[statusKey(detail.status)] : "—"}
                       </dd>
@@ -700,7 +706,9 @@ export default function AreaSheet({
                   )}
                   {detail && flagText(detail) && (
                     <>
-                      <dt className="text-muted-foreground">Flagged</dt>
+                      <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                        Flagged
+                      </dt>
                       <dd className="text-amber-700 dark:text-amber-300">
                         {flagText(detail)}
                       </dd>
@@ -709,13 +717,15 @@ export default function AreaSheet({
                   {outageFocus.kind === "scheduled" &&
                     detail?.consumers != null && (
                       <>
-                        <dt className="text-muted-foreground">Consumers</dt>
+                        <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                          Consumers
+                        </dt>
                         <dd>{detail.consumers.toLocaleString()}</dd>
                       </>
                     )}
                   {detail?.purpose?.trim() && (
                     <>
-                      <dt className="text-muted-foreground">
+                      <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
                         {outageFocus.kind === "scheduled" ? "Purpose" : "Cause"}
                       </dt>
                       <dd>{detail.purpose.trim()}</dd>
@@ -727,7 +737,7 @@ export default function AreaSheet({
               <Separator />
 
               {PLACED_NOTE[outageFocus.placedBy] && (
-                <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <p className="rounded-none bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                   {PLACED_NOTE[outageFocus.placedBy]}
                 </p>
               )}
@@ -750,7 +760,7 @@ export default function AreaSheet({
               ) : (
                 <table
                   onMouseLeave={clearHighlight}
-                  className="w-full table-fixed overflow-hidden rounded-lg border border-[var(--line)]"
+                  className="w-full table-fixed overflow-hidden rounded-none border border-[var(--line)]"
                 >
                   <tbody>
                     {affectedTable.getRowModel().rows.map((row) => {

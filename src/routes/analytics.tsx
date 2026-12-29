@@ -102,96 +102,99 @@ function AnalyticsPage() {
 
   const data = analytics.data;
   return (
-    <main className="page-wrap flex flex-col gap-8 px-4 py-10 sm:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="flex max-w-[60ch] flex-col gap-3">
-          <h1 className="display-title text-4xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance sm:text-5xl">
-            Outage analytics
-          </h1>
-          <p className="text-(--sea-ink-soft)">
-            Where and when power went out, counted from the notices{" "}
-            {utilityName} posts. Beacon is not run by {utilityName}, and these
-            figures are not official.
-          </p>
-        </div>
-        <fieldset className="flex rounded-lg border border-(--line) bg-(--surface) p-0.5">
-          <legend className="sr-only">Time window</legend>
-          {ANALYTICS_WINDOWS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === window}
-              onClick={() => setWindow(option)}
-              className={cn(
-                "cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-(--lagoon-deep)",
-                option === window
-                  ? "bg-(--sea-ink) text-(--bg-base)"
-                  : "text-(--sea-ink-soft) hover:text-(--sea-ink)",
-              )}
-            >
-              {WINDOW_LABEL[option]}
-            </button>
-          ))}
-        </fieldset>
-      </div>
-
-      {analytics.isError && !data ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-(--line) p-5">
-          <p className="font-semibold text-(--sea-ink)">
-            Analytics couldn't be loaded.
-          </p>
-          <p className="text-sm text-(--sea-ink-soft)">
-            Check your connection, then try again.
-          </p>
-          <button
-            type="button"
-            onClick={() => void analytics.refetch()}
-            className="cursor-pointer rounded-lg border border-(--line) bg-(--surface-strong) px-3 py-1.5 text-sm font-semibold text-(--sea-ink) transition hover:bg-(--link-bg-hover)"
-          >
-            Try again
-          </button>
-        </div>
-      ) : !data ? (
-        <AnalyticsSkeleton />
-      ) : (
-        <div
-          className={cn(
-            "flex flex-col gap-10 transition-opacity",
-            analytics.isFetching && "opacity-70",
-          )}
-          aria-busy={analytics.isFetching}
-        >
-          <Coverage data={data} />
-          <Kpis data={data} />
-          <AnalyticsMap
-            data={data}
-            view={view}
-            onViewChange={setView}
-            updating={analytics.isFetching}
-            utilityId={u}
-          />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <DailyOutages data={data} />
-            <DailyHours data={data} />
-            <HourOfDay data={data} />
-            <TopCauses data={data} utilityName={utilityName} />
-            <TopFeeders data={data} utilityName={utilityName} />
+    <main id="main-content">
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="page-wrap flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-4 py-7 sm:py-10">
+          <div className="flex max-w-[60ch] flex-col gap-3">
+            <h1 className="display-title text-4xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance sm:text-5xl">
+              Outage analytics
+            </h1>
+            <p className="text-(--sea-ink-soft)">
+              Where and when power went out, counted from the notices{" "}
+              {utilityName} posts. Beacon is not run by {utilityName}, and these
+              figures are not official.
+            </p>
           </div>
-          <WorstHit data={data} names={barangays.data} />
-          <p className="max-w-[65ch] text-sm text-(--sea-ink-soft)">
-            Counting rules: an outage is counted once, on the day and hour it
-            started, and only when it started inside the window. Its downtime
-            hours are cut to the window. Cancelled notices are not counted. Days
-            and hours are Asia/Manila time.{" "}
-            <Link
-              to="/uptime"
-              className="font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
-            >
-              Look up one barangay's power history
-            </Link>
-          </p>
+          <fieldset className="flex rounded-none border border-(--line) bg-(--surface-strong) p-0.5">
+            <legend className="sr-only">Time window</legend>
+            {ANALYTICS_WINDOWS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={option === window}
+                onClick={() => setWindow(option)}
+                className={cn(
+                  "cursor-pointer rounded-none px-3 py-1.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-(--lagoon-deep)",
+                  option === window
+                    ? "bg-(--sea-ink) text-(--bg-base)"
+                    : "text-(--sea-ink-soft) hover:text-(--sea-ink)",
+                )}
+              >
+                {WINDOW_LABEL[option]}
+              </button>
+            ))}
+          </fieldset>
         </div>
-      )}
+      </section>
+      <div className="page-wrap flex flex-col gap-8 px-4 py-10 sm:py-14">
+        {analytics.isError && !data ? (
+          <div className="flex flex-col items-start gap-3 rounded-none border border-(--line) p-5">
+            <p className="font-semibold text-(--sea-ink)">
+              Analytics couldn't be loaded.
+            </p>
+            <p className="text-sm text-(--sea-ink-soft)">
+              Check your connection, then try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => void analytics.refetch()}
+              className="cursor-pointer rounded-none border border-(--line) bg-(--surface-strong) px-3 py-1.5 text-sm font-semibold text-(--sea-ink) transition hover:bg-(--link-bg-hover)"
+            >
+              Try again
+            </button>
+          </div>
+        ) : !data ? (
+          <AnalyticsSkeleton />
+        ) : (
+          <div
+            className={cn(
+              "flex flex-col gap-10 transition-opacity",
+              analytics.isFetching && "opacity-70",
+            )}
+            aria-busy={analytics.isFetching}
+          >
+            <Coverage data={data} />
+            <Kpis data={data} />
+            <AnalyticsMap
+              data={data}
+              view={view}
+              onViewChange={setView}
+              updating={analytics.isFetching}
+              utilityId={u}
+            />
+            <div className="grid gap-6 lg:grid-cols-2">
+              <DailyOutages data={data} />
+              <DailyHours data={data} />
+              <HourOfDay data={data} />
+              <TopCauses data={data} utilityName={utilityName} />
+              <TopFeeders data={data} utilityName={utilityName} />
+            </div>
+            <WorstHit data={data} names={barangays.data} />
+            <p className="max-w-[65ch] text-sm text-(--sea-ink-soft)">
+              Counting rules: an outage is counted once, on the day and hour it
+              started, and only when it started inside the window. Its downtime
+              hours are cut to the window. Cancelled notices are not counted.
+              Days and hours are Asia/Manila time.{" "}
+              <Link
+                to="/uptime"
+                className="font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+              >
+                Look up one barangay's power history
+              </Link>
+            </p>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
@@ -220,7 +223,7 @@ function Coverage({ data }: { data: OutageAnalytics }) {
   return (
     <div
       role="note"
-      className="flex gap-3 rounded-xl border border-amber-600/40 bg-amber-500/10 p-4 text-sm text-(--sea-ink)"
+      className="flex gap-3 rounded-none border border-amber-600/40 bg-amber-500/10 p-4 text-sm text-(--sea-ink)"
     >
       <TriangleAlert
         aria-hidden="true"
@@ -246,8 +249,10 @@ function Kpi({
   note?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-(--line) bg-(--surface) p-4">
-      <dt className="text-sm font-semibold text-(--sea-ink-soft)">{label}</dt>
+    <div className="flex flex-col gap-1 rounded-none border border-(--line) bg-(--surface) p-4">
+      <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-(--sea-ink-soft) uppercase">
+        {label}
+      </dt>
       <dd className="flex flex-col gap-1">
         <span className="text-3xl font-bold tabular-nums tracking-[-0.02em] text-(--sea-ink)">
           {value}
@@ -308,7 +313,7 @@ function ChartCard({
   children: ReactNode;
 }) {
   return (
-    <figure className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--line) bg-(--surface) p-4">
+    <figure className="flex min-w-0 flex-col gap-3 rounded-none border border-(--line) bg-(--surface) p-4">
       <figcaption className="flex flex-col gap-1">
         <h2 className="text-base font-semibold text-(--sea-ink)">{title}</h2>
         <span className="text-sm text-(--sea-ink-soft)">{summary}</span>
@@ -332,7 +337,7 @@ const countConfig = {
 const hoursConfig = {
   downtimeHours: {
     label: "Downtime hours",
-    theme: { light: "#1f6f76", dark: "#8de5db" },
+    theme: { light: "#0b4fd9", dark: "#5b94ff" },
   },
 } satisfies ChartConfig;
 
@@ -514,10 +519,10 @@ function BarList({
               {row.detail}
             </span>
           </div>
-          <div aria-hidden="true" className="h-2 rounded-sm bg-(--line)">
+          <div aria-hidden="true" className="h-2 rounded-none bg-(--line)">
             <div
               className={cn(
-                "h-full rounded-sm",
+                "h-full rounded-none",
                 quiet ? "bg-(--sea-ink-soft)" : "bg-(--lagoon-deep)",
               )}
               style={{ width: `${max ? (row.value / max) * 100 : 0}%` }}
@@ -525,7 +530,7 @@ function BarList({
           </div>
           {row.wordings && row.wordings.length > 0 && (
             <details className="text-(--sea-ink-soft)">
-              <summary className="w-fit cursor-pointer rounded-sm py-1 text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--lagoon-deep)">
+              <summary className="w-fit cursor-pointer rounded-none py-1 text-xs underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--lagoon-deep)">
                 {utilityName}'s wording ({row.wordings.length})
               </summary>
               <ul className="mt-1 flex flex-col gap-1 border-l-2 border-(--line) pl-3 text-xs">
@@ -687,26 +692,41 @@ function WorstHit({
           No outage could be placed on a barangay in this window.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-(--line)">
+        <div className="overflow-x-auto rounded-none border border-(--line)">
           <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
             <caption className="sr-only">
               Barangays ranked by hours without power in this window
             </caption>
             <thead className="bg-(--surface) text-(--sea-ink-soft)">
               <tr>
-                <th scope="col" className="px-3 py-2 font-semibold">
+                <th
+                  scope="col"
+                  className="px-3 py-2 font-mono text-[10px] font-medium tracking-[0.14em] uppercase"
+                >
                   Barangay
                 </th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                <th
+                  scope="col"
+                  className="px-3 py-2 text-right font-mono text-[10px] font-medium tracking-[0.14em] uppercase"
+                >
                   Outages
                 </th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                <th
+                  scope="col"
+                  className="px-3 py-2 text-right font-mono text-[10px] font-medium tracking-[0.14em] uppercase"
+                >
                   Without power
                 </th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                <th
+                  scope="col"
+                  className="px-3 py-2 text-right font-mono text-[10px] font-medium tracking-[0.14em] uppercase"
+                >
                   Customers named (up to)
                 </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
+                <th
+                  scope="col"
+                  className="px-3 py-2 font-mono text-[10px] font-medium tracking-[0.14em] uppercase"
+                >
                   Reach
                 </th>
               </tr>
@@ -744,7 +764,7 @@ function WorstHit({
                     </td>
                     <td className="px-3 py-2">
                       {stat.partial ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                        <span className="inline-flex items-center gap-1 rounded-none bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
                           <Info aria-hidden="true" className="size-3" />
                           Partial
                         </span>

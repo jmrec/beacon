@@ -67,7 +67,7 @@ export default function AreaPeek({
   return (
     <section
       aria-label={`${area.labels.primary} details`}
-      className="absolute inset-x-3 bottom-3 z-40 flex flex-col gap-3 rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg"
+      className="absolute inset-x-3 bottom-3 z-40 flex flex-col gap-3 rounded-none border border-[var(--input)] bg-popover p-4 text-popover-foreground shadow-none"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">
@@ -82,7 +82,7 @@ export default function AreaPeek({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-m-1 cursor-pointer rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="-m-1 cursor-pointer rounded-none p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <X aria-hidden="true" className="size-4" />
         </button>

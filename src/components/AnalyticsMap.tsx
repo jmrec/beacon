@@ -37,7 +37,7 @@ const VIEWS: { value: AnalyticsView; label: string }[] = [
 
 type Breaks = { barangay: number[]; city: number[] };
 const LEGEND_BOX =
-  "absolute bottom-8 left-2 z-10 flex max-w-[70%] flex-col gap-1 rounded-lg border border-(--line) bg-(--surface-strong) p-2 text-xs text-(--sea-ink)";
+  "absolute bottom-8 left-2 z-10 flex max-w-[70%] flex-col gap-1 rounded-none border border-(--line) bg-(--surface-strong) p-2 text-xs text-(--sea-ink)";
 const AREA_LEVELS = LEVELS.filter((l) => l.id !== "province");
 const POINTS = "analytics-points";
 const HEAT = "analytics-heat";
@@ -390,7 +390,7 @@ function Legend({ view, breaks }: { view: AnalyticsView; breaks: Breaks }) {
       <div className={LEGEND_BOX}>
         <div
           aria-hidden="true"
-          className="h-2.5 w-40 rounded-sm"
+          className="h-2.5 w-40 rounded-none"
           style={{
             background: `linear-gradient(to right, ${ramp.join(", ")})`,
           }}
@@ -411,7 +411,7 @@ function Legend({ view, breaks }: { view: AnalyticsView; breaks: Breaks }) {
       <li className="flex items-center gap-1.5">
         <span
           aria-hidden="true"
-          className="size-3 rounded-[3px] border border-(--line)"
+          className="size-3 rounded-none border border-(--line)"
           style={{ background: dark ? NO_OUTAGE.dark : NO_OUTAGE.light }}
         />
         No outage
@@ -420,7 +420,7 @@ function Legend({ view, breaks }: { view: AnalyticsView; breaks: Breaks }) {
         <li key={label} className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className="size-3 rounded-[3px]"
+            className="size-3 rounded-none"
             style={{ background: ramp[Math.min(i, ramp.length - 1)] }}
           />
           {label}
@@ -508,7 +508,7 @@ function FitUtilityButton({
           duration: 600,
         });
       }}
-      className="absolute right-2 top-2 z-10 flex size-8 cursor-pointer items-center justify-center rounded-md border bg-background shadow-sm transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-accent/40 [&_svg]:size-4"
+      className="absolute right-2 top-2 z-10 flex size-8 cursor-pointer items-center justify-center rounded-none border border-[var(--input)] bg-background shadow-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-accent/40 [&_svg]:size-4"
     >
       <Scan />
     </button>
@@ -574,7 +574,7 @@ export default function AnalyticsMap({
         >
           Where the power went out
         </h2>
-        <fieldset className="flex rounded-lg border border-(--line) bg-(--surface) p-0.5">
+        <fieldset className="flex rounded-none border border-(--line) bg-(--surface) p-0.5">
           <legend className="sr-only">Map view</legend>
           {VIEWS.map((option) => (
             <button
@@ -583,7 +583,7 @@ export default function AnalyticsMap({
               aria-pressed={option.value === view}
               onClick={() => onViewChange(option.value)}
               className={cn(
-                "cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-(--lagoon-deep)",
+                "cursor-pointer rounded-none px-3 py-1.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-(--lagoon-deep)",
                 option.value === view
                   ? "bg-(--sea-ink) text-(--bg-base)"
                   : "text-(--sea-ink-soft) hover:text-(--sea-ink)",
@@ -598,7 +598,7 @@ export default function AnalyticsMap({
       <section
         aria-label="Map of outage downtime by area. The ranked table below lists the same figures."
         className={cn(
-          "relative h-[26rem] overflow-hidden rounded-xl border border-(--line) bg-muted/40 transition-opacity sm:h-[34rem]",
+          "relative h-[26rem] overflow-hidden rounded-none border border-(--line) bg-muted/40 transition-opacity sm:h-[34rem]",
           updating && "opacity-70",
         )}
       >

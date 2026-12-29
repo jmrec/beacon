@@ -192,7 +192,7 @@ function MapPage() {
   }, []);
 
   return (
-    <main className="relative min-h-0 overflow-hidden">
+    <main id="main-content" className="relative min-h-0 overflow-hidden">
       <section className="h-full w-full overflow-hidden">
         <OutageMap
           resolvedAreas={data?.resolvedAreas ?? []}

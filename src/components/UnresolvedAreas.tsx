@@ -43,7 +43,7 @@ export default function UnresolvedAreas({
   const total = entries.reduce((sum, e) => sum + e.areas.length, 0);
 
   return (
-    <details className="group absolute left-3 top-3 z-10 w-72 max-w-[calc(100%-5rem)] rounded-xl border bg-card text-xs text-card-foreground shadow-sm">
+    <details className="group absolute left-3 top-3 z-10 w-72 max-w-[calc(100%-5rem)] rounded-none border border-[var(--input)] bg-card text-xs text-card-foreground shadow-none">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 font-semibold [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
         {total} {total === 1 ? "area" : "areas"} not shown on map

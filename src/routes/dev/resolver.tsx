@@ -52,7 +52,10 @@ function ResolverDevPage() {
   const [draft, setDraft] = useState<Draft>({ text: "", feeder: "" });
 
   return (
-    <main className="page-wrap flex flex-col gap-6 px-4 py-10">
+    <main
+      id="main-content"
+      className="page-wrap flex flex-col gap-6 px-4 py-10"
+    >
       <h1 className="display-title text-4xl font-bold">Area resolver</h1>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

@@ -90,36 +90,54 @@ export default function Header() {
   }, []);
 
   return (
-    <header
-      ref={headerRef}
-      className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg"
-    >
-      <nav className="flex items-center justify-between gap-3 py-2 lg:py-4">
+    <header ref={headerRef} className="sticky top-0 z-50 bg-[var(--header-bg)]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-[var(--ed-navy-2)] px-4 py-1 text-white">
+        <span className="inline-flex shrink-0 items-center bg-white px-1.5 py-0.5 font-mono text-[9px] leading-none font-semibold tracking-[0.14em] text-[var(--ed-navy-2)] uppercase">
+          Independent
+        </span>
+        <p className="min-w-0 flex-1 font-mono text-[10px] leading-tight font-medium tracking-[0.02em] text-white/90">
+          Open power outage tracker for the Philippines — not affiliated with
+          BetterGov.ph, any utility, or government agency.
+        </p>
+      </div>
+      <nav
+        aria-label="Primary"
+        className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 py-2"
+      >
         <div className="flex min-w-0 items-center gap-1">
           <MobileMenu utilities={utilities} nav={nav} />
           <Link
             to="/"
-            className="shrink-0 px-2 py-1.5 text-sm font-semibold tracking-tight text-[var(--sea-ink)] no-underline lg:px-4 lg:py-2 lg:text-base"
+            className="shrink-0 px-1.5 py-1 font-display text-base font-bold tracking-tight text-[var(--sea-ink)] no-underline sm:px-2"
           >
             Beacon
           </Link>
+          <span className="hidden items-center gap-1.5 sm:inline-flex">
+            <span aria-hidden="true" className="h-4 w-px bg-[var(--line)]" />
+            <span className="font-mono text-[10px] font-medium tracking-[0.16em] text-[var(--sea-ink-soft)] uppercase">
+              PH outage tracker
+            </span>
+          </span>
         </div>
 
-        <div className="hidden items-center gap-x-4 text-sm font-semibold xl:flex">
+        <div className="hidden items-center gap-x-1 text-sm font-semibold xl:flex">
           {nav.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               className="nav-link whitespace-nowrap"
               activeOptions={{ includeSearch: false }}
-              activeProps={{ className: "is-active" }}
+              activeProps={{
+                className:
+                  "is-active bg-[var(--ed-navy-tint)] text-[var(--lagoon-deep)]",
+              }}
             >
               {item.label}
             </Link>
           ))}
         </div>
 
-        <div className="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
+        <div className="flex min-w-0 items-center justify-end gap-1.5">
           <HomeAreaChip />
           {utilities.length >= 2 && (
             <div className="hidden items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)] xl:flex">
@@ -128,12 +146,12 @@ export default function Header() {
             </div>
           )}
           {pathname !== "/uptime" && (
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
+            <label className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
               <span className="hidden whitespace-nowrap xl:inline">Period</span>
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
-                className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring dark:border-input dark:bg-input/30"
+                className="h-8 cursor-pointer rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 aria-label="Outage period"
               >
                 {PERIOD_OPTIONS.map((p) => (
@@ -145,15 +163,15 @@ export default function Header() {
             </label>
           )}
 
-          <div className="hidden items-center gap-2 xl:flex">
+          <div className="hidden items-center gap-1.5 xl:flex">
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              className="rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+              className="inline-flex size-8 items-center justify-center rounded-none border border-[var(--input)] bg-background text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="sr-only">Go to Beacon GitHub</span>
-              <GitHubIcon />
+              <GitHubIcon size={16} />
             </a>
             <ThemeToggle />
             <SettingsMenu />
@@ -169,7 +187,12 @@ function SettingsMenu() {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Settings">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Settings"
+          className="cursor-pointer"
+        >
           <Settings aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -219,7 +242,9 @@ function MobileMenu({
         className="w-72 gap-0 p-0"
       >
         <SheetHeader className="border-b border-[var(--line)] px-5 py-4">
-          <SheetTitle>Beacon</SheetTitle>
+          <SheetTitle className="font-display tracking-tight">
+            Beacon
+          </SheetTitle>
           <SheetDescription className="sr-only">
             Pages and settings
           </SheetDescription>
@@ -232,7 +257,7 @@ function MobileMenu({
                 <Link
                   to={item.to}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-11 items-center rounded-lg px-3 text-base font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+                  className="flex min-h-11 items-center rounded-none px-3 text-base font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
                   activeOptions={{ includeSearch: false }}
                   activeProps={{
                     className:
@@ -272,7 +297,7 @@ function MobileMenu({
             href={GITHUB_URL}
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+            className="flex min-h-11 items-center gap-2 rounded-none px-3 text-sm font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
           >
             <GitHubIcon size={18} />
             Beacon on GitHub
@@ -325,7 +350,7 @@ function UtilitySelect({
           type="button"
           aria-expanded={open}
           aria-label={`Utility: ${active?.shortName ?? u}`}
-          className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none transition focus-visible:ring-2 focus-visible:ring-ring xl:w-auto xl:justify-normal dark:border-input dark:bg-input/30"
+          className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium shadow-none outline-none transition focus-visible:ring-2 focus-visible:ring-ring xl:w-auto xl:justify-normal"
         >
           <span>{active?.shortName ?? u}</span>
           <ChevronDown
@@ -345,7 +370,7 @@ function UtilitySelect({
       >
         <Command label="Search utilities">
           <CommandInput
-            placeholder="Search utility…"
+            placeholder="Try: BENECO or MERALCO"
             aria-label="Search utilities"
           />
           <CommandList label="Utilities" className="max-h-60 touch-pan-y">
@@ -390,7 +415,7 @@ function UtilitySelect({
               setOpen(false);
               onSelect?.();
             }}
-            className="flex min-h-9 items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-xs font-semibold text-foreground no-underline transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-9 items-center justify-between gap-2 rounded-none px-2 py-1.5 text-xs font-semibold text-foreground no-underline transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Browse all utilities →
           </Link>
@@ -424,7 +449,7 @@ function StartPageChoice() {
               />
               <label
                 htmlFor={inputId}
-                className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-[var(--line)] px-3 text-sm font-medium text-[var(--sea-ink-soft)] transition peer-checked:border-[var(--sea-ink)] peer-checked:bg-[var(--sea-ink)] peer-checked:text-[var(--bg-base)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--lagoon)]"
+                className="inline-flex min-h-9 cursor-pointer items-center rounded-none border border-[var(--line)] px-3 text-sm font-medium text-[var(--sea-ink-soft)] transition peer-checked:border-[var(--sea-ink)] peer-checked:bg-[var(--sea-ink)] peer-checked:text-[var(--bg-base)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--lagoon)]"
               >
                 {page.label}
               </label>

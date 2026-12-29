@@ -146,79 +146,83 @@ function UptimePage() {
   };
 
   return (
-    <main className="page-wrap px-4 py-10 sm:py-14">
-      <div className="flex max-w-3xl flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <h1 className="display-title text-4xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance sm:text-5xl">
-            Power history
-          </h1>
-          <p className="max-w-[60ch] text-(--sea-ink-soft)">
-            How often a barangay lost power, from the outage notices{" "}
-            {utilityName} posts.
-          </p>
+    <main id="main-content">
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="page-wrap px-4 py-7 sm:py-10">
+          <div className="flex max-w-3xl flex-col gap-3">
+            <h1 className="display-title text-4xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance sm:text-5xl">
+              Power history
+            </h1>
+            <p className="max-w-[60ch] text-(--sea-ink-soft)">
+              How often a barangay lost power, from the outage notices{" "}
+              {utilityName} posts.
+            </p>
+          </div>
         </div>
-
-        <BarangaySearch
-          barangays={barangays.data ?? []}
-          disabled={!barangays.data}
-          onSelect={select}
-          hasSelection={!!history.data}
-          suggest={
-            homeArea && !homeBarangay ? homeArea.labels.primary : undefined
-          }
-          utilityName={utilityName}
-          utilityId={u}
-        />
-
-        {homeBarangay && b && b !== homeBarangay.pcode && (
-          <button
-            type="button"
-            onClick={() =>
-              void navigate({
-                search: (prev) => ({ ...prev, b: homeBarangay.pcode }),
-              })
+      </section>
+      <div className="page-wrap px-4 py-10 sm:py-14">
+        <div className="flex max-w-3xl flex-col gap-8">
+          <BarangaySearch
+            barangays={barangays.data ?? []}
+            disabled={!barangays.data}
+            onSelect={select}
+            hasSelection={!!history.data}
+            suggest={
+              homeArea && !homeBarangay ? homeArea.labels.primary : undefined
             }
-            className="-mt-4 inline-flex cursor-pointer items-center gap-1.5 self-start text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
-          >
-            <MapPin aria-hidden="true" className="size-4" />
-            Back to current area, {homeBarangay.labels.primary}
-          </button>
-        )}
+            utilityName={utilityName}
+          />
 
-        {failed && !history.data ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-(--line) p-5">
-            <p className="font-semibold text-(--sea-ink)">
-              Power history couldn't be loaded.
-            </p>
-            <p className="text-sm text-(--sea-ink-soft)">
-              Check your connection, then try again.
-            </p>
+          {homeBarangay && b && b !== homeBarangay.pcode && (
             <button
               type="button"
-              onClick={retry}
-              className="cursor-pointer rounded-lg border border-(--line) bg-(--surface-strong) px-3 py-1.5 text-sm font-semibold text-(--sea-ink) transition hover:bg-(--link-bg-hover)"
+              onClick={() =>
+                void navigate({
+                  search: (prev) => ({ ...prev, b: homeBarangay.pcode }),
+                })
+              }
+              className="-mt-4 inline-flex cursor-pointer items-center gap-1.5 self-start text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]"
             >
-              Try again
+              <MapPin aria-hidden="true" className="size-4" />
+              Back to current area, {homeBarangay.labels.primary}
             </button>
-          </div>
-        ) : b && history.isPending ? (
-          <HistorySkeleton />
-        ) : b && history.data === null ? (
-          <p className="text-(--sea-ink-soft)">
-            That barangay isn't in {utilityName}'s service list. Search for it
-            by name above.
-          </p>
-        ) : history.data ? (
-          <BarangayHistory
-            report={history.data}
-            window={window}
-            onWindowChange={setWindow}
-            updating={history.isFetching}
-            utilityName={utilityName}
-            capabilities={utility?.capabilities}
-            provinceNames={geo?.provinceNames}
-          />
-        ) : null}
+          )}
+
+          {failed && !history.data ? (
+            <div className="flex flex-col items-start gap-3 rounded-none border border-(--line) p-5">
+              <p className="font-semibold text-(--sea-ink)">
+                Power history couldn't be loaded.
+              </p>
+              <p className="text-sm text-(--sea-ink-soft)">
+                Check your connection, then try again.
+              </p>
+              <button
+                type="button"
+                onClick={retry}
+                className="cursor-pointer rounded-none border border-(--line) bg-(--surface-strong) px-3 py-1.5 text-sm font-semibold text-(--sea-ink) transition hover:bg-(--link-bg-hover)"
+              >
+                Try again
+              </button>
+            </div>
+          ) : b && history.isPending ? (
+            <HistorySkeleton />
+          ) : b && history.data === null ? (
+            <p className="text-(--sea-ink-soft)">
+              That barangay isn't in {utilityName}'s service list. Search for it
+              by name above.
+            </p>
+          ) : history.data ? (
+            <BarangayHistory
+              report={history.data}
+              window={window}
+              onWindowChange={setWindow}
+              updating={history.isFetching}
+              utilityName={utilityName}
+              capabilities={utility?.capabilities}
+              provinceNames={geo?.provinceNames}
+            />
+          ) : null}
+        </div>
       </div>
     </main>
   );
@@ -231,7 +235,6 @@ function BarangaySearch({
   onSelect,
   suggest,
   utilityName,
-  utilityId,
 }: {
   barangays: readonly UptimeBarangay[];
   disabled: boolean;
@@ -239,7 +242,6 @@ function BarangaySearch({
   onSelect: (barangay: UptimeBarangay) => void;
   suggest?: string;
   utilityName: string;
-  utilityId: string;
 }) {
   const id = useId();
   const listRef = useRef<HTMLUListElement>(null);
@@ -282,11 +284,7 @@ function BarangaySearch({
           disabled={disabled}
           value={query}
           placeholder={
-            disabled
-              ? "Loading barangays…"
-              : utilityId === "beneco"
-                ? "Irisan, Bangao, La Trinidad…"
-                : "Search barangays…"
+            disabled ? "Loading barangays…" : "Try: Poblacion or Baguio"
           }
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -300,7 +298,7 @@ function BarangaySearch({
               setQuery("");
             }
           }}
-          className="h-11 w-full rounded-xl border border-(--line) bg-(--surface-strong) pl-9 pr-3 text-base text-(--sea-ink) caret-(--lagoon-deep) outline-none transition placeholder:text-(--sea-ink-soft)/80 focus-visible:border-(--lagoon-deep) focus-visible:ring-2 focus-visible:ring-(--lagoon)/40 disabled:cursor-wait disabled:opacity-60"
+          className="h-11 w-full rounded-none border border-(--input) bg-(--surface-strong) pl-9 pr-3 text-base text-(--sea-ink) caret-(--lagoon-deep) outline-none transition placeholder:text-(--sea-ink-soft)/80 focus-visible:border-(--lagoon-deep) focus-visible:ring-2 focus-visible:ring-(--lagoon)/40 disabled:cursor-wait disabled:opacity-60"
         />
       </div>
       <p id={`${id}-hint`} className="sr-only">
@@ -316,7 +314,7 @@ function BarangaySearch({
             <ul
               ref={listRef}
               aria-label="Matching barangays"
-              className="flex flex-col rounded-xl border border-(--line) bg-(--surface-strong) p-1"
+              className="flex flex-col rounded-none border border-(--line) bg-(--surface-strong) p-1"
             >
               {matches.map((barangay, i) => (
                 <li key={barangay.id}>
@@ -333,7 +331,7 @@ function BarangaySearch({
                         else focusResult(i - 1);
                       }
                     }}
-                    className="flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm outline-none transition hover:bg-(--lagoon)/12 focus-visible:bg-(--lagoon)/15 focus-visible:ring-2 focus-visible:ring-(--lagoon)/50"
+                    className="flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-none px-3 py-2.5 text-left text-sm outline-none transition hover:bg-(--lagoon)/12 focus-visible:bg-(--lagoon)/15 focus-visible:ring-2 focus-visible:ring-(--lagoon)/50"
                   >
                     <span className="font-semibold text-(--sea-ink)">
                       {barangay.name}
@@ -435,7 +433,7 @@ function BarangayHistory({
           <Link
             to="/map"
             search={{ v: mapLink(barangay, provinceNames) }}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]"
           >
             <MapPin aria-hidden="true" className="size-4" />
             Show on map
@@ -444,14 +442,14 @@ function BarangayHistory({
       </div>
 
       {capabilities?.unscheduled === false && (
-        <p className="rounded-lg border border-(--line) bg-(--surface) px-3 py-2 text-xs text-(--sea-ink-soft)">
+        <p className="rounded-none border border-(--line) bg-(--surface) px-3 py-2 text-xs text-(--sea-ink-soft)">
           These figures reflect scheduled notices only — live unscheduled
           outages are not included yet.
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <fieldset className="flex rounded-lg border border-(--line) bg-(--surface) p-0.5">
+        <fieldset className="flex rounded-none border border-(--line) bg-(--surface) p-0.5">
           <legend className="sr-only">Time window</legend>
           {WINDOWS.map((option) => (
             <button
@@ -459,7 +457,7 @@ function BarangayHistory({
               type="button"
               aria-pressed={option.value === window}
               onClick={() => onWindowChange(option.value)}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold transition ${
+              className={`cursor-pointer rounded-none px-3 py-1.5 text-sm font-semibold transition ${
                 option.value === window
                   ? "bg-(--sea-ink) text-(--bg-base)"
                   : "text-(--sea-ink-soft) hover:text-(--sea-ink)"
@@ -531,19 +529,19 @@ function Legend() {
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-(--sea-ink-soft)">
       <li className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2 rounded-[2px] bg-(--palm)/70" />
+        <span className="h-2.5 w-2 rounded-none bg-(--palm)/70" />
         Power on
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="h-3.5 w-2 rounded-[2px] bg-red-600 dark:bg-red-500" />
+        <span className="h-3.5 w-2 rounded-none bg-red-600 dark:bg-red-500" />
         Outage
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="h-3 w-2 rounded-[2px] bg-[repeating-linear-gradient(135deg,rgb(217_119_6/0.85)_0_2px,rgb(217_119_6/0.3)_2px_4px)] dark:bg-[repeating-linear-gradient(135deg,rgb(251_191_36/0.85)_0_2px,rgb(251_191_36/0.3)_2px_4px)]" />
+        <span className="h-3 w-2 rounded-none bg-[repeating-linear-gradient(135deg,rgb(217_119_6/0.85)_0_2px,rgb(217_119_6/0.3)_2px_4px)] dark:bg-[repeating-linear-gradient(135deg,rgb(251_191_36/0.85)_0_2px,rgb(251_191_36/0.3)_2px_4px)]" />
         Possible outage
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2 rounded-[2px] border border-dashed border-(--sea-ink-soft)/60" />
+        <span className="h-2.5 w-2 rounded-none border border-dashed border-(--sea-ink-soft)/60" />
         No data
       </li>
     </ul>
@@ -559,7 +557,7 @@ function ReachTag({ reach }: { reach: NoticeReach }) {
     : "Areas unclear";
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+      className={`inline-flex shrink-0 items-center rounded-none px-1.5 py-0.5 text-xs font-semibold ${
         named
           ? "bg-red-600/12 text-red-800 dark:bg-red-500/15 dark:text-red-300"
           : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
@@ -663,7 +661,7 @@ function ComingUp({
           {planned.map((p) => (
             <li
               key={p.id}
-              className="grid gap-x-4 gap-y-1 rounded-xl border border-(--line) bg-(--surface) p-4 sm:grid-cols-[9rem_1fr]"
+              className="grid gap-x-4 gap-y-1 rounded-none border border-(--line) bg-(--surface) p-4 sm:grid-cols-[9rem_1fr]"
             >
               <p className="font-semibold tabular-nums text-(--sea-ink)">
                 {plannedDay.format(p.startsAt)}

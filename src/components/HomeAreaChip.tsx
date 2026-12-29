@@ -12,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 
-const CHIP = "min-w-0 max-w-40 cursor-pointer gap-1 text-xs lg:max-w-56";
+const CHIP =
+  "shrink min-w-0 max-w-32 cursor-pointer gap-1 rounded-none border-[var(--input)] bg-background text-xs shadow-none sm:max-w-44 lg:max-w-56";
 
 export default function HomeAreaChip() {
   const home = useHomeArea();

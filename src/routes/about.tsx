@@ -14,18 +14,22 @@ const parsed = parseMarkdown(aboutMarkdown, {
 
 function About() {
   return (
-    <main className="page-wrap px-4 py-10 sm:py-14">
-      <section className="flex flex-col gap-8">
-        <div className="flex max-w-3xl flex-col gap-3">
-          <p className="island-kicker">About</p>
-          <h1 className="display-title text-4xl font-bold text-(--sea-ink) sm:text-5xl">
-            Purpose of Beacon
-          </h1>
+    <main id="main-content">
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="page-wrap px-4 py-7 sm:py-10">
+          <div className="flex max-w-3xl flex-col gap-3">
+            <p className="island-kicker">About</p>
+            <h1 className="display-title text-4xl font-bold text-(--sea-ink) sm:text-5xl">
+              Purpose of Beacon
+            </h1>
+          </div>
         </div>
+      </section>
+      <div className="page-wrap px-4 py-10 sm:py-14">
         <div className="prose max-w-3xl dark:prose-invert">
           <Markdown>{parsed}</Markdown>
         </div>
-      </section>
+      </div>
     </main>
   );
 }

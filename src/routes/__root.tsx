@@ -45,6 +45,19 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     ],
     links: [
       {
+        rel: "preconnect",
+        href: "https://fonts.googleapis.com",
+      },
+      {
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+      },
+      {
         rel: "stylesheet",
         href: appCss,
       },
@@ -56,8 +69,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function NotFound() {
   return (
-    <main className="page-wrap px-4 py-12">
-      <section className="flex flex-col gap-3 island-shell rounded-2xl p-6 sm:p-8">
+    <main id="main-content" className="page-wrap px-4 py-12">
+      <section className="flex flex-col gap-3 island-shell rounded-none p-6 sm:p-8">
         <p className="island-kicker">404</p>
         <h1 className="display-title text-4xl font-bold sm:text-5xl">
           Page not found
@@ -81,7 +94,13 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
-      <body className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)]">
+      <body className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(11,79,217,0.22)] selection:text-[var(--sea-ink)]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:inline-flex focus:min-h-10 focus:items-center focus:rounded-none focus:bg-[var(--ed-navy-2)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:no-underline focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+        >
+          Skip to main content
+        </a>
         <Header />
         {children}
         <Footer />

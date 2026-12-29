@@ -213,7 +213,7 @@ function fitHighlight(map: MapLibreMap, bounds: Bounds) {
 }
 
 const MAP_BUTTON =
-  "flex size-8 cursor-pointer items-center justify-center bg-background transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset dark:hover:bg-accent/40 [&_svg]:size-4";
+  "flex size-8 cursor-pointer items-center justify-center rounded-none border border-[var(--input)] bg-background transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset dark:hover:bg-accent/40 [&_svg]:size-4";
 
 function MapButton({
   pressed,
@@ -235,7 +235,8 @@ function MapButton({
   );
 }
 
-const MAP_BUTTON_FRAME = "rounded-md border shadow-sm";
+const MAP_BUTTON_FRAME =
+  "rounded-none border border-[var(--input)] shadow-none";
 
 function MapSkeleton() {
   return (
@@ -916,7 +917,7 @@ function setSelectOutline(
   ]);
 }
 
-const HIGHLIGHT_COLOR = "#38bdf8";
+const HIGHLIGHT_COLOR = "#0b4fd9";
 const HIGHLIGHT_OPACITY = 0.85;
 
 function highlightFillId(level: AdminLevel): string {
@@ -1015,7 +1016,7 @@ function setMineOutline(map: MapLibreMap, pcode: Pcode | null) {
     map.setPaintProperty(
       line,
       "line-color",
-      only(dark ? "#8de5db" : "#1f6f76"),
+      only(dark ? "#78a8ff" : "#0a44bd"),
     );
   }
 }
@@ -1112,7 +1113,7 @@ function addBoundaryLevels(map: MapLibreMap) {
       source: MAP_ID.source,
       "source-layer": "PH_Adm3_MuniCities",
       paint: {
-        "line-color": "#088",
+        "line-color": "#0a44bd",
         "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.0, 11, 1.6],
         "line-opacity": 0.65,
       },
@@ -2090,7 +2091,7 @@ export default function OutageMap({
       </MapView>
 
       {shownFeeder && !isNational && (
-        <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-12rem)] -translate-x-1/2 items-center gap-1 rounded-md border bg-background py-1 pl-3 pr-1 text-xs shadow-sm">
+        <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-12rem)] -translate-x-1/2 items-center gap-1 rounded-none border border-[var(--input)] bg-background py-1 pl-3 pr-1 text-xs shadow-none">
           <button
             type="button"
             onClick={() => {
@@ -2109,7 +2110,7 @@ export default function OutageMap({
             type="button"
             aria-label={`Stop showing ${shownFeeder.label}`}
             onClick={() => onFeederChange(null)}
-            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-accent"
+            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-none hover:bg-accent"
           >
             <X className="size-3.5" />
           </button>
@@ -2124,7 +2125,7 @@ export default function OutageMap({
       )}
 
       <TooltipProvider delayDuration={200}>
-        <div className="absolute right-2 top-3 z-10 hidden flex-col overflow-hidden rounded-md border bg-background shadow-sm lg:flex [&>*:not(:last-child)]:border-b">
+        <div className="absolute right-2 top-3 z-10 hidden flex-col overflow-hidden rounded-none border border-[var(--input)] bg-background shadow-none lg:flex [&>*:not(:last-child)]:border-b">
           <Tooltip>
             <TooltipTrigger asChild>
               <MapButton
@@ -2537,7 +2538,7 @@ export default function OutageMap({
       {isNational && nationalHover && (
         <div
           ref={popupRef}
-          className="pointer-events-none absolute z-30 flex flex-col gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-sm"
+          className="pointer-events-none absolute z-30 flex flex-col gap-0.5 rounded-none border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-none"
           style={{
             left:
               popupSide === "left"
@@ -2620,7 +2621,7 @@ export default function OutageMap({
         <section
           role="dialog"
           aria-label="Choose utility"
-          className="absolute inset-x-3 bottom-16 z-40 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
+          className="absolute inset-x-3 bottom-16 z-40 mx-auto flex max-w-sm flex-col gap-2 rounded-none border border-[var(--input)] bg-popover p-3 text-popover-foreground shadow-none"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col">
@@ -2638,7 +2639,7 @@ export default function OutageMap({
               type="button"
               onClick={() => setUtilityChooser(null)}
               aria-label="Close"
-              className="-m-1 cursor-pointer rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-m-1 cursor-pointer rounded-none p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
@@ -2652,7 +2653,7 @@ export default function OutageMap({
                   onSelectUtility?.(utility.id);
                   setUtilityChooser(null);
                 }}
-                className="flex w-full cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex w-full cursor-pointer items-start gap-2 rounded-none border border-[var(--line)] px-2.5 py-2 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center">
                   {utility.notice !== null && (
@@ -2680,7 +2681,7 @@ export default function OutageMap({
       {isNational && nationalError && (
         <div
           role="alert"
-          className="absolute left-3 right-14 top-3 z-20 flex flex-col items-start gap-2 rounded-md border bg-background p-3 text-sm shadow-md sm:right-auto sm:w-80"
+          className="absolute left-3 right-14 top-3 z-20 flex flex-col items-start gap-2 rounded-none border border-[var(--input)] bg-background p-3 text-sm shadow-none sm:right-auto sm:w-80"
         >
           <p className="font-medium">
             Couldn't load the national utility overview.
@@ -2698,7 +2699,7 @@ export default function OutageMap({
       {labels && hoveredInfo && !peeked && (
         <div
           ref={popupRef}
-          className="pointer-events-none absolute z-30 flex flex-col gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md backdrop-blur-sm"
+          className="pointer-events-none absolute z-30 flex flex-col gap-0.5 rounded-none border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-none"
           style={{
             left:
               popupSide === "left"

@@ -26,7 +26,7 @@ import { uptimeLabel } from "#/outages/uptime-format.ts";
 import { getUtility } from "#/outages/utilities";
 
 const LINK =
-  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline";
+  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]";
 
 function mapLink(area: HomeArea): string {
   const node: SheetNode = { kind: "area", ...area };
@@ -118,14 +118,14 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
       {!hydrated ? (
         <Skeleton aria-hidden="true" className="h-16 w-full" />
       ) : pins.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-(--line) px-4 py-6 text-center text-sm text-(--sea-ink-soft)">
+        <p className="rounded-none border border-dashed border-(--line) px-4 py-6 text-center text-sm text-(--sea-ink-soft)">
           Pin the places you care about, like family or work, to see their
           outages here.
         </p>
       ) : (
         <ul
           ref={listRef}
-          className="flex flex-col divide-y divide-(--line) rounded-xl border border-(--line) bg-(--surface-strong)"
+          className="flex flex-col divide-y divide-(--line) rounded-none border border-(--line) bg-(--surface-strong)"
         >
           {pins.map((area) => (
             <PinnedRow
@@ -234,7 +234,7 @@ function PinnedRow({
             {name}
           </span>
           {currentPcode === area.pcode && (
-            <span className="shrink-0 rounded-full border border-(--line) px-2 text-xs text-(--sea-ink-soft)">
+            <span className="shrink-0 rounded-none border border-(--line) px-2 text-xs text-(--sea-ink-soft)">
               Current area
             </span>
           )}
