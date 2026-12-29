@@ -60,10 +60,10 @@ import {
 } from "./map-settings.ts";
 import {
   allUtilityMunicipalityTileIds,
+  allUtilityProvinceTileIds,
   nationalCountGeoJson,
   nationalFillColorExpression,
-  resolveTileUtilityId,
-  utilitiesByMunicipalityTileId,
+  resolveNationalUtilityId,
 } from "./national-map.ts";
 import { setSetting, useSettings } from "./settings.ts";
 import {
@@ -121,15 +121,15 @@ const MAP_ID = {
 } as const;
 
 const NATIONAL_ID = {
-  fill: "national-utility-fill",
-  line: "national-utility-line",
+  fill: (level: AdminLevel) => `national-${level}-fill`,
+  line: (level: AdminLevel) => `national-${level}-line`,
   countsSource: "national-utility-counts",
   countsCircle: "national-utility-circles",
   countsSymbol: "national-utility-labels",
 } as const;
 
-const UTILITIES_BY_TILE = utilitiesByMunicipalityTileId();
 const UTILITY_TILES = allUtilityMunicipalityTileIds();
+const UTILITY_PROVINCE_TILES = allUtilityProvinceTileIds();
 
 const CUSTOM_LAYER_IDS = new Set([
   ...LEVELS.flatMap((level) => [
@@ -144,8 +144,10 @@ const CUSTOM_LAYER_IDS = new Set([
     highlightFillId(level.id),
   ]),
   MAP_ID.serviceAreaOutline,
-  NATIONAL_ID.fill,
-  NATIONAL_ID.line,
+  ...LEVELS.flatMap((level) => [
+    NATIONAL_ID.fill(level.id),
+    NATIONAL_ID.line(level.id),
+  ]),
   NATIONAL_ID.countsCircle,
   NATIONAL_ID.countsSymbol,
 ]);
@@ -393,15 +395,58 @@ type HoverInfo = {
   props: Record<string, unknown>;
 } | null;
 
-type NationalHover = {
-  x: number;
-  y: number;
-  utilityId: string;
-  shortName: string;
-  name: string;
-  total: number;
-  ongoing: number;
-} | null;
+type NationalHover =
+  | {
+      x: number;
+      y: number;
+      type: "area";
+      props: Record<string, unknown>;
+    }
+  | {
+      x: number;
+      y: number;
+      type: "utility";
+      utilityId: string;
+      shortName: string;
+      name: string;
+      total: number;
+      ongoing: number;
+    }
+  | null;
+
+function noticeText(total: number, ongoing: number): string {
+  const count =
+    total >= 1
+      ? `${total} ${total === 1 ? "notice" : "notices"}`
+      : "No notices";
+  return ongoing > 0 ? `${count} · ${ongoing} ongoing` : count;
+}
+
+function nationalAreaHover(
+  props: Record<string, unknown>,
+  level: AdminLevel,
+  overview: UtilitiesOverview | undefined,
+  cityNames?: Record<string, string>,
+  provinceNames?: Record<string, string>,
+) {
+  const labels = tooltipLabels(props, cityNames, provinceNames);
+  const utilityId = resolveNationalUtilityId(props, level, overview);
+  if (!utilityId) return { labels, utility: null };
+  const overviewItem = overview?.utilities.find((u) => u.id === utilityId);
+  const registry = getUtility(utilityId);
+  return {
+    labels,
+    utility: {
+      shortName: overviewItem?.shortName ?? registry?.shortName ?? utilityId,
+      notice: overview
+        ? noticeText(
+            overviewItem?.counts.total ?? 0,
+            overviewItem?.counts.ongoing ?? 0,
+          )
+        : null,
+    },
+  };
+}
 
 function pcodeOf(props: Record<string, unknown>, key: string) {
   return props[key] != null ? tileIdToPsgc(props[key]) : undefined;
@@ -1054,8 +1099,16 @@ function removeBoundaryLayers(map: MapLibreMap) {
   if (map.getSource(MAP_ID.source)) map.removeSource(MAP_ID.source);
 }
 
-function nationalFilter(): FilterSpecification {
-  if (UTILITY_TILES.length === 0) return ["==", ["get", "adm3_psgc"], -1];
+function nationalFilter(level: AdminLevel): FilterSpecification {
+  if (level === "province") {
+    if (UTILITY_PROVINCE_TILES.length === 0) {
+      return ["==", ["get", "adm2_psgc"], -1];
+    }
+    return ["in", ["get", "adm2_psgc"], ["literal", UTILITY_PROVINCE_TILES]];
+  }
+  if (UTILITY_TILES.length === 0) {
+    return ["==", ["get", "adm3_psgc"], -1];
+  }
   return ["in", ["get", "adm3_psgc"], ["literal", UTILITY_TILES]];
 }
 
@@ -1066,31 +1119,35 @@ function addNationalLayers(map: MapLibreMap) {
       data: { type: "FeatureCollection", features: [] },
     });
   }
-  const filter = nationalFilter();
-  if (!map.getLayer(NATIONAL_ID.fill)) {
-    map.addLayer({
-      id: NATIONAL_ID.fill,
-      type: "fill",
-      source: MAP_ID.source,
-      "source-layer": "PH_Adm3_MuniCities",
-      filter,
-      layout: { visibility: "none" },
-      paint: { "fill-color": "#cbd5e1", "fill-opacity": 0.55 },
-    });
-  }
-  if (!map.getLayer(NATIONAL_ID.line)) {
-    map.addLayer({
-      id: NATIONAL_ID.line,
-      type: "line",
-      source: MAP_ID.source,
-      "source-layer": "PH_Adm3_MuniCities",
-      filter,
-      layout: { visibility: "none" },
-      paint: {
-        "line-color": "rgba(100,116,139,0.45)",
-        "line-width": 0.8,
-      },
-    });
+  for (const level of LEVELS) {
+    const fillId = NATIONAL_ID.fill(level.id);
+    const lineId = NATIONAL_ID.line(level.id);
+    const filter = nationalFilter(level.id);
+    if (!map.getLayer(fillId)) {
+      map.addLayer({
+        id: fillId,
+        type: "fill",
+        source: MAP_ID.source,
+        "source-layer": level.sourceLayer,
+        filter,
+        layout: { visibility: "none" },
+        paint: { "fill-color": "#cbd5e1", "fill-opacity": 0.55 },
+      });
+    }
+    if (!map.getLayer(lineId)) {
+      map.addLayer({
+        id: lineId,
+        type: "line",
+        source: MAP_ID.source,
+        "source-layer": level.sourceLayer,
+        filter,
+        layout: { visibility: "none" },
+        paint: {
+          "line-color": "rgba(100,116,139,0.45)",
+          "line-width": 0.8,
+        },
+      });
+    }
   }
   if (!map.getLayer(NATIONAL_ID.countsCircle)) {
     map.addLayer({
@@ -1100,14 +1157,9 @@ function addNationalLayers(map: MapLibreMap) {
       layout: { visibility: "none" },
       paint: {
         "circle-radius": 13,
-        "circle-color": [
-          "case",
-          [">", ["get", "ongoing"], 0],
-          "#b91c1c",
-          "#b45309",
-        ],
+        "circle-color": "#b91c1c",
         "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": ["case", [">", ["get", "ongoing"], 0], 3, 1.5],
+        "circle-stroke-width": 1.5,
       },
     });
   }
@@ -1118,12 +1170,7 @@ function addNationalLayers(map: MapLibreMap) {
       source: NATIONAL_ID.countsSource,
       layout: {
         visibility: "none",
-        "text-field": [
-          "case",
-          [">", ["get", "ongoing"], 0],
-          ["concat", ["to-string", ["get", "total"]], "•"],
-          ["to-string", ["get", "total"]],
-        ],
+        "text-field": ["to-string", ["get", "total"]],
         "text-font": ["Noto Sans Bold"],
         "text-size": 12,
         "text-allow-overlap": true,
@@ -1135,12 +1182,12 @@ function addNationalLayers(map: MapLibreMap) {
 }
 
 function removeNationalLayers(map: MapLibreMap) {
-  for (const id of [
-    NATIONAL_ID.countsSymbol,
-    NATIONAL_ID.countsCircle,
-    NATIONAL_ID.line,
-    NATIONAL_ID.fill,
-  ]) {
+  for (const level of LEVELS) {
+    for (const id of [NATIONAL_ID.fill(level.id), NATIONAL_ID.line(level.id)]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
+  }
+  for (const id of [NATIONAL_ID.countsSymbol, NATIONAL_ID.countsCircle]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
   if (map.getSource(NATIONAL_ID.countsSource)) {
@@ -1209,6 +1256,7 @@ type BoundaryLayersProps = {
   utilityId: string;
   areaBounds?: Record<string, number[]>;
   activeLevel: AdminLevel;
+  nationalLevel: AdminLevel;
   showBaseMap: boolean;
   showBoundaries: boolean;
   counts: AreaOverlayCounts;
@@ -1228,6 +1276,7 @@ function BoundaryLayers({
   utilityId,
   areaBounds,
   activeLevel,
+  nationalLevel,
   showBaseMap,
   showBoundaries,
   counts,
@@ -1249,6 +1298,8 @@ function BoundaryLayers({
   utilityIdRef.current = utilityId;
   const activeLevelRef = useRef(activeLevel);
   activeLevelRef.current = activeLevel;
+  const nationalLevelRef = useRef(nationalLevel);
+  nationalLevelRef.current = nationalLevel;
   const showBaseMapRef = useRef(showBaseMap);
   showBaseMapRef.current = showBaseMap;
   const showBoundariesRef = useRef(showBoundaries);
@@ -1376,44 +1427,60 @@ function BoundaryLayers({
       clicks.push([id, click]);
     }
 
-    const utilityForTile = (raw: unknown) => {
-      if (raw == null) return undefined;
-      const tileId = Number(raw);
-      if (!Number.isFinite(tileId)) return undefined;
-      return resolveTileUtilityId(
-        tileId,
-        nationalOverviewRef.current,
-        UTILITIES_BY_TILE,
-      );
-    };
-    const fillMove = (e: MapLayerMouseEvent) => {
-      if (scopeRef.current !== "national") return;
-      const utilityId = utilityForTile(e.features?.[0]?.properties?.adm3_psgc);
-      if (!utilityId) return;
-      m.getCanvas().style.cursor = "pointer";
-      const overviewItem = nationalOverviewRef.current?.utilities.find(
-        (u) => u.id === utilityId,
-      );
-      const registry = getUtility(utilityId);
-      onNationalHoverRef.current({
-        x: e.point.x,
-        y: e.point.y,
-        utilityId,
-        shortName: overviewItem?.shortName ?? registry?.shortName ?? utilityId,
-        name: overviewItem?.name ?? registry?.name ?? "",
-        total: overviewItem?.counts.total ?? 0,
-        ongoing: overviewItem?.counts.ongoing ?? 0,
-      });
-    };
+    for (const level of LEVELS) {
+      const id = NATIONAL_ID.fill(level.id);
+      const move = (e: MapLayerMouseEvent) => {
+        if (
+          scopeRef.current !== "national" ||
+          nationalLevelRef.current !== level.id
+        ) {
+          return;
+        }
+        const feature = e.features?.[0];
+        if (!feature) return;
+        m.getCanvas().style.cursor = "pointer";
+        onNationalHoverRef.current({
+          x: e.point.x,
+          y: e.point.y,
+          type: "area",
+          props: (feature.properties ?? {}) as Record<string, unknown>,
+        });
+      };
+      const leave = () => {
+        if (scopeRef.current !== "national") return;
+        m.getCanvas().style.cursor = "";
+        onNationalHoverRef.current(null);
+      };
+      const click = (e: MapLayerMouseEvent) => {
+        if (
+          scopeRef.current !== "national" ||
+          nationalLevelRef.current !== level.id
+        ) {
+          return;
+        }
+        const props = (e.features?.[0]?.properties ?? {}) as Record<
+          string,
+          unknown
+        >;
+        const utilityId = resolveNationalUtilityId(
+          props,
+          level.id,
+          nationalOverviewRef.current,
+        );
+        if (utilityId) onSelectUtilityRef.current?.(utilityId);
+      };
+      m.on("mousemove", id, move);
+      m.on("mouseleave", id, leave);
+      m.on("click", id, click);
+      moves.push([id, move]);
+      leaves.push([id, leave]);
+      clicks.push([id, click]);
+    }
+
     const nationalLeave = () => {
       if (scopeRef.current !== "national") return;
       m.getCanvas().style.cursor = "";
       onNationalHoverRef.current(null);
-    };
-    const fillClick = (e: MapLayerMouseEvent) => {
-      if (scopeRef.current !== "national") return;
-      const utilityId = utilityForTile(e.features?.[0]?.properties?.adm3_psgc);
-      if (utilityId) onSelectUtilityRef.current?.(utilityId);
     };
     const countsMove = (e: MapLayerMouseEvent) => {
       if (scopeRef.current !== "national") return;
@@ -1423,6 +1490,7 @@ function BoundaryLayers({
       onNationalHoverRef.current({
         x: e.point.x,
         y: e.point.y,
+        type: "utility",
         utilityId: String(props.utilityId),
         shortName: String(props.shortName ?? ""),
         name: String(props.name ?? ""),
@@ -1438,26 +1506,20 @@ function BoundaryLayers({
       }
     };
 
-    m.on("mousemove", NATIONAL_ID.fill, fillMove);
-    m.on("mouseleave", NATIONAL_ID.fill, nationalLeave);
-    m.on("click", NATIONAL_ID.fill, fillClick);
     for (const id of [NATIONAL_ID.countsCircle, NATIONAL_ID.countsSymbol]) {
       m.on("mousemove", id, countsMove);
       m.on("mouseleave", id, nationalLeave);
       m.on("click", id, countsClick);
     }
     moves.push(
-      [NATIONAL_ID.fill, fillMove],
       [NATIONAL_ID.countsCircle, countsMove],
       [NATIONAL_ID.countsSymbol, countsMove],
     );
     leaves.push(
-      [NATIONAL_ID.fill, nationalLeave],
       [NATIONAL_ID.countsCircle, nationalLeave],
       [NATIONAL_ID.countsSymbol, nationalLeave],
     );
     clicks.push(
-      [NATIONAL_ID.fill, fillClick],
       [NATIONAL_ID.countsCircle, countsClick],
       [NATIONAL_ID.countsSymbol, countsClick],
     );
@@ -1516,46 +1578,59 @@ function BoundaryLayers({
 
   useEffect(() => {
     const m = map;
-    if (!m || !isLoaded || !m.getLayer(NATIONAL_ID.fill)) return;
-    const visibility = isNational ? "visible" : "none";
-    for (const id of [
-      NATIONAL_ID.fill,
-      NATIONAL_ID.line,
-      NATIONAL_ID.countsCircle,
-      NATIONAL_ID.countsSymbol,
-    ]) {
-      m.setLayoutProperty(id, "visibility", visibility);
+    if (!m || !isLoaded || !m.getLayer(NATIONAL_ID.countsCircle)) return;
+    const dark = resolvedTheme === "dark";
+    for (const level of LEVELS) {
+      const fillId = NATIONAL_ID.fill(level.id);
+      const lineId = NATIONAL_ID.line(level.id);
+      const visibility =
+        isNational && nationalLevel === level.id ? "visible" : "none";
+      const filter = nationalFilter(level.id);
+      for (const id of [fillId, lineId]) {
+        if (!m.getLayer(id)) continue;
+        m.setLayoutProperty(id, "visibility", visibility);
+        m.setFilter(id, filter);
+      }
+      if (m.getLayer(fillId)) {
+        m.setPaintProperty(
+          fillId,
+          "fill-color",
+          nationalFillColorExpression(nationalOverview, dark, level.id),
+        );
+        m.setPaintProperty(fillId, "fill-opacity", 0.55);
+      }
+      if (m.getLayer(lineId)) {
+        m.setPaintProperty(
+          lineId,
+          "line-color",
+          dark ? "rgba(148,163,184,0.55)" : "rgba(100,116,139,0.45)",
+        );
+        m.setPaintProperty(lineId, "line-width", 0.8);
+      }
+    }
+    const countsVisibility = isNational ? "visible" : "none";
+    for (const id of [NATIONAL_ID.countsCircle, NATIONAL_ID.countsSymbol]) {
+      m.setLayoutProperty(id, "visibility", countsVisibility);
     }
     if (!isNational) {
       onNationalHoverRef.current(null);
       return;
     }
-    const filter = nationalFilter();
-    for (const id of [NATIONAL_ID.fill, NATIONAL_ID.line]) {
-      m.setFilter(id, filter);
-    }
-    const dark = resolvedTheme === "dark";
     m.setPaintProperty(
-      NATIONAL_ID.fill,
-      "fill-color",
-      nationalFillColorExpression(nationalOverview, dark),
-    );
-    m.setPaintProperty(NATIONAL_ID.fill, "fill-opacity", 0.55);
-    m.setPaintProperty(
-      NATIONAL_ID.line,
-      "line-color",
-      dark ? "rgba(148,163,184,0.55)" : "rgba(100,116,139,0.45)",
-    );
-    m.setPaintProperty(NATIONAL_ID.line, "line-width", 0.8);
-    m.setPaintProperty(NATIONAL_ID.countsCircle, "circle-color", [
-      "case",
-      [">", ["get", "ongoing"], 0],
+      NATIONAL_ID.countsCircle,
+      "circle-color",
       dark ? "#dc2626" : "#b91c1c",
-      dark ? "#d97706" : "#b45309",
-    ]);
+    );
     const source = m.getSource<GeoJSONSource>(NATIONAL_ID.countsSource);
     source?.setData(nationalCountGeoJson(nationalOverview));
-  }, [map, isLoaded, isNational, nationalOverview, resolvedTheme]);
+  }, [
+    map,
+    isLoaded,
+    isNational,
+    nationalLevel,
+    nationalOverview,
+    resolvedTheme,
+  ]);
 
   useEffect(() => {
     const m = map;
@@ -1637,6 +1712,17 @@ export default function OutageMap({
   const setLegendOpen = (v: boolean | ((p: boolean) => boolean)) =>
     setMapSetting("legendOpen", v);
   const setActiveLevel = (v: AdminLevel) => setMapSetting("activeLevel", v);
+  const [nationalLevel, setNationalLevel] = useState<AdminLevel>("city");
+  const shownLevel = isNational ? nationalLevel : activeLevel;
+  const handleLevelChange = (value: string) => {
+    if (isNational) {
+      setNationalLevel(value as AdminLevel);
+      setNationalHover(null);
+      return;
+    }
+    setActiveLevel(value as AdminLevel);
+    onNodesChange([]);
+  };
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [fitUtilityKey, setFitUtilityKey] = useState(0);
   const { data: geo } = useUtilityGeo(utilityId);
@@ -1725,6 +1811,16 @@ export default function OutageMap({
     hoveredInfo.props[hoveredKey] != null
       ? tileIdToPsgc(hoveredInfo.props[hoveredKey])
       : null;
+  const nationalArea =
+    isNational && nationalHover?.type === "area"
+      ? nationalAreaHover(
+          nationalHover.props,
+          nationalLevel,
+          nationalOverview,
+          geo?.cityNames,
+          geo?.provinceNames,
+        )
+      : null;
 
   // A clicked area gets a quick look first; the sheet opens from its "Details".
   const [peeked, setPeeked] = useState<PeekedArea | null>(null);
@@ -1733,6 +1829,7 @@ export default function OutageMap({
   useEffect(() => {
     setHoveredInfo(null);
     setNationalHover(null);
+    setNationalLevel("city");
     if (isNational) setPeeked(null);
   }, [isNational]);
 
@@ -1863,6 +1960,7 @@ export default function OutageMap({
           utilityId={utilityId}
           areaBounds={geo?.bounds}
           activeLevel={activeLevel}
+          nationalLevel={nationalLevel}
           showBaseMap={showBaseMap}
           showBoundaries={showBoundaries}
           counts={affectedCounts}
@@ -1957,24 +2055,26 @@ export default function OutageMap({
             </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <MapButton
-                pressed={showBoundaries}
-                aria-label={
-                  showBoundaries ? "Hide boundaries" : "Show boundaries"
-                }
-                onClick={() => setShowBoundaries((v) => !v)}
-              >
-                <Layers />
-              </MapButton>
-            </TooltipTrigger>
-            <TooltipContent side="left">
-              {showBoundaries ? "Hide boundaries" : "Show boundaries"}
-            </TooltipContent>
-          </Tooltip>
+          {!isNational && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <MapButton
+                  pressed={showBoundaries}
+                  aria-label={
+                    showBoundaries ? "Hide boundaries" : "Show boundaries"
+                  }
+                  onClick={() => setShowBoundaries((v) => !v)}
+                >
+                  <Layers />
+                </MapButton>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {showBoundaries ? "Hide boundaries" : "Show boundaries"}
+              </TooltipContent>
+            </Tooltip>
+          )}
 
-          {unscheduledEnabled && (
+          {unscheduledEnabled && !isNational && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <MapButton
@@ -2012,17 +2112,19 @@ export default function OutageMap({
             </Tooltip>
           )}
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <MapButton
-                aria-label={fitUtilityLabel}
-                onClick={() => setFitUtilityKey((k) => k + 1)}
-              >
-                <Scan />
-              </MapButton>
-            </TooltipTrigger>
-            <TooltipContent side="left">{fitUtilityLabel}</TooltipContent>
-          </Tooltip>
+          {!isNational && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <MapButton
+                  aria-label={fitUtilityLabel}
+                  onClick={() => setFitUtilityKey((k) => k + 1)}
+                >
+                  <Scan />
+                </MapButton>
+              </TooltipTrigger>
+              <TooltipContent side="left">{fitUtilityLabel}</TooltipContent>
+            </Tooltip>
+          )}
 
           <Tooltip>
             <TooltipTrigger asChild>
@@ -2055,58 +2157,63 @@ export default function OutageMap({
               </MapButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Zoom to on hover</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  checked={fitOnOutageHover}
-                  onCheckedChange={(v) => setSetting("fitOnOutageHover", v)}
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer"
-                >
-                  Outages
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={fitOnAreaHover}
-                  onCheckedChange={(v) => setSetting("fitOnAreaHover", v)}
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer"
-                >
-                  Areas
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Zoom when the map opens</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  checked={fitOnMapOpen}
-                  onCheckedChange={(v) => setSetting("fitOnMapOpen", v)}
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer"
-                >
-                  My area
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Zoom when opening details</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  checked={fitOnAreaClick}
-                  onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer"
-                >
-                  Areas
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
+              {!isNational && (
+                <>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Zoom to on hover</DropdownMenuLabel>
+                    <DropdownMenuCheckboxItem
+                      checked={fitOnOutageHover}
+                      onCheckedChange={(v) => setSetting("fitOnOutageHover", v)}
+                      onSelect={(e) => e.preventDefault()}
+                      className="cursor-pointer"
+                    >
+                      Outages
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={fitOnAreaHover}
+                      onCheckedChange={(v) => setSetting("fitOnAreaHover", v)}
+                      onSelect={(e) => e.preventDefault()}
+                      className="cursor-pointer"
+                    >
+                      Areas
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                      Zoom when the map opens
+                    </DropdownMenuLabel>
+                    <DropdownMenuCheckboxItem
+                      checked={fitOnMapOpen}
+                      onCheckedChange={(v) => setSetting("fitOnMapOpen", v)}
+                      onSelect={(e) => e.preventDefault()}
+                      className="cursor-pointer"
+                    >
+                      My area
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                      Zoom when opening details
+                    </DropdownMenuLabel>
+                    <DropdownMenuCheckboxItem
+                      checked={fitOnAreaClick}
+                      onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
+                      onSelect={(e) => e.preventDefault()}
+                      className="cursor-pointer"
+                    >
+                      Areas
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Admin level</DropdownMenuLabel>
                 <DropdownMenuRadioGroup
-                  value={activeLevel}
-                  onValueChange={(value) => {
-                    setActiveLevel(value as AdminLevel);
-                    onNodesChange([]);
-                  }}
+                  value={shownLevel}
+                  onValueChange={handleLevelChange}
                 >
                   {LEVELS.map((level) => (
                     <DropdownMenuRadioItem
@@ -2143,13 +2250,15 @@ export default function OutageMap({
               >
                 Base map
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={showBoundaries}
-                onCheckedChange={setShowBoundaries}
-              >
-                Boundaries
-              </DropdownMenuCheckboxItem>
-              {unscheduledEnabled && (
+              {!isNational && (
+                <DropdownMenuCheckboxItem
+                  checked={showBoundaries}
+                  onCheckedChange={setShowBoundaries}
+                >
+                  Boundaries
+                </DropdownMenuCheckboxItem>
+              )}
+              {unscheduledEnabled && !isNational && (
                 <DropdownMenuCheckboxItem
                   checked={showResolvedOutages}
                   onCheckedChange={setShowResolvedOutages}
@@ -2158,35 +2267,38 @@ export default function OutageMap({
                 </DropdownMenuCheckboxItem>
               )}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Zoom when the map opens</DropdownMenuLabel>
-              <DropdownMenuCheckboxItem
-                checked={fitOnMapOpen}
-                onCheckedChange={(v) => setSetting("fitOnMapOpen", v)}
-              >
-                My area
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Zoom when opening details</DropdownMenuLabel>
-              <DropdownMenuCheckboxItem
-                checked={fitOnAreaClick}
-                onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
-              >
-                Areas
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuGroup>
+            {!isNational && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Zoom when the map opens</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={fitOnMapOpen}
+                    onCheckedChange={(v) => setSetting("fitOnMapOpen", v)}
+                  >
+                    My area
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    Zoom when opening details
+                  </DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={fitOnAreaClick}
+                    onCheckedChange={(v) => setSetting("fitOnAreaClick", v)}
+                  >
+                    Areas
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Admin level</DropdownMenuLabel>
               <DropdownMenuRadioGroup
-                value={activeLevel}
-                onValueChange={(value) => {
-                  setActiveLevel(value as AdminLevel);
-                  onNodesChange([]);
-                }}
+                value={shownLevel}
+                onValueChange={handleLevelChange}
               >
                 {LEVELS.map((level) => (
                   <DropdownMenuRadioItem key={level.id} value={level.id}>
@@ -2197,13 +2309,15 @@ export default function OutageMap({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <MapButton
-          aria-label={fitUtilityLabel}
-          onClick={() => setFitUtilityKey((k) => k + 1)}
-          className={MAP_BUTTON_FRAME}
-        >
-          <Scan />
-        </MapButton>
+        {!isNational && (
+          <MapButton
+            aria-label={fitUtilityLabel}
+            onClick={() => setFitUtilityKey((k) => k + 1)}
+            className={MAP_BUTTON_FRAME}
+          >
+            <Scan />
+          </MapButton>
+        )}
         <MapButton
           pressed={isNational}
           aria-label={
@@ -2267,16 +2381,10 @@ export default function OutageMap({
                 </div>
                 <Separator />
                 <div className="flex items-center gap-2">
-                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground bg-muted text-[9px] font-bold text-foreground">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-white bg-[#b91c1c] text-[9px] font-bold text-white shadow-xs dark:bg-[#dc2626]">
                     2
                   </span>
-                  <span>Number circle = scheduled notices</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full border-[3px] border-foreground bg-muted text-[9px] font-bold text-foreground">
-                    2•
-                  </span>
-                  <span>Thick ring + • = ongoing</span>
+                  <span>Total notices for utility</span>
                 </div>
               </>
             ) : (
@@ -2349,16 +2457,39 @@ export default function OutageMap({
             top: nationalHover.y + 12,
           }}
         >
-          <p className="font-semibold">{nationalHover.shortName}</p>
-          <p className="text-muted-foreground">{nationalHover.name}</p>
-          {nationalOverview && (
-            <p className="mt-0.5 border-t pt-1">
-              {nationalHover.total >= 1
-                ? `${nationalHover.total} ${nationalHover.total === 1 ? "notice" : "notices"}`
-                : "No notices"}
-              {nationalHover.ongoing > 0 &&
-                ` · ${nationalHover.ongoing} ongoing`}
-            </p>
+          {nationalHover.type === "utility" ? (
+            <>
+              <p className="font-semibold">{nationalHover.shortName}</p>
+              <p className="text-muted-foreground">{nationalHover.name}</p>
+              {nationalOverview && (
+                <p className="mt-0.5 border-t pt-1">
+                  {noticeText(nationalHover.total, nationalHover.ongoing)}
+                </p>
+              )}
+            </>
+          ) : (
+            nationalArea && (
+              <>
+                <p className="font-semibold">{nationalArea.labels.primary}</p>
+                {nationalArea.labels.secondary && (
+                  <p className="text-muted-foreground">
+                    {nationalArea.labels.secondary}
+                  </p>
+                )}
+                {nationalArea.labels.tertiary && (
+                  <p className="text-muted-foreground">
+                    {nationalArea.labels.tertiary}
+                  </p>
+                )}
+                {nationalArea.utility && (
+                  <p className="mt-0.5 border-t pt-1">
+                    {nationalArea.utility.shortName}
+                    {nationalArea.utility.notice &&
+                      ` · ${nationalArea.utility.notice}`}
+                  </p>
+                )}
+              </>
+            )
           )}
         </div>
       )}

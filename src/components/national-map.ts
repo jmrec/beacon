@@ -1,9 +1,10 @@
 import type { Feature, FeatureCollection, Point } from "geojson";
 import type { DataDrivenPropertyValueSpecification } from "maplibre-gl";
-import { psgcToTileId } from "../lib/psgc.ts";
+import { pcodeAtLevel, psgcToTileId } from "../lib/psgc.ts";
 import type { UtilityConfig } from "../outages/utilities.ts";
 import { listActiveUtilities } from "../outages/utilities.ts";
 import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
+import type { AdminLevel } from "./benguet-map.ts";
 
 type UtilityMunicipalities = Pick<UtilityConfig, "id" | "municipalities">;
 
@@ -15,6 +16,24 @@ export function utilitiesByMunicipalityTileId(
   for (const utility of utilities) {
     for (const pcode of utility.municipalities) {
       const tileId = psgcToTileId(pcode);
+      const serving = byTile.get(tileId);
+      if (!serving) byTile.set(tileId, [utility.id]);
+      else if (!serving.includes(utility.id)) serving.push(utility.id);
+    }
+  }
+  return byTile;
+}
+
+/** All active utilities serving each province, in registry order. */
+export function utilitiesByProvinceTileId(
+  utilities: readonly UtilityMunicipalities[] = listActiveUtilities(),
+): Map<number, string[]> {
+  const byTile = new Map<number, string[]>();
+  for (const utility of utilities) {
+    for (const pcode of utility.municipalities) {
+      const province = pcodeAtLevel(pcode, "province");
+      if (!province) continue;
+      const tileId = psgcToTileId(province);
       const serving = byTile.get(tileId);
       if (!serving) byTile.set(tileId, [utility.id]);
       else if (!serving.includes(utility.id)) serving.push(utility.id);
@@ -78,6 +97,12 @@ export function allUtilityMunicipalityTileIds(
   return [...ids];
 }
 
+export function allUtilityProvinceTileIds(
+  utilities: readonly UtilityMunicipalities[] = listActiveUtilities(),
+): number[] {
+  return [...utilitiesByProvinceTileId(utilities).keys()];
+}
+
 function fillColor(total: number, dark: boolean): string {
   if (total >= 6) return dark ? "#f87171" : "#dc2626";
   if (total >= 3) return dark ? "#fb923c" : "#ea580c";
@@ -88,6 +113,7 @@ function fillColor(total: number, dark: boolean): string {
 export function nationalFillColorExpression(
   overview: UtilitiesOverview | undefined,
   dark: boolean,
+  level: AdminLevel = "city",
 ): DataDrivenPropertyValueSpecification<string> {
   const counts = new Map(
     (overview?.utilities ?? []).map((utility) => [
@@ -95,9 +121,13 @@ export function nationalFillColorExpression(
       utility.counts.total,
     ]),
   );
+  const province = level === "province";
+  const byTile = province
+    ? utilitiesByProvinceTileId()
+    : utilitiesByMunicipalityTileId();
   const pairs: (number | string)[] = [];
-  for (const [tileId, utilityIds] of utilitiesByMunicipalityTileId()) {
-    // A shared municipality shows the busiest utility's color so a secondary
+  for (const [tileId, utilityIds] of byTile) {
+    // A shared area shows the busiest utility's color so a secondary
     // utility's notices are never hidden by the primary one.
     const total = Math.max(
       0,
@@ -107,10 +137,26 @@ export function nationalFillColorExpression(
   }
   return [
     "match",
-    ["get", "adm3_psgc"],
+    ["get", province ? "adm2_psgc" : "adm3_psgc"],
     ...pairs,
     fillColor(0, dark),
   ] as unknown as DataDrivenPropertyValueSpecification<string>;
+}
+
+export function resolveNationalUtilityId(
+  props: Record<string, unknown>,
+  level: AdminLevel,
+  overview: UtilitiesOverview | undefined,
+): string | undefined {
+  const raw = level === "province" ? props.adm2_psgc : props.adm3_psgc;
+  if (raw == null || raw === "") return undefined;
+  const tileId = Number(raw);
+  if (!Number.isFinite(tileId)) return undefined;
+  const map =
+    level === "province"
+      ? utilitiesByProvinceTileId()
+      : utilitiesByMunicipalityTileId();
+  return resolveTileUtilityId(tileId, overview, map);
 }
 
 export function nationalCountGeoJson(

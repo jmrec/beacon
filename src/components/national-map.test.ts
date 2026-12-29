@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { psgcToTileId } from "../lib/psgc.ts";
+import { pcodeAtLevel, psgcToTileId } from "../lib/psgc.ts";
 import { listActiveUtilities } from "../outages/utilities.ts";
 import type {
   UtilitiesOverview,
@@ -7,10 +7,13 @@ import type {
 } from "../outages/utilities-overview.ts";
 import {
   allUtilityMunicipalityTileIds,
+  allUtilityProvinceTileIds,
   nationalCountGeoJson,
   nationalFillColorExpression,
+  resolveNationalUtilityId,
   resolveTileUtilityId,
   utilitiesByMunicipalityTileId,
+  utilitiesByProvinceTileId,
   utilityByMunicipalityTileId,
 } from "./national-map.ts";
 
@@ -55,6 +58,22 @@ function overlappingMunicipality(): { pcode: string; utilities: string[] } {
   }
   const found = [...byPcode].find(([, serving]) => serving.length > 1);
   if (!found) throw new Error("expected a shared municipality in the registry");
+  return { pcode: found[0], utilities: found[1] };
+}
+
+function overlappingProvince(): { pcode: string; utilities: string[] } {
+  const byPcode = new Map<string, string[]>();
+  for (const utility of listActiveUtilities()) {
+    for (const muni of utility.municipalities) {
+      const pcode = pcodeAtLevel(muni, "province");
+      if (!pcode) continue;
+      const serving = byPcode.get(pcode) ?? [];
+      if (!serving.includes(utility.id)) serving.push(utility.id);
+      byPcode.set(pcode, serving);
+    }
+  }
+  const found = [...byPcode].find(([, serving]) => serving.length > 1);
+  if (!found) throw new Error("expected a shared province in the registry");
   return { pcode: found[0], utilities: found[1] };
 }
 
@@ -118,6 +137,50 @@ describe("allUtilityMunicipalityTileIds", () => {
       utilitiesByMunicipalityTileId().get(psgcToTileId(overlapping.pcode))
         ?.length,
     ).toBeGreaterThan(1);
+  });
+});
+
+describe("allUtilityProvinceTileIds", () => {
+  it("returns unique province tile IDs in first-seen order", () => {
+    const utilities = [
+      { id: "first", municipalities: ["1401101000", "1401103000"] },
+      { id: "second", municipalities: ["1401103000", "1401201000"] },
+    ];
+    expect(allUtilityProvinceTileIds(utilities)).toEqual([
+      1401100000, 1401200000,
+    ]);
+  });
+
+  it("has no duplicates across the active registry", () => {
+    const ids = allUtilityProvinceTileIds();
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual([...utilitiesByProvinceTileId().keys()]);
+    expect(ids.length).toBeGreaterThan(0);
+  });
+});
+
+describe("utilitiesByProvinceTileId", () => {
+  it("maps each province to every serving utility in registry order, deduped", () => {
+    const utilities = [
+      { id: "first", municipalities: ["1401101000", "1401103000"] },
+      { id: "second", municipalities: ["1401103000", "1401201000"] },
+      { id: "third", municipalities: ["1401104000"] },
+    ];
+    const map = utilitiesByProvinceTileId(utilities);
+    expect(map.get(psgcToTileId("1401100000"))).toEqual([
+      "first",
+      "second",
+      "third",
+    ]);
+    expect(map.get(psgcToTileId("1401200000"))).toEqual(["second"]);
+    expect(map.size).toBe(2);
+  });
+
+  it("returns multiple utilities for an overlapping province", () => {
+    const { pcode, utilities } = overlappingProvince();
+    const map = utilitiesByProvinceTileId();
+    expect(map.get(psgcToTileId(pcode))).toEqual(utilities);
+    expect(utilities.length).toBeGreaterThan(1);
   });
 });
 
@@ -198,6 +261,67 @@ describe("resolveTileUtilityId", () => {
   });
 });
 
+describe("resolveNationalUtilityId", () => {
+  it("resolves a shared province by notices, else the first serving utility", () => {
+    const { pcode, utilities: serving } = overlappingProvince();
+    const [primary, secondary] = serving;
+    if (!primary || !secondary) throw new Error("expected two utilities");
+    const tileId = psgcToTileId(pcode);
+    const counts = (total: number) => ({
+      total,
+      ongoing: 0,
+      scheduled: total,
+      unscheduled: 0,
+    });
+    const active = overview([
+      item({ id: primary, counts: counts(0) }),
+      item({ id: secondary, counts: counts(4) }),
+    ]);
+    expect(
+      resolveNationalUtilityId({ adm2_psgc: tileId }, "province", active),
+    ).toBe(secondary);
+    const quiet = overview([
+      item({ id: primary, counts: counts(0) }),
+      item({ id: secondary, counts: counts(0) }),
+    ]);
+    expect(
+      resolveNationalUtilityId({ adm2_psgc: tileId }, "province", quiet),
+    ).toBe(primary);
+    expect(
+      resolveNationalUtilityId({ adm2_psgc: tileId }, "province", undefined),
+    ).toBe(primary);
+    expect(
+      resolveNationalUtilityId({ adm3_psgc: tileId }, "province", active),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    "city",
+    "barangay",
+  ] as const)("resolves %s areas from adm3_psgc", (level) => {
+    const { pcode, utilities: serving } = overlappingMunicipality();
+    const [primary, secondary] = serving;
+    if (!primary || !secondary) throw new Error("expected two utilities");
+    const tileId = psgcToTileId(pcode);
+    const counts = (total: number) => ({
+      total,
+      ongoing: 0,
+      scheduled: total,
+      unscheduled: 0,
+    });
+    const data = overview([
+      item({ id: primary, counts: counts(0) }),
+      item({ id: secondary, counts: counts(4) }),
+    ]);
+    const props =
+      level === "barangay"
+        ? { adm4_psgc: 1401101001, adm3_psgc: tileId }
+        : { adm3_psgc: tileId };
+    expect(resolveNationalUtilityId(props, level, data)).toBe(secondary);
+    expect(resolveNationalUtilityId(props, level, undefined)).toBe(primary);
+  });
+});
+
 describe("nationalFillColorExpression", () => {
   const first = listActiveUtilities()[0];
   const tileId = psgcToTileId(first.municipalities[0] ?? "1401101000");
@@ -249,6 +373,47 @@ describe("nationalFillColorExpression", () => {
     expect(countColor(nationalFillColorExpression(lower, false), tile)).toBe(
       "#ea580c",
     );
+  });
+
+  it("matches province tile IDs on adm2_psgc at province level", () => {
+    const { pcode, utilities: serving } = overlappingProvince();
+    const [primary, secondary] = serving;
+    if (!primary || !secondary) throw new Error("expected two utilities");
+    const tile = psgcToTileId(pcode);
+    const counts = (total: number) => ({
+      total,
+      ongoing: 0,
+      scheduled: total,
+      unscheduled: 0,
+    });
+    const data = overview([
+      item({ id: primary, counts: counts(2) }),
+      item({ id: secondary, counts: counts(6) }),
+    ]);
+    const expression = nationalFillColorExpression(data, false, "province");
+    expect((expression as unknown as unknown[])[1]).toEqual([
+      "get",
+      "adm2_psgc",
+    ]);
+    expect(countColor(expression, tile)).toBe("#dc2626");
+    const lower = overview([
+      item({ id: primary, counts: counts(0) }),
+      item({ id: secondary, counts: counts(3) }),
+    ]);
+    expect(
+      countColor(nationalFillColorExpression(lower, false, "province"), tile),
+    ).toBe("#ea580c");
+  });
+
+  it.each([
+    "city",
+    "barangay",
+  ] as const)("matches municipality tile IDs on adm3_psgc at %s level", (level) => {
+    const expression = nationalFillColorExpression(undefined, false, level);
+    expect((expression as unknown as unknown[])[1]).toEqual([
+      "get",
+      "adm3_psgc",
+    ]);
   });
 
   it("uses the neutral fallback when no overview is loaded", () => {
