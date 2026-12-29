@@ -53,10 +53,12 @@ export interface MapSearch {
 }
 
 export function validateMapSearch(search: Record<string, unknown>): MapSearch {
+  const v = typeof search.v === "string" ? search.v : undefined;
+  const f = typeof search.f === "string" ? search.f : undefined;
   return {
-    v: typeof search.v === "string" ? search.v : undefined,
-    f: typeof search.f === "string" ? search.f : undefined,
-    scope: search.scope === "national" ? "national" : undefined,
+    v,
+    f,
+    scope: !v && !f && search.scope === "national" ? "national" : undefined,
   };
 }
 

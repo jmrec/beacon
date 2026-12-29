@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { validateMapSearch } from "../routes/map.tsx";
 import { tallyStrokeColor } from "./area-overlay";
 import { tooltipLabels } from "./OutageMap.tsx";
 
@@ -70,5 +71,34 @@ describe("tallyStrokeColor", () => {
     expect(
       tallyStrokeColor({ ongoing: 0, scheduled: 0, resolvedRecently: 0 }),
     ).toBeNull();
+  });
+});
+
+describe("validateMapSearch", () => {
+  it("keeps scope=national when no outage, area, or feeder is targeted", () => {
+    expect(validateMapSearch({ scope: "national" })).toEqual({
+      v: undefined,
+      f: undefined,
+      scope: "national",
+    });
+  });
+
+  it("drops scope=national when targeting an outage or area via v", () => {
+    const v = JSON.stringify([
+      { kind: "outage", outageId: 42, scheduled: true },
+    ]);
+    expect(validateMapSearch({ v, scope: "national" })).toEqual({
+      v,
+      f: undefined,
+      scope: undefined,
+    });
+  });
+
+  it("drops scope=national when targeting a feeder via f", () => {
+    expect(validateMapSearch({ f: "F1", scope: "national" })).toEqual({
+      v: undefined,
+      f: "F1",
+      scope: undefined,
+    });
   });
 });

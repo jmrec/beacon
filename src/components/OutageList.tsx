@@ -115,7 +115,7 @@ function outageMapSearch(row: OutageRow) {
     outageId: row.outageId,
     scheduled: row.scheduled,
   };
-  return { v: JSON.stringify([node]) };
+  return { v: JSON.stringify([node]), scope: undefined };
 }
 
 function applyStatusFilter(api: GridApi, nextStatus: string) {
@@ -274,7 +274,7 @@ function buildColDefs(showFeeder: boolean): ColDef<OutageRow>[] {
     {
       colId: "map",
       headerName: "",
-      width: 90,
+      width: 110,
       sortable: false,
       resizable: false,
       cellRenderer: MapCell,
@@ -432,21 +432,25 @@ export default function OutageList() {
         </div>
       </section>
 
-      <div className="page-wrap flex flex-col gap-6 px-4 py-8 sm:gap-8 sm:py-10">
+      <div className="flex flex-col gap-6 py-8 sm:gap-8 sm:py-10">
         {isLoading && (
-          <p className="text-sm text-[var(--sea-ink-soft)]">Loading outages…</p>
+          <p className="page-wrap px-4 text-sm text-[var(--sea-ink-soft)]">
+            Loading outages…
+          </p>
         )}
         {isError && (
-          <p className="text-sm text-rose-600 dark:text-rose-400">
+          <p className="page-wrap px-4 text-sm text-rose-600 dark:text-rose-400">
             Failed to load outages. Please try again later.
           </p>
         )}
 
         {!isLoading && !isError && data && (
           <>
-            <Overview data={data} showUnscheduled={unscheduledEnabled} />
+            <div className="page-wrap px-4">
+              <Overview data={data} showUnscheduled={unscheduledEnabled} />
+            </div>
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="page-wrap flex flex-wrap items-center justify-between gap-3 px-4">
                 <ViewTabs
                   view={activeView}
                   onChange={setView}
@@ -481,37 +485,45 @@ export default function OutageList() {
                 </select>
               </div>
               {viewRows.length === 0 ? (
-                <EmptyNote text="No outages in this view." />
+                <div className="page-wrap px-4">
+                  <EmptyNote text="No outages in this view." />
+                </div>
               ) : isMobile ? (
                 mobileRows.length === 0 ? (
-                  <EmptyNote text="No outages match your filters." />
+                  <div className="page-wrap px-4">
+                    <EmptyNote text="No outages match your filters." />
+                  </div>
                 ) : (
-                  <MobileOutageCards rows={mobileRows} />
+                  <div className="page-wrap px-4">
+                    <MobileOutageCards rows={mobileRows} />
+                  </div>
                 )
               ) : (
-                <GridShell>
-                  <AgGridReact
-                    theme={gridTheme}
-                    rowData={viewRows}
-                    columnDefs={columnDefs}
-                    defaultColDef={defaultColDef}
-                    quickFilterText={search}
-                    rowClass="cursor-pointer"
-                    onRowClicked={handleRowClicked}
-                    onCellKeyDown={handleCellKeyDown}
-                    onGridReady={(params) => {
-                      gridApiRef.current = params.api;
-                      if (status !== "all") {
-                        applyStatusFilter(params.api, status);
+                <div className="mx-auto w-full max-w-screen-2xl px-4">
+                  <GridShell>
+                    <AgGridReact
+                      theme={gridTheme}
+                      rowData={viewRows}
+                      columnDefs={columnDefs}
+                      defaultColDef={defaultColDef}
+                      quickFilterText={search}
+                      rowClass="cursor-pointer"
+                      onRowClicked={handleRowClicked}
+                      onCellKeyDown={handleCellKeyDown}
+                      onGridReady={(params) => {
+                        gridApiRef.current = params.api;
+                        if (status !== "all") {
+                          applyStatusFilter(params.api, status);
+                        }
+                        setResultCount(params.api.getDisplayedRowCount());
+                      }}
+                      onModelUpdated={(event) =>
+                        setResultCount(event.api.getDisplayedRowCount())
                       }
-                      setResultCount(params.api.getDisplayedRowCount());
-                    }}
-                    onModelUpdated={(event) =>
-                      setResultCount(event.api.getDisplayedRowCount())
-                    }
-                    getRowId={(params) => String(params.data.id)}
-                  />
-                </GridShell>
+                      getRowId={(params) => String(params.data.id)}
+                    />
+                  </GridShell>
+                </div>
               )}
             </div>
           </>
