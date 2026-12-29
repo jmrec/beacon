@@ -607,7 +607,7 @@ function ViewTabs({
     { key: "scheduled", label: "Scheduled", count: scheduledCount },
   ];
   return (
-    <div className="inline-flex max-w-full overflow-x-auto rounded-none border border-[var(--line)] bg-[var(--surface)] p-1">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-none border border-[var(--line)] bg-[var(--surface)] p-0.5">
       {tabs.map((tab) => {
         const active = view === tab.key;
         return (
@@ -616,18 +616,18 @@ function ViewTabs({
             type="button"
             onClick={() => onChange(tab.key)}
             aria-pressed={active}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-none border-b-2 border-transparent px-2 py-1.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-none px-2.5 py-1.5 text-xs font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-(--lagoon-deep) sm:gap-2 sm:px-3 sm:text-sm ${
               active
-                ? "border-[var(--ed-navy)] bg-[var(--ed-navy-tint)] text-[var(--lagoon-deep)]"
-                : "text-[var(--sea-ink-soft)] hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+                ? "bg-(--sea-ink) text-(--bg-base)"
+                : "text-(--sea-ink-soft) hover:text-(--sea-ink)"
             }`}
           >
             {tab.label}
             <span
               className={`rounded-none px-1.5 font-mono text-[10px] font-medium tabular-nums ${
                 active
-                  ? "bg-[var(--ed-navy)] text-white"
-                  : "bg-[var(--line)] text-[var(--sea-ink-soft)]"
+                  ? "bg-(--bg-base)/20 text-(--bg-base)"
+                  : "bg-(--line) text-(--sea-ink-soft)"
               }`}
             >
               {tab.count}

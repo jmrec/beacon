@@ -95,7 +95,7 @@ export default function Header() {
         <span className="inline-flex shrink-0 items-center bg-white px-1.5 py-0.5 font-mono text-[9px] leading-none font-semibold tracking-[0.14em] text-[var(--ed-navy-2)] uppercase">
           Independent
         </span>
-        <p className="min-w-0 flex-1 font-mono text-[10px] leading-tight font-medium tracking-[0.02em] text-white/90">
+        <p className="min-w-0 flex-1 font-mono text-[10px] leading-tight font-medium tracking-[0.02em] text-white">
           Open power outage tracker for the Philippines — not affiliated with
           BetterGov.ph, any utility, or government agency.
         </p>
@@ -151,7 +151,7 @@ export default function Header() {
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
-                className="h-8 cursor-pointer rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                className="h-8 cursor-pointer rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium text-foreground shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 aria-label="Outage period"
               >
                 {PERIOD_OPTIONS.map((p) => (
@@ -168,7 +168,7 @@ export default function Header() {
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex size-8 items-center justify-center rounded-none border border-[var(--input)] bg-background text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex size-8 items-center justify-center rounded-none border border-[var(--input)] bg-background text-foreground transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="sr-only">Go to Beacon GitHub</span>
               <GitHubIcon size={16} />
@@ -350,7 +350,7 @@ function UtilitySelect({
           type="button"
           aria-expanded={open}
           aria-label={`Utility: ${active?.shortName ?? u}`}
-          className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium shadow-none outline-none transition focus-visible:ring-2 focus-visible:ring-ring xl:w-auto xl:justify-normal"
+          className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium text-foreground shadow-none outline-none transition focus-visible:ring-2 focus-visible:ring-ring xl:w-auto xl:justify-normal"
         >
           <span>{active?.shortName ?? u}</span>
           <ChevronDown

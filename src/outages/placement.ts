@@ -110,7 +110,7 @@ export async function placeAdvisories(
   pairs: readonly FeederBarangayPair[],
   items: readonly {
     advisory: Advisory;
-    flags: { ongoing: boolean; resolvedRecently: boolean };
+    flags: { ongoing: boolean; resolvedRecently: boolean; scheduled?: boolean };
   }[],
 ): Promise<AreaOverlayOutage[]> {
   const pairsByFeeder = groupByFeeder(pairs);
@@ -206,7 +206,7 @@ function groupByFeeder(
 function fromResolution(
   advisory: Advisory,
   resolution: AreaResolution,
-  flags: { ongoing: boolean; resolvedRecently: boolean },
+  flags: { ongoing: boolean; resolvedRecently: boolean; scheduled?: boolean },
   placedBy: Exclude<PlacedBy, "feeder">,
 ): AreaOverlayOutage {
   const unresolved = [...resolution.unresolved];
@@ -246,7 +246,7 @@ function toOutcome(
   advisory: Advisory,
   pairs: readonly FeederBarangayPair[],
   crosswalk: Crosswalk,
-  flags: { ongoing: boolean; resolvedRecently: boolean },
+  flags: { ongoing: boolean; resolvedRecently: boolean; scheduled?: boolean },
   extraUnresolved: readonly string[] = [],
 ): AreaOverlayOutage {
   const byCity = new Map<

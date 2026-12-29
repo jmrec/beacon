@@ -22,7 +22,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
-import { getPeriodLabel } from "../outages/outage-period";
 import { getUtility } from "../outages/utilities";
 import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
 import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
@@ -55,6 +54,7 @@ import {
   feederCoverage,
   useMappedBarangays,
 } from "./feeders.ts";
+import { summarizeMapLegend } from "./map-legend.ts";
 import {
   hydrateMapSettings,
   setMapSetting,
@@ -1699,7 +1699,7 @@ function BoundaryLayers({
 export default function OutageMap({
   resolvedAreas,
   utilityId = "beneco",
-  period,
+  period: _period,
   outages,
   nodes,
   onNodesChange,
@@ -1777,8 +1777,10 @@ export default function OutageMap({
   const capabilities = utility?.capabilities;
   const feedersEnabled = capabilities?.feeders !== false;
   const unscheduledEnabled = capabilities?.unscheduled !== false;
+  const isBeneco = utility?.sourceType === "beneco-adms";
   const utilityName = utility?.shortName ?? utilityId;
   const fitUtilityLabel = `Fit ${utilityName} in view`;
+  const legendSummary = useMemo(() => summarizeMapLegend(outages), [outages]);
 
   useEffect(() => {
     hydrateMapSettings();
@@ -2441,12 +2443,12 @@ export default function OutageMap({
           Legend
         </MapButton>
         <Card
-          className={`w-37 gap-2 py-3 ${legendOpen ? "" : "hidden"} lg:flex`}
+          className={`w-48 gap-2 py-3 ${legendOpen ? "" : "hidden"} lg:flex`}
         >
           <CardHeader className="text-center">
             <CardTitle className="text-xs font-semibold">Legend</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2 text-xs px-3">
+          <CardContent className="flex flex-col gap-2 px-3 text-xs">
             {isNational ? (
               <>
                 <div className="flex items-center gap-2">
@@ -2479,48 +2481,70 @@ export default function OutageMap({
               </>
             ) : (
               <>
-                <div className="flex items-center gap-2">
-                  <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
-                  <span>Active outage</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
+                    <span>Active outage</span>
+                  </span>
+                  {!loading && (
+                    <span className="font-mono font-medium tabular-nums">
+                      {legendSummary.active}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <span className="size-3 shrink-0 rounded-full bg-[#3b82f6]" />
+                    <span>Scheduled</span>
+                  </span>
+                  {!loading && (
+                    <span className="font-mono font-medium tabular-nums">
+                      {legendSummary.scheduled}
+                    </span>
+                  )}
                 </div>
                 {unscheduledEnabled && (
-                  <div className="flex items-center gap-2">
-                    <span className="size-3 shrink-0 rounded-full bg-[#22c55e]" />
-                    <span>Resolved outage within period</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <span className="size-3 shrink-0 rounded-full bg-[#22c55e]" />
+                      <span>Resolved</span>
+                    </span>
+                    {!loading && (
+                      <span className="font-mono font-medium tabular-nums">
+                        {legendSummary.resolved}
+                      </span>
+                    )}
                   </div>
                 )}
-                <Separator />
-                <p>Solid = Whole area</p>
-                <p>Striped = Partial area</p>
+                {isBeneco && (
+                  <>
+                    <Separator />
+                    <p>Solid = Whole area</p>
+                    <p>Striped = Partial area</p>
+                  </>
+                )}
               </>
             )}
           </CardContent>
           <Separator />
-          <CardFooter className="flex flex-col gap-1 px-2">
+          <CardFooter className="flex flex-col items-start gap-1 px-3">
             {isNational ? (
               <>
-                <p className="text-muted-foreground text-xs">
-                  Period: {getPeriodLabel(period)}
-                </p>
-                <p className="text-muted-foreground text-xs">
+                {nationalOverview && (
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {nationalOverview.totals.notices === 0
+                      ? "No notices in this period."
+                      : `${nationalOverview.totals.notices} notices across ${nationalOverview.totals.utilitiesWithNotices} utilities.`}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
                   Click a utility to open its map.
                 </p>
               </>
             ) : (
-              <>
-                <p className="text-muted-foreground text-xs">
-                  No color = no outage
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  Period: {getPeriodLabel(period)}
-                </p>
-                {capabilities?.unscheduled === false && (
-                  <p className="text-muted-foreground text-xs">
-                    Scheduled notices only — live unscheduled outages are not
-                    available for {utilityName} yet.
-                  </p>
-                )}
-              </>
+              <p className="text-xs text-muted-foreground">
+                No color = no outage
+              </p>
             )}
           </CardFooter>
         </Card>

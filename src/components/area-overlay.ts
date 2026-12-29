@@ -11,6 +11,7 @@ export type PlacedBy = "rules" | "ai" | "feeder";
 export interface AreaOverlayOutage extends AreaResolutionOutcome {
   ongoing: boolean;
   resolvedRecently: boolean;
+  scheduled?: boolean;
   placedBy: PlacedBy;
   /** Barangay and municipality pcodes the AI added or widened (FR-056). */
   aiPcodes?: Pcode[];
@@ -19,6 +20,7 @@ export interface AreaOverlayOutage extends AreaResolutionOutcome {
 export interface PcodeTally {
   ongoing: number;
   resolvedRecently: number;
+  scheduled: number;
 }
 
 export interface CountMap extends Map<Pcode, PcodeTally> {}
@@ -30,7 +32,11 @@ export interface AreaOverlayCounts {
 }
 
 function bump(map: CountMap, pcode: Pcode, key: keyof PcodeTally, by = 1) {
-  const entry = map.get(pcode) ?? { ongoing: 0, resolvedRecently: 0 };
+  const entry = map.get(pcode) ?? {
+    ongoing: 0,
+    resolvedRecently: 0,
+    scheduled: 0,
+  };
   entry[key] += by;
   map.set(pcode, entry);
 }
@@ -51,7 +57,9 @@ export function aggregateOverlay(outages: readonly AreaOverlayOutage[]): {
       ? "ongoing"
       : outage.resolvedRecently
         ? "resolvedRecently"
-        : null;
+        : outage.scheduled
+          ? "scheduled"
+          : null;
     if (tallyKey === null) continue;
 
     for (const mun of outage.municipalities) {
@@ -104,11 +112,16 @@ export function tallyColor(tally: PcodeTally): string | null {
   if (tally.ongoing > 0) {
     return RED_SHADES[Math.min(tally.ongoing, RED_SHADES.length) - 1];
   }
+  if (tally.scheduled > 0) {
+    return BLUE_SHADES[Math.min(tally.scheduled, BLUE_SHADES.length) - 1];
+  }
   if (tally.resolvedRecently > 0) return GREEN;
   return null;
 }
 
 const GREEN = "#22c55e";
+
+const BLUE_SHADES = ["#60a5fa", "#3b82f6", "#2563eb", "#0b4fd9"];
 
 const RED_SHADES = ["#f87171", "#ef4444", "#dc2626", "#b91c1c"];
 

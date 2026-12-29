@@ -379,8 +379,10 @@ describe("OverlayService", () => {
       }),
     ]);
     const outages = await overlay.getOverlay("today");
-    expect(outages.map((o) => o.outageId)).toEqual([20]);
+    expect(outages.map((o) => o.outageId)).toEqual([20, 21]);
     expect(outages[0].ongoing).toBe(true);
+    expect(outages[1].ongoing).toBe(false);
+    expect(outages[1].scheduled).toBe(true);
   });
 
   it("does not shade withdrawn advisories", async () => {

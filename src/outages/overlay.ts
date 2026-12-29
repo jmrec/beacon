@@ -5,7 +5,7 @@ import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache } from "./areas/reach.ts";
-import { periodRange } from "./periods.ts";
+import { periodSpan } from "./periods.ts";
 import { placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
@@ -31,7 +31,7 @@ export class OverlayService {
   ): Promise<AreaOverlayOutage[]> {
     const now = this.clock.now();
     const [advisories, pairSet] = await Promise.all([
-      this.store.listAdvisories(periodRange(period, now), utilityId),
+      this.store.listAdvisories(periodSpan(period, now), utilityId),
       this.store.loadPairs(),
     ]);
     const reference = this.reference.get(pairSet, utilityId);
@@ -42,8 +42,19 @@ export class OverlayService {
         !ongoing &&
         advisory.kind === "unscheduled" &&
         wasDowntime(advisory, now);
-      if (!ongoing && !resolvedRecently) return [];
-      return [{ advisory, flags: { ongoing, resolvedRecently } }];
+      const scheduled =
+        !ongoing && !resolvedRecently && isUpcomingScheduled(advisory, now);
+      if (!ongoing && !resolvedRecently && !scheduled) return [];
+      return [
+        {
+          advisory,
+          flags: {
+            ongoing,
+            resolvedRecently,
+            ...(scheduled ? { scheduled: true } : {}),
+          },
+        },
+      ];
     });
 
     return placeAdvisories(
@@ -53,6 +64,15 @@ export class OverlayService {
       active,
     );
   }
+}
+
+function isUpcomingScheduled(advisory: Advisory, now: Date): boolean {
+  if (advisory.kind !== "scheduled") return false;
+  if (advisory.state === "cancelled" || advisory.state === "withdrawn") {
+    return false;
+  }
+  if (!advisory.timesConsistent || !advisory.startsAt) return false;
+  return advisory.startsAt > now;
 }
 
 function wasDowntime(advisory: Advisory, now: Date): boolean {

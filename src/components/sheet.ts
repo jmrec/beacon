@@ -194,7 +194,7 @@ export function affectedPcodesOf(
 
 /** Whether an outage is currently shown/colored on the map. */
 export function isActiveOverlay(outage: AreaOverlayOutage): boolean {
-  return outage.ongoing || outage.resolvedRecently;
+  return outage.ongoing || outage.resolvedRecently || !!outage.scheduled;
 }
 
 /**
