@@ -1,5 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { llmEnv } from "../resolver/env.ts";
 import {
@@ -8,17 +9,23 @@ import {
   goldenProblems,
   toAreaResolution,
 } from "../resolver/golden.ts";
-import {
-  deleteGolden,
-  listGolden,
-  saveGolden,
-} from "../resolver/golden-files.ts";
 import { getActiveLlm } from "../resolver/llm-client.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import { getResolverInspector } from "./composition.ts";
 
+const DEV_RESOLVER_MIDDLEWARE = "/__beacon/dev/resolver";
+
 function assertDev() {
   if (!import.meta.env.DEV) throw notFound();
+}
+
+async function devMiddlewareJson<T>(path: string, init?: RequestInit) {
+  const url = new URL(`${DEV_RESOLVER_MIDDLEWARE}${path}`, getRequestUrl());
+  const response = await fetch(url, init);
+  if (!response.ok) {
+    throw new Error(`Dev resolver middleware failed (${response.status})`);
+  }
+  return (await response.json()) as T;
 }
 
 const periodInput = z.object({
@@ -77,7 +84,7 @@ const keyInput = z.object({ key: z.string().regex(/^[0-9a-f]{64}$/) });
 export const getGoldenRecords = createServerFn({ method: "GET" }).handler(
   async (): Promise<Record<string, GoldenRecord>> => {
     assertDev();
-    return Object.fromEntries((await listGolden()).map((r) => [r.key, r]));
+    return devMiddlewareJson<Record<string, GoldenRecord>>("/golden");
   },
 );
 
@@ -110,14 +117,20 @@ export const saveGoldenRecord = createServerFn({ method: "POST" })
       note: data.note || undefined,
       savedAt: new Date().toISOString(),
     };
-    await saveGolden(record);
-    return record;
+    return devMiddlewareJson<GoldenRecord>("/golden", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(record),
+    });
   });
 
 export const deleteGoldenRecord = createServerFn({ method: "POST" })
   .validator((data: z.input<typeof keyInput>) => keyInput.parse(data))
   .handler(async ({ data }) => {
     assertDev();
-    await deleteGolden(data.key);
+    await devMiddlewareJson<{ ok: boolean }>(
+      `/golden?key=${encodeURIComponent(data.key)}`,
+      { method: "DELETE" },
+    );
     return { ok: true };
   });

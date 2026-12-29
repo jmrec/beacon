@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "beacon",
+  "main": "src/server.ts",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "beacon.jmrecondo.com", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "beacon-db",
+      "database_id": "443a9a79-46f4-4901-96ab-7af2133cb700",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "GEO_BUNDLE_BASE_URL": "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024",
+    "GITHUB_REPO": "jmrec/beacon",
+    "GITHUB_WORKFLOW_ID": "poll.yml",
+    "GITHUB_REF": "main"
+  }
+}

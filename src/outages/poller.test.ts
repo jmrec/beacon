@@ -106,6 +106,50 @@ describe("OutagePoller.runOnce", () => {
     );
   });
 
+  it("does not upsert unchanged advisories on a second identical poll", async () => {
+    const { poller, store } = setup();
+    const sizes: number[] = [];
+    const upsert = store.upsertAdvisories.bind(store);
+    store.upsertAdvisories = async (advisories) => {
+      sizes.push(advisories.length);
+      await upsert(advisories);
+    };
+    await poller.runOnce();
+    await poller.runOnce();
+    expect(sizes).toEqual([2]);
+  });
+
+  it("does not re-upsert undated or out-of-week advisories on identical polls", async () => {
+    const undated = advisory({
+      id: 21,
+      kind: "scheduled",
+      state: "scheduled",
+      startsAt: null,
+      endsAt: null,
+    });
+    const outOfWeek = advisory({
+      id: 22,
+      kind: "scheduled",
+      state: "scheduled",
+      startsAt: new Date("2026-11-10T01:00:00Z"),
+      endsAt: new Date("2026-11-10T09:00:00Z"),
+    });
+    const advisories = new FakeAdvisories({
+      this_week: [undated, outOfWeek],
+      last_week: [undated, outOfWeek],
+    });
+    const { poller, store } = setup({ advisories });
+    const sizes: number[] = [];
+    const upsert = store.upsertAdvisories.bind(store);
+    store.upsertAdvisories = async (items) => {
+      sizes.push(items.length);
+      await upsert(items);
+    };
+    await poller.runOnce();
+    await poller.runOnce();
+    expect(sizes).toEqual([2]);
+  });
+
   it("extends coverage later when a failed period succeeds", async () => {
     const advisories = new FakeAdvisories({});
     advisories.failing.add("last_week");

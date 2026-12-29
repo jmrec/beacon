@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pcodeAtLevel } from "../lib/psgc.ts";
 import type { MunicipalityAffect } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
@@ -9,6 +9,7 @@ import type { Advisory } from "./advisory/types.ts";
 import { AnalyticsService } from "./analytics.ts";
 import {
   type AreaCentroids,
+  clearGeoBundleCache,
   getAreaBounds,
   loadAreaCentroids,
 } from "./geo-bundle.ts";
@@ -736,5 +737,41 @@ describe("AnalyticsService", () => {
     const report = await service.getAnalytics("7d");
     expect(report.barangays).toHaveLength(1);
     expect(report.barangays[0].consumersAffected).toBe(50);
+  });
+
+  it("loads only the utility geo slice in production and degrades on 404", async () => {
+    const originalVitest = process.env.VITEST;
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.VITEST = "false";
+    process.env.NODE_ENV = "production";
+    clearGeoBundleCache();
+    const calls: string[] = [];
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        calls.push(String(input));
+        return new Response("missing", { status: 404 });
+      });
+    try {
+      const report = await new AnalyticsService({
+        store: new InMemoryOutageStore(),
+        clock,
+        centroids: null,
+      }).getAnalytics("7d", "aleco");
+      expect(report.totals.outages).toBe(0);
+      expect(calls).toEqual([
+        expect.stringMatching(/\/geo\/utilities\/aleco\.json$/),
+      ]);
+      expect(
+        calls.some((url) => url.includes("beacon-psgc-gazetteer.json")),
+      ).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+      clearGeoBundleCache();
+      if (originalVitest === undefined) delete process.env.VITEST;
+      else process.env.VITEST = originalVitest;
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 });

@@ -55,6 +55,7 @@ const blankMapStyle: MapLibreGL.StyleSpecification = {
 function useStableValue<T>(value: T): T {
   const key = useMemo(() => JSON.stringify(value) ?? "", [value]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key tracks serialized changes; value is intentionally read from the latest render
   return useMemo(() => value, [key]);
 }
 
@@ -237,6 +238,7 @@ function getViewport(map: MapLibreGL.Map): MapViewport {
   };
 }
 
+// biome-ignore lint/suspicious/noShadowRestrictedNames: public Map component name matches the mapcn API
 const Map = forwardRef<MapRef, MapProps>(function Map(
   {
     children,
@@ -289,6 +291,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   useImperativeHandle(ref, () => mapInstance as MapLibreGL.Map, [mapInstance]);
 
   // Initialize the map
+  // biome-ignore lint/correctness/useExhaustiveDependencies: map is created once from initial props and style; later effects sync changes
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -487,6 +490,7 @@ function MapMarker({
     onDragEnd,
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: marker is created once from initial position and options; later effects sync updates
   const marker = useMemo(() => {
     const markerInstance = new MapLibreGL.Marker({
       ...markerOptions,
@@ -530,6 +534,7 @@ function MapMarker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attaching the marker only depends on the map instance
   useEffect(() => {
     if (!map) return;
 
@@ -646,6 +651,7 @@ function MarkerPopup({
   const container = useMemo(() => document.createElement("div"), []);
   const { offset, maxWidth } = popupOptions;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: marker popup is created once; later effects sync the container and options
   const popup = useMemo(() => {
     const popupInstance = new MapLibreGL.Popup({
       offset: 16,
@@ -659,6 +665,7 @@ function MarkerPopup({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attaching the popup only depends on the map instance
   useEffect(() => {
     if (!map) return;
 
@@ -712,6 +719,7 @@ function MarkerTooltip({
   const container = useMemo(() => document.createElement("div"), []);
   const { offset, maxWidth } = popupOptions;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tooltip is created once; later effects sync the container and options
   const tooltip = useMemo(() => {
     const tooltipInstance = new MapLibreGL.Popup({
       offset: 16,
@@ -724,6 +732,7 @@ function MarkerTooltip({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attaching the tooltip only depends on the map instance
   useEffect(() => {
     if (!map) return;
 
@@ -1004,6 +1013,7 @@ function CompassButton({ onClick }: { onClick: () => void }) {
         viewBox="0 0 24 24"
         className="size-5"
         style={{ transformStyle: "preserve-3d" }}
+        aria-hidden="true"
       >
         <path d="M12 2L16 12H12V2Z" className="fill-red-500" />
         <path d="M12 2L8 12H12V2Z" className="fill-red-300" />
@@ -1044,6 +1054,7 @@ function MapPopup({
   const container = useMemo(() => document.createElement("div"), []);
   const { offset, maxWidth } = popupOptions;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: map popup is created once; later effects sync the position and options
   const popup = useMemo(() => {
     const popupInstance = new MapLibreGL.Popup({
       offset: 16,
@@ -1057,6 +1068,7 @@ function MapPopup({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attaching the popup only depends on the map instance
   useEffect(() => {
     if (!map) return;
 
@@ -1372,6 +1384,7 @@ function MapRoute({
   }, []);
 
   // Add source and layer on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: route layer is created on mount; later effects sync geometry and styling
   useEffect(() => {
     if (!isLoaded || !map) return;
 
@@ -1598,6 +1611,7 @@ function RouteProgress({
   const resolvedOpacity = opacity ?? route.opacity;
 
   // Added only once the parent's layer exists, so this always paints above it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: route overlay is created on mount; later effects sync geometry and styling
   useEffect(() => {
     if (!ready || !map) return;
 
@@ -1836,6 +1850,7 @@ function MapGeoJSON<
   latestRef.current = { onClick, onHover };
 
   // Add source on mount.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: source and layers are created on mount; later effects sync data and styling
   useEffect(() => {
     if (!isLoaded || !map) return;
 
@@ -2187,6 +2202,7 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
   latestRef.current = { data, onClick, onHover };
 
   // Add source and layers on mount.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: source and layers are created on mount; later effects sync data and styling
   useEffect(() => {
     if (!isLoaded || !map) return;
 
@@ -2405,6 +2421,7 @@ function MapClusterLayer<
   });
 
   // Add source and layers on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clustered source and layers are created on mount; later effects sync data and styling
   useEffect(() => {
     if (!isLoaded || !map) return;
 

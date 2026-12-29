@@ -1,9 +1,11 @@
 import type { BarangayScope } from "../resolver/area-types.ts";
+import { resolutionKey } from "../resolver/resolution-key.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache, reachOf, type ServedBarangay } from "./areas/reach.ts";
+import { isFullGeoBundleLoaded, loadUtilityGeoSlice } from "./geo-bundle.ts";
 import {
   clip,
   type Interval,
@@ -12,6 +14,8 @@ import {
   subtract,
   totalMs,
 } from "./intervals.ts";
+import { placementReach } from "./placement.ts";
+import { placementKey } from "./store/codec.ts";
 import type { Gap, OutageStore } from "./store/types.ts";
 import { DEFAULT_UTILITY_ID, getUtility } from "./utilities.ts";
 
@@ -213,6 +217,9 @@ export class UptimeService {
 
   async listBarangays(utilityId?: string): Promise<UptimeBarangay[]> {
     const pairSet = await this.store.loadPairs();
+    if (!isFullGeoBundleLoaded()) {
+      await loadUtilityGeoSlice(utilityId ?? DEFAULT_UTILITY_ID);
+    }
     return this.reference.get(pairSet, utilityId).barangays;
   }
 
@@ -294,26 +301,52 @@ export class UptimeService {
     const frame = this.frameOf(window);
     const range = { from: new Date(frame.from), to: frame.now };
 
-    const [advisories, gaps, coverageStart, pairSet] = await Promise.all([
-      this.store.listAdvisories(range, utilityId),
-      this.store.listGaps(range, utilityId),
-      this.store.loadCoverageStart(utilityId),
-      this.store.loadPairs(),
-    ]);
+    const [advisories, gaps, coverageStart, pairSet, upcoming] =
+      await Promise.all([
+        this.store.listAdvisories(range, utilityId),
+        this.store.listGaps(range, utilityId),
+        this.store.loadCoverageStart(utilityId),
+        this.store.loadPairs(),
+        this.upcomingScheduled(frame, utilityId),
+      ]);
+    if (!isFullGeoBundleLoaded()) {
+      await loadUtilityGeoSlice(utilityId);
+    }
     const reference = this.reference.get(pairSet, utilityId);
     const barangay = reference.barangays.find((b) => b.pcode === pcode);
     if (!barangay) return null;
 
+    const active = linkTwins(advisories, frame.now).filter((advisory) =>
+      downtimeInterval(advisory, frame.now),
+    );
+    const placements = await this.store.loadPlacements(
+      [...active, ...upcoming].map((advisory) => ({
+        utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+        kind: advisory.kind,
+        id: advisory.id,
+      })),
+    );
     const reachFor = (advisory: Advisory): NoticeReach | null => {
-      const reach = reachOf(reference, advisory, barangay);
+      const key = placementKey(
+        advisory.utilityId ?? DEFAULT_UTILITY_ID,
+        advisory.kind,
+        advisory.id,
+      );
+      const saved = placements.get(key);
+      const fresh =
+        saved && saved.areaKey === resolutionKey(advisory.area, advisory.feeder)
+          ? saved
+          : undefined;
+      const reach = fresh
+        ? placementReach(reference, fresh, advisory, barangay)
+        : reachOf(reference, advisory, barangay);
       return reach.kind === "elsewhere" ? null : reach;
     };
 
     const notices: BarangayNotice[] = [];
     const named: Advisory[] = [];
     const unclear: Advisory[] = [];
-    for (const advisory of linkTwins(advisories, frame.now)) {
-      if (!downtimeInterval(advisory, frame.now)) continue;
+    for (const advisory of active) {
       const reach = reachFor(advisory);
       if (!reach) continue;
       (reach.kind === "named" ? named : unclear).push(advisory);
@@ -340,12 +373,10 @@ export class UptimeService {
     const observedMs =
       frame.to - frame.from - totalMs(merge([...noData, ...possible]));
 
-    const planned = (await this.upcomingScheduled(frame, utilityId)).flatMap(
-      (advisory) => {
-        const reach = reachFor(advisory);
-        return reach ? [{ ...toPlanned(advisory), reach }] : [];
-      },
-    );
+    const planned = upcoming.flatMap((advisory) => {
+      const reach = reachFor(advisory);
+      return reach ? [{ ...toPlanned(advisory), reach }] : [];
+    });
 
     return {
       window,

@@ -12,16 +12,18 @@ model {
   beacon = system "Beacon" {
     summary "Public outage map and advisory list for BENECO's service area."
     description '''
-      Beacon polls BENECO's public outage advisories every five minutes,
-      places each advisory on the barangays named in its area text (read by
-      the code matcher, with saved AI answers for the names it cannot read,
-      or else every barangay on its feeder),
-      keeps the history in SQLite, and renders it on a MapLibre map and an
-      AG Grid list.
+      Beacon polls public outage advisories for BENECO and other active
+      utilities every five minutes, places each advisory on the barangays
+      named in its area text (read by the code matcher, with saved AI answers
+      for the names it cannot read, or else every barangay on its feeder),
+      keeps the history in Cloudflare D1, and renders it on a MapLibre map and
+      an AG Grid list.
 
-      After each poll, the LLM resolver is asked in the background about the
-      names the code matcher cannot read; its checked answers are saved in
-      SQLite, and the map adds them to the matcher's reading.
+      The Worker at `beacon.jmrecondo.com` serves reads and its Cron Trigger
+      dispatches GitHub Actions `poll.yml`, which runs the poller and the
+      background LLM resolver. Checked AI answers and pre-computed
+      `advisory_placements` are saved in D1, and the map adds the answers to
+      the matcher's reading.
     '''
 
     web = container "Web app" {
@@ -41,10 +43,9 @@ model {
           sheet and the legend. Max-bounds cover the Philippines and the view
           fits the selected utility's municipality bounds (`boundsForUtility`)
           when the utility changes. Loads per-utility bounds, city names, and
-          province names lazily via `getUtilityGeo` (sliced server-side from
-          the national `beacon-area-bounds.json` and `beacon-psgc-gazetteer.json`
-          cached from Cloudflare R2, keeping large geo JSON out of the browser
-          bundle). Outlines the user's current area with a
+          province names lazily via `getUtilityGeo` from the pre-sliced
+          per-utility R2 geo JSON (`geo/utilities/<id>.json`), keeping large
+          geo JSON out of the browser bundle. Outlines the user's current area with a
           dashed line and zooms to it on open (a setting); the current area is
           a barangay or municipality picked by hand and kept in the browser's
           localStorage, as is a list of pinned areas, and on first
@@ -175,16 +176,30 @@ model {
       }
     }
 
-    server = container "Server" {
-      technology "TanStack Start server functions · Nitro"
+    server = container "Cloudflare Worker" {
+      technology "TanStack Start · @cloudflare/vite-plugin · Cloudflare Workers · beacon.jmrecondo.com"
       description '''
-        Server-side data access. A Nitro plugin starts one poller per active
-        utility at boot; server functions serve the map overlay, the uptime
-        report, and the normalized outage feed, each accepting an optional
-        `utilityId` (default BENECO). Read-only, cacheable, CORS-enabled public
-        JSON routes under `/api/v1` (utilities, outages, uptime) expose the
-        same services as BetterGov Open Data.
+        Read-only edge runtime at https://beacon.jmrecondo.com. `fetch()`
+        serves TanStack Start SSR, server functions, and the `/api/v1` Open
+        Data API, reading Cloudflare D1 (`env.DB`, database `beacon-db`) and
+        the pre-sliced geo JSON on R2. Its Cron Trigger `*/5 * * * *` calls
+        `scheduled()` to dispatch GitHub Actions `poll.yml`; polling and LLM
+        resolution run there, never inside the Worker. Public reads reuse
+        pre-computed `advisory_placements`, falling back to live code matching
+        when a placement is missing or stale. Includes local dev-only server
+        functions (resolver playground) and Node scripts that share the same
+        source modules.
       '''
+
+      cron = component "Cron Trigger" {
+        technology "Cloudflare Workers Cron Trigger · */5 * * * *"
+        description '''
+          `scheduled()` in `src/server.ts`, run every five minutes by the
+          Workers Cron Trigger. It POSTs `workflow_dispatch` to GitHub Actions
+          `poll.yml` with a bearer `GITHUB_DISPATCH_TOKEN`; logs structured
+          JSON and never throws when the token is missing or GitHub fails.
+        '''
+      }
 
       feed = component "Outage feed service" {
         technology "server function"
@@ -196,6 +211,204 @@ model {
           Times go out as ISO 8601 (+08:00); outage-time.ts formats them for
           every view.
         '''
+      }
+
+      crosswalk = component "Barangay crosswalk" {
+        description '''
+          Maps BENECO `barangayid` to the `adm4_psgc` in the PMTiles file by
+          name, with explicit overrides. All 267 match; a barangay that
+          matches no tile stays unresolved text.
+        '''
+      }
+
+      overlayFn = component "Map overlay" {
+        technology "server function"
+        description '''
+          `getOutageOverlay({ period, utilityId? })`, `getUtilityGeo({ utilityId? })`,
+          and `getUtilitiesOverview({ period })` (per-utility notice counts,
+          island, LGU count, capabilities and map center for the directory and
+          national map):
+          `getUtilityGeo` returns bounds, city names, province names, and
+          centroids for the requested utility from its pre-sliced R2 geo file
+          (`geo/utilities/<id>.json`); `getUtilitiesOverview` reads the
+          pre-sliced national index (`geo/national-index.json`), with a
+          compact offline fixture for tests. `getOutageOverlay` returns one
+          entry per advisory with `placedBy`. It first reuses the advisory's
+          pre-computed `advisory_placements` row from D1 when its area key
+          matches the current area text and feeder; only when the placement is
+          missing or stale does it fall back to live placement (code area
+          matcher in `src/outages/areas/`, gated saved AI answers, then every
+          barangay on a mapped feeder). `ongoing` while it is downtime,
+          `resolvedRecently` when restored within the period. Scheduled outages
+          count as downtime only inside their window.
+        '''
+      }
+
+      uptimeFn = component "Uptime" {
+        technology "server function"
+        description '''
+          `getUptime({ window, utilityId? })`: bars per feeder (powered,
+          outage, no data; empty for non-feeder utilities),
+          uptime % excluding no data, the pair list, unmapped outages, and
+          upcoming planned outages. `getBarangayUptime({ window, pcode, utilityId? })`:
+          one barangay's bars, judging each notice from its saved placement
+          (falling back to the code area matcher when missing or stale; names
+          it, unclear, or elsewhere). Coverage start is tracked per utility.
+          `listUptimeBarangays()`: each barangay once with its pcode and
+          feeders, for the search.
+        '''
+      }
+
+      openDataApi = component "Open Data API" {
+        technology "TanStack Start server routes · src/server/open-data-api.ts"
+        description '''
+          Read-only public JSON API under `/api/v1` (`src/routes/api/v1/`),
+          CORS-enabled (`GET`, `OPTIONS`) with JSON error objects and a `meta`
+          envelope (`version: "v1"`, `generatedAt`, `psgcVersion: "Q2_2024"`,
+          attribution). `GET /api/v1/utilities` lists active utilities with
+          their franchise metadata (cache 1 h / 1 day). `GET
+          /api/v1/outages?utility=&period=` returns the normalized advisories
+          plus overlay-resolved 10-digit PSGC areas and unresolved count
+          (60 s / 300 s / stale-while-revalidate 600 s). `GET
+          /api/v1/uptime?utility=&window=&pcode=` returns the utility uptime
+          report with barangay count, or one barangay's uptime (404
+          `NOT_FOUND` when absent). Invalid utility, period, window, or pcode
+          returns 400; error responses are `Cache-Control: no-store`.
+          Whole-municipality scopes expand to their barangay pcodes using the
+          pre-sliced per-utility gazetteer from R2. Internal or dev-only
+          fields and secrets are never exposed. No write path.
+        '''
+      }
+
+      analyticsFn = component "Outage analytics" {
+        technology "server function"
+        description '''
+          `getOutageAnalytics({ window, utilityId? })` (7d, 30d, 90d, Manila
+          days): totals
+          (counts, downtime and customer-outage hours, median and p90
+          unscheduled duration), per barangay and municipality downtime
+          (merged intervals, for the choropleth), daily series, hour-of-day
+          starts, causes, feeders, heatmap points at HRSL centroids when the
+          geo bundle is available (else barangay bbox centres), with
+          `heatmapMeta` for the method and census/HRSL vintages, and coverage
+          and gaps. Reads pre-computed placements from D1 (falling back to
+          live placement like the overlay) and loads the pre-sliced per-utility
+          bounds/centroids from R2.
+        '''
+      }
+
+      areaMatcher = component "Area matcher" {
+        technology "src/outages/areas"
+        description '''
+          Splits an area text into mentions (municipality, place, scope,
+          "except" items) and looks each up in the gazetteer: the tiles'
+          barangays, BENECO's pairs and `aliases.json`. Can scope tiles to a
+          utility's franchise municipalities. When exact and alias lookups
+          miss, a conservative `minisearch` + `talisman` Jaro-Winkler fallback
+          accepts only clear, high-scoring winners. The Q2_2024 gazetteer is
+          refreshed by `pnpm sync:bettergov`. Says whether it read the whole
+          text and lists the names it could not read. Builds the gazetteer the
+          resolver gets in its prompt, with a version hash saved on each AI
+          answer. Used by the Worker read-path fallback and by the GitHub
+          Actions poller and resolver.
+        '''
+      }
+
+      goldenEval = component "Golden eval script" {
+        #dev
+        technology "pnpm resolver:eval"
+        description '''
+          Runs every golden record through the rules and the AI, merged as
+          the map shows it, and scores the answer: exact matches, precision
+          and recall over municipalities and barangays in their
+          included/excluded role, sitio mismatches, failed calls, cost.
+          Puts each wrong entry on the step it came from: rules, not sent
+          (Luna was asked only about other names), Luna, the checks, or the
+          merge; the resolver returns Luna's answer from before the checks
+          for this.
+          Takes pairs from SQLITE_FILE or BENECO's mapping; writes a report
+          to evals/reports/.
+        '''
+      }
+
+      seedMock = component "Mock data seeder" {
+        technology "tsx script (pnpm seed:mock)"
+        description "Dev only. Fills a separate SQLite file with seeded fake advisories (faker, ids from 900000000) written in BENECO's area format from the stored pairs (or the barangay-mapping fixture when the store has none); refuses a file that holds real advisories or mock data already. With `--sql-out <file>` it emits idempotent SQL for `wrangler d1 execute beacon-db --local --file=<file>` to seed local D1."
+      }
+
+      pendingAliases = component "Pending aliases script" {
+        technology "pnpm pending:aliases"
+        description '''
+          Lists AI-matched names not yet in `aliases.json`, ready to paste,
+          reading `area_resolutions` from a local SQLite backup file
+          (`SQLITE_FILE`). Adding one lets the matcher read it with no AI
+          call, and the map stops labelling it AI-matched.
+        '''
+      }
+
+      resolverInspector = component "Resolver inspector" {
+        #dev
+        technology "server function"
+        description '''
+          Dev-only `inspectResolver`, `tryResolver`, `getResolverLlm`,
+          `getResolverGazetteer` and the golden-record functions
+          (`getGoldenRecords`, `saveGoldenRecord`, checked against the
+          gazetteer, and `deleteGoldenRecord`).
+          Re-runs the code matcher on stored notices and joins saved AI
+          answers. The playground checks and merges an AI answer like the
+          poller does but never writes to the store.
+        '''
+      }
+    }
+
+    poller = container "Poller (GitHub Actions)" {
+      technology "Node 24 · GitHub Actions · scripts/poll-once.ts · Cloudflare D1 HTTP API"
+      description '''
+        Compute-heavy polling and LLM resolution split out of the Worker into
+        GitHub Actions `poll.yml`, which the Worker Cron Trigger dispatches
+        every five minutes. One poll at a time (concurrency group
+        `beacon-poll`, no cancellation). Runs `pnpm poll:once` on Node 24 with
+        Cloudflare D1 HTTP credentials (`CLOUDFLARE_ACCOUNT_ID`,
+        `CLOUDFLARE_D1_DATABASE_ID`, `CLOUDFLARE_API_TOKEN`) and optional LLM
+        credentials (`LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`), writing
+        only changed advisories and pre-computed `advisory_placements` to D1.
+        Also runnable locally against SQLite (`SQLITE_FILE` / `--local`).
+      '''
+
+      run = component "Poller CLI" {
+        technology "tsx script (pnpm poll:once)"
+        description '''
+          `scripts/poll-once.ts`; loads the national geo bundle once, builds
+          one poller per active utility in `src/data/utilities.json` (one
+          utility's failure does not block another; `beneco-adms` utilities
+          use the advisory and mapping clients, brownoutba utilities use
+          `BrownoutbaClient` with `this_week` only and no mapping), refreshes
+          feeder–barangay pairs daily when mapped, withdraws ongoing
+          advisories that vanished from the feeds, and records gaps on
+          failures. Advisories, gaps, open-advisory queries and withdrawals
+          are strictly scoped by `utilityId`; nothing is ever deleted. Uses
+          `diffAdvisories` so identical polls perform no advisory writes, and
+          writes `advisory_placements` only when an advisory is new/changed,
+          lacks a placement, changes area key/gazetteer version, or has newer
+          saved AI resolution. With `LLM_API_KEY` set it runs `AreaFallback`
+          and one shared `CauseClassifier`, awaiting both before computing
+          placements. `BENECO_FEED_FROZEN=true` returns
+          `{ frozen: true, utilitiesPolled: 0 }` before any fetch.
+        '''
+      }
+
+      advisoryClient = component "Advisory client" {
+        technology "up-fetch · Zod"
+        description '''
+          Fetches both advisory feeds for a period, parses the Philippine-time
+          timestamps into start and end instants, and normalizes `feeder` to a
+          mapping id (`Feeder 3A ` to `FEEDER_03A`).
+        '''
+      }
+
+      mappingClient = component "Mapping client" {
+        technology "up-fetch · Zod"
+        description "Fetches barangay.php and splits the comma-separated `feeder` list into 431 feeder–barangay pairs."
       }
 
       providers = component "Outage providers" {
@@ -232,133 +445,6 @@ model {
         }
       }
 
-      poller = component "Poller" {
-        technology "croner · one poll at a time"
-        description '''
-          `src/outages/composition.ts` builds one poller per active utility in
-          `src/data/utilities.json` and starts them together, stopping them
-          cleanly on close; one utility's failure does not block another.
-          `beneco-adms` utilities use the advisory and mapping clients; the
-          `brownoutba` utility uses `BrownoutbaClient` with `this_week` only
-          and no mapping.
-          Runs per utility. Uses croner with the utility's cron expression
-          (default `*/5 * * * *`) in Asia/Manila with overrun protection;
-          an explicit `intervalMs` still uses the interval loop. Fetches the
-          this_week and last_week advisories, refreshes the feeder–barangay
-          pairs daily when a mapping source is configured, withdraws ongoing
-          advisories that vanished from the feeds, and records gaps on
-          failures. Advisories, gaps, open-advisory queries and withdrawals
-          are strictly scoped by `utilityId`, so polling one utility never
-          withdraws another's open advisories. Nothing is ever deleted.
-          Then, in the background (one run at a time) when LLM_API_KEY is
-          set, send notices the code matcher could not
-          fully read to the resolver: one call per new area key (feeder +
-          text), newest first, at most LLM_MAX_PER_POLL per poll, failures
-          retried after an hour. Also in the background, the cause classifier
-          sorts new unscheduled cause wordings into the fixed categories, in
-          batches, at most LLM_MAX_CAUSES_PER_POLL per poll. Started by a
-          Nitro plugin.
-          BENECO_FEED_FROZEN=true stops all of this; the store is
-          served as it stands.
-        '''
-      }
-
-      advisoryClient = component "Advisory client" {
-        technology "up-fetch · Zod"
-        description '''
-          Fetches both advisory feeds for a period, parses the Philippine-time
-          timestamps into start and end instants, and normalizes `feeder` to a
-          mapping id (`Feeder 3A ` to `FEEDER_03A`).
-        '''
-      }
-
-      mappingClient = component "Mapping client" {
-        technology "up-fetch · Zod"
-        description "Fetches barangay.php and splits the comma-separated `feeder` list into 431 feeder–barangay pairs."
-      }
-
-      crosswalk = component "Barangay crosswalk" {
-        description '''
-          Maps BENECO `barangayid` to the `adm4_psgc` in the PMTiles file by
-          name, with explicit overrides. All 267 match; a barangay that
-          matches no tile stays unresolved text.
-        '''
-      }
-
-      overlayFn = component "Map overlay" {
-        technology "server function"
-        description '''
-          `getOutageOverlay({ period, utilityId? })`, `getUtilityGeo({ utilityId? })`,
-          and `getUtilitiesOverview({ period })` (per-utility notice counts,
-          island, LGU count, capabilities and map center for the directory and
-          national map):
-          `getUtilityGeo` slices bounds, city names, and province names for the
-          requested utility from the national R2 geo bundle (`beacon-area-bounds.json`
-          and `beacon-psgc-gazetteer.json`, with a compact offline fixture for
-          tests). `getOutageOverlay` returns one entry per advisory, with
-          `placedBy`. When the feeder is mapped and the code area matcher
-          (`src/outages/areas/`, run on each read) understands the whole area
-          text, only the named barangays with their scope (`rules`). Otherwise
-          the saved AI answer is gated (`low`-confidence matches are held for
-          review in `/dev/resolver`) and merged with what the matcher did
-          read (`ai`, with `aiPcodes` for the areas only the AI placed; saved
-          unresolved names the matcher now reads are left out); with no
-          confident answer, every barangay on the feeder is shown as partial
-          scope (`feeder`, marked approximate). `ongoing` while it is downtime,
-          `resolvedRecently` when restored within the period. Scheduled
-          outages count as downtime only inside their window.
-        '''
-      }
-
-      uptimeFn = component "Uptime" {
-        technology "server function"
-        description '''
-          `getUptime({ window, utilityId? })`: bars per feeder (powered,
-          outage, no data; empty for non-feeder utilities),
-          uptime % excluding no data, the pair list, unmapped outages, and
-          upcoming planned outages. `getBarangayUptime({ window, pcode, utilityId? })`:
-          one barangay's bars, judging each notice with the code area matcher
-          (names it, unclear, or elsewhere). Coverage start is tracked per
-          utility. `listUptimeBarangays()`: each
-          barangay once with its pcode and feeders, for the search.
-        '''
-      }
-
-      openDataApi = component "Open Data API" {
-        technology "TanStack Start server routes · src/server/open-data-api.ts"
-        description '''
-          Read-only public JSON API under `/api/v1` (`src/routes/api/v1/`),
-          CORS-enabled (`GET`, `OPTIONS`) with JSON error objects and a `meta`
-          envelope (`version: "v1"`, `generatedAt`, `psgcVersion: "Q2_2024"`,
-          attribution). `GET /api/v1/utilities` lists active utilities with
-          their franchise metadata (cache 1 h / 1 day). `GET
-          /api/v1/outages?utility=&period=` returns the normalized advisories
-          plus overlay-resolved 10-digit PSGC areas and unresolved count
-          (60 s / 300 s / stale-while-revalidate 600 s). `GET
-          /api/v1/uptime?utility=&window=&pcode=` returns the utility uptime
-          report with barangay count, or one barangay's uptime (404
-          `NOT_FOUND` when absent). Invalid utility, period, window, or pcode
-          returns 400; error responses are `Cache-Control: no-store`.
-          Whole-municipality scopes expand to their barangay pcodes. Internal
-          or dev-only fields and secrets are never exposed. No write path.
-        '''
-      }
-
-      analyticsFn = component "Outage analytics" {
-        technology "server function"
-        description '''
-          `getOutageAnalytics({ window, utilityId? })` (7d, 30d, 90d, Manila
-          days): totals
-          (counts, downtime and customer-outage hours, median and p90
-          unscheduled duration), per barangay and municipality downtime
-          (merged intervals, for the choropleth), daily series, hour-of-day
-          starts, causes, feeders, heatmap points at HRSL centroids when the
-          geo bundle is available (else barangay bbox centres), with
-          `heatmapMeta` for the method and census/HRSL vintages, and coverage
-          and gaps. Places outages with the same placement as the overlay.
-        '''
-      }
-
       resolver = component "LLM area resolver" {
         technology "@tanstack/ai · structured output"
         description '''
@@ -390,89 +476,30 @@ model {
         '''
       }
 
-      areaMatcher = component "Area matcher" {
-        technology "src/outages/areas"
-        description '''
-          Splits an area text into mentions (municipality, place, scope,
-          "except" items) and looks each up in the gazetteer: the tiles'
-          barangays, BENECO's pairs and `aliases.json`. Can scope tiles to a
-          utility's franchise municipalities. When exact and alias lookups
-          miss, a conservative `minisearch` + `talisman` Jaro-Winkler fallback
-          accepts only clear, high-scoring winners. The Q2_2024 gazetteer is
-          refreshed by `pnpm sync:bettergov`. Says whether it read the whole
-          text and lists the names it could not read. Builds the gazetteer the
-          resolver gets in its prompt, with a version hash saved on each AI
-          answer.
-        '''
-      }
-
-      goldenEval = component "Golden eval script" {
-        #dev
-        technology "pnpm resolver:eval"
-        description '''
-          Runs every golden record through the rules and the AI, merged as
-          the map shows it, and scores the answer: exact matches, precision
-          and recall over municipalities and barangays in their
-          included/excluded role, sitio mismatches, failed calls, cost.
-          Puts each wrong entry on the step it came from: rules, not sent
-          (Luna was asked only about other names), Luna, the checks, or the
-          merge; the resolver returns Luna's answer from before the checks
-          for this.
-          Takes pairs from SQLITE_FILE or BENECO's mapping; writes a report
-          to evals/reports/.
-        '''
-      }
-
-      seedMock = component "Mock data seeder" {
-        technology "tsx script (pnpm seed:mock)"
-        description "Dev only. Fills a separate SQLite file with seeded fake advisories (faker, ids from 900000000) written in BENECO's area format from the stored pairs (or the barangay-mapping fixture when the store has none); refuses a file that holds real advisories or mock data already. Run the app on it with BENECO_FEED_FROZEN=true."
-      }
-
-      pendingAliases = component "Pending aliases script" {
-        technology "pnpm pending:aliases"
-        description '''
-          Lists AI-matched names not yet in `aliases.json`, ready to paste.
-          Adding one lets the matcher read it with no AI call, and the map
-          stops labelling it AI-matched.
-        '''
-      }
-
-      resolverInspector = component "Resolver inspector" {
-        #dev
-        technology "server function"
-        description '''
-          Dev-only `inspectResolver`, `tryResolver`, `getResolverLlm`,
-          `getResolverGazetteer` and the golden-record functions
-          (`getGoldenRecords`, `saveGoldenRecord`, checked against the
-          gazetteer, and `deleteGoldenRecord`).
-          Re-runs the code matcher on stored notices and joins saved AI
-          answers. The playground checks and merges an AI answer like the
-          poller does but never writes to the store.
-        '''
-      }
-
       llmClient = component "LLM client" {
         technology "@tanstack/ai-gemini · @tanstack/ai-openai · @tanstack/ai-openrouter"
         description "Selects the adapter and model from LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY, or a per-call model override (dev playground). Defaults to OpenRouter with anthropic/claude-haiku-5.5."
       }
     }
 
-    sqlite = database "SQLite" {
-      technology "SQLite (node:sqlite) · WAL · one file on a volume"
+    d1 = database "Cloudflare D1 (beacon-db)" {
+      technology "Cloudflare D1 (SQLite) · env.DB binding · migrations/0001_initial.sql"
       description '''
-        Tables `advisories` (keyed by utility_id, kind and id, indexed by
-        utility_id and start time, plus state), `pairs`, `gaps` (with
-        utility_id, indexed by utility_id and time), `area_resolutions` (saved
-        AI answers keyed by a hash of feeder and area text), `cause_categories`
-        (the category the AI gave each cause wording; editable by hand), and `meta` (pairs
-        refresh time, per-utility coverage start). Existing rows default to utility_id
-        'beneco' and migrate in place without data loss. The utility franchise
-        registry (`src/data/utilities.json`, validated by
+        Database `beacon-db`, bound to the Worker as `DB`. Tables `advisories`
+        (utility_id, kind, id, state, starts_at, ends_at, JSON data),
+        `advisory_placements` (pre-computed placement per advisory: area_key,
+        gazetteer_version, placed_by, affected scopes, optional AI pcodes,
+        unresolved, updated_at), `pairs`, `gaps`, `area_resolutions` (saved AI
+        answers keyed by feeder + area hash), `cause_categories` (AI category
+        per cause wording; editable by hand), and `meta` (pairs refresh time,
+        per-utility coverage start). History is never deleted. The utility
+        franchise registry (`src/data/utilities.json`, validated by
         `src/outages/utilities.ts`) defines each utility's PSGC
-        municipalities, source type, feeder support and poll schedule.
-        History is never deleted. One server
-        copy only. Without `SQLITE_FILE` the server falls back to an
-        in-memory store and loses history on restart.
+        municipalities, source type, feeder support and poll schedule. The
+        Worker reads via the D1 binding; GitHub Actions writes through the D1
+        HTTP API with diff-only writes and D1-safe parameter chunks (max 100
+        bound params). Schema migrations live in `migrations/`; local dev uses
+        Miniflare D1 persisted in `.wrangler/state`.
       '''
     }
 
@@ -483,6 +510,48 @@ model {
         Notices checked by hand, one file per area key, with the answer the
         map should show and whether it was fixed or accepted as shown. The
         resolver's eval set; nothing in production reads them.
+      '''
+    }
+  }
+  githubActions = externalSystem "GitHub Actions" {
+    #external
+    technology "GitHub Actions · ubuntu-latest · Node 24"
+    description '''
+      Runs the compute-heavy poller, CI/CD, and nightly backup as repository
+      workflows. The Worker Cron Trigger dispatches `poll.yml` every five
+      minutes; `deploy.yml` checks pull requests and deploys `main`;
+      `backup.yml` exports D1 nightly to R2.
+    '''
+
+    pollWorkflow = component "poll.yml" {
+      technology "workflow_dispatch · concurrency beacon-poll"
+      description '''
+        Triggered only by `workflow_dispatch` (from the Worker Cron Trigger or
+        manually), never by a GitHub `schedule:`. Concurrency group
+        `beacon-poll` with `cancel-in-progress: false`. Runs `pnpm poll:once`
+        with D1 HTTP and optional LLM secrets, writing changed advisories and
+        pre-computed rows to Cloudflare D1.
+      '''
+    }
+
+    deployWorkflow = component "deploy.yml" {
+      technology "CI/CD · pull_request / push main / workflow_dispatch"
+      description '''
+        `check` job on pull requests, pushes to `main`, and manual dispatch:
+        frozen-lockfile install, `tsc --noEmit`, `biome check`, `test`,
+        `c4:validate`, `build`. `deploy` job on pushes to `main` and manual
+        dispatch: `wrangler d1 migrations apply beacon-db --remote` then
+        `cf deploy` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+      '''
+    }
+
+    backupWorkflow = component "backup.yml" {
+      technology "schedule 0 19 * * * (03:00 PHT) · workflow_dispatch"
+      description '''
+        Exports D1 with `wrangler d1 export beacon-db --remote
+        --output=beacon.sql`, gzips it to `beacon-YYYY-MM-DD.sql.gz` (UTC
+        date), and PUTs it to R2 with SigV4 (`aws4fetch`) using the
+        `BACKUP_S3_*` secrets.
       '''
     }
   }
@@ -518,19 +587,20 @@ model {
     '''
   }
 
-  backupBucket = externalSystem "Backup bucket" {
+  backupBucket = externalSystem "Backup bucket (Cloudflare R2)" {
     #external
-    technology "S3-compatible (R2, B2, S3, MinIO) · SigV4 over HTTPS"
+    technology "Cloudflare R2 · S3-compatible SigV4 over HTTPS"
     description '''
-      Receives one gzip of the SQLite file a day, `beacon-YYYY-MM-DD.db.gz`.
-      The server key can only PUT; a bucket lifecycle rule removes old copies.
+      Receives one gzipped D1 SQL export a day from GitHub Actions
+      `backup.yml`, `beacon-YYYY-MM-DD.sql.gz` (UTC date). The access key only
+      needs Object Write (PUT); a bucket lifecycle rule removes old copies.
     '''
   }
 
   llmProvider = externalSystem "LLM provider" {
     #external #llm
     technology "OpenRouter (default) / Gemini / DeepSeek / Together"
-    description "Produces the structured area resolution for names the code matcher cannot read."
+    description "Produces the structured area resolution for names the code matcher cannot read; called from the GitHub Actions poller."
   }
 
   boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
@@ -545,17 +615,20 @@ model {
     '''
   }
 
-  geoBundle = externalSystem "Geo bundle (PSGC gazetteer, centroids, bounds)" {
+  geoBundle = externalSystem "Geo bundle (pre-sliced PSGC JSON on R2)" {
     #external
-    technology "Static JSON · assets.jmrecondo.com/ph-administrative-boundaries/q2-2024"
+    technology "Static JSON on Cloudflare R2 · assets.jmrecondo.com/ph-administrative-boundaries/q2-2024"
     description '''
       National Q2_2024 PSGC reference bundle on Cloudflare R2:
       beacon-psgc-gazetteer.json (42,004 barangays, cities, provinces),
       beacon-area-bounds.json (10-digit PSGC → bounding box), and
       beacon-area-centroids.json (10-digit PSGC → HRSL/surface centroid with
-      census and HRSL vintages). Loaded server-side and cached in memory
-      (`src/outages/geo-bundle.ts`); sliced per utility for the browser via
-      `getUtilityGeo`. Offline test fixture is used in tests only.
+      census and HRSL vintages). `pnpm geo:slice` pre-slices it into
+      `geo/national-index.json` and per-utility `geo/utilities/<id>.json`
+      (bounds, city/province names, centroids, barangays), uploaded to the
+      same R2 base path. The Worker lazily loads only the pre-sliced JSON it
+      needs (`src/outages/geo-bundle.ts`, cached in memory); the poller loads
+      the full national bundle. Offline test fixture is used in tests only.
     '''
   }
 
@@ -640,60 +713,93 @@ model {
   // Server-side flow
   //
 
-  beacon.server.feed -> beacon.sqlite "read advisories"
+  beacon.server.cron -> githubActions.pollWorkflow "workflow_dispatch every 5 minutes" {
+    technology "GitHub REST API · POST /actions/workflows/poll.yml/dispatches"
+  }
+  githubActions.pollWorkflow -> beacon.poller.run "runs pnpm poll:once" {
+    technology "Node 24 · GitHub Actions runner"
+  }
+  githubActions.deployWorkflow -> beacon.server "deploys with cf deploy" {
+    technology "@cloudflare/vite-plugin build output · cf CLI"
+  }
+  githubActions.deployWorkflow -> beacon.d1 "applies migrations first" {
+    technology "wrangler d1 migrations apply beacon-db --remote"
+  }
+  githubActions.backupWorkflow -> beacon.d1 "exports SQL nightly" {
+    technology "wrangler d1 export beacon-db --remote"
+  }
+  githubActions.backupWorkflow -> backupBucket "PUT beacon-YYYY-MM-DD.sql.gz" {
+    technology "SigV4 PUT · aws4fetch"
+  }
+
+  beacon.server.feed -> beacon.d1 "read advisories"
   beacon.server.openDataApi -> beacon.server.feed "getFeed(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.overlayFn "getOverlay(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.uptimeFn "getUptime, getBarangayUptime, listBarangays"
-  beacon.server.providers.beneco -> benecoPublicApi "GET ?period=..." {
+
+  beacon.poller.providers.beneco -> benecoPublicApi "GET ?period=..." {
     #dormant
     technology "HTTPS/JSON"
   }
-
-  beacon.server.providers.brownoutba -> brownoutbaApi "GET /advisories" {
+  beacon.poller.providers.brownoutba -> brownoutbaApi "GET /advisories" {
     technology "HTTPS/HTML · cheerio"
   }
-  beacon.server.poller -> beacon.server.providers.brownoutba "poll active brownoutba utilities" {
+  beacon.poller.run -> beacon.poller.providers.brownoutba "poll active brownoutba utilities" {
     technology "AdvisorySource"
   }
 
-  beacon.server.poller -> beacon.server.advisoryClient "fetch advisories"
-  beacon.server.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
+  beacon.poller.run -> beacon.poller.advisoryClient "fetch advisories"
+  beacon.poller.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
     technology "HTTPS/JSON"
   }
-  beacon.server.poller -> beacon.server.mappingClient "refresh daily"
-  beacon.server.mappingClient -> benecoBarangayApi "GET barangay.php" {
+  beacon.poller.run -> beacon.poller.mappingClient "refresh daily"
+  beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php" {
     technology "HTTPS/JSON"
   }
-  beacon.server.poller -> beacon.sqlite "upsert advisories, pairs, gaps, coverage"
+  beacon.poller.run -> beacon.d1 "upsert changed advisories, pairs, gaps, coverage" {
+    technology "D1 HTTP API · diff-only writes"
+  }
+  beacon.poller.run -> geoBundle "load national gazetteer, bounds, centroids" {
+    technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
+  }
+
+  beacon.poller.run -> beacon.poller.resolver "notices the code matcher could not fully read"
+  beacon.poller.run -> beacon.d1 "save checked AI answers" {
+    technology "D1 HTTP API"
+  }
+  beacon.poller.run -> beacon.poller.causeClassifier "new unscheduled cause wordings"
+  beacon.poller.causeClassifier -> beacon.poller.llmClient "chat() with the category list"
+  beacon.poller.causeClassifier -> beacon.d1 "read and save cause categories" {
+    technology "D1 HTTP API"
+  }
+  beacon.poller.resolver -> beacon.poller.llmClient "chat()"
+  beacon.poller.llmClient -> llmProvider "chat completion + structured output"
+  beacon.poller.run -> beacon.d1 "save pre-computed advisory_placements" {
+    technology "D1 HTTP API · diff-only writes"
+  }
 
   beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
-  beacon.server.overlayFn -> beacon.sqlite "read advisories, pairs, saved AI answers"
-  beacon.server.uptimeFn -> beacon.sqlite "read advisories, pairs, gaps, coverage"
-
-  beacon.server.poller -> beacon.server.resolver "notices the code matcher could not fully read"
-  beacon.server.poller -> beacon.sqlite "save checked AI answers"
-  beacon.server.poller -> beacon.server.causeClassifier "new unscheduled cause wordings"
-  beacon.server.causeClassifier -> beacon.server.llmClient "chat() with the category list"
-  beacon.server.causeClassifier -> beacon.sqlite "read and save cause categories"
-  beacon.server -> beacon.sqlite "snapshot nightly (backup)"
-  beacon.server.resolver -> beacon.server.llmClient "chat()"
-  beacon.server.overlayFn -> beacon.server.areaMatcher "read each area text"
-  beacon.server.analyticsFn -> beacon.sqlite "read advisories, pairs, gaps, coverage, saved AI answers, cause categories"
-  beacon.server.analyticsFn -> beacon.server.areaMatcher "place each outage (shared with the overlay)"
-  beacon.server.overlayFn -> geoBundle "slice per-utility bounds, cities, provinces (cached)"
-  beacon.server.analyticsFn -> geoBundle "load area centroids and bounds (cached)"
-  beacon.server.openDataApi -> geoBundle "expand whole-municipality pcodes from gazetteer"
-  beacon.server.uptimeFn -> beacon.server.areaMatcher "judge notices per barangay"
-  beacon.server.poller -> beacon.server.areaMatcher "find notices it cannot fully read"
-  beacon.server.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
-  beacon.server.seedMock -> beacon.sqlite "upsert mock advisories, pairs, coverage"
-  beacon.server.pendingAliases -> beacon.sqlite "read saved AI answers"
+  beacon.server.overlayFn -> beacon.d1 "read advisories, pairs, saved AI answers, advisory_placements"
+  beacon.server.uptimeFn -> beacon.d1 "read advisories, pairs, gaps, coverage, advisory_placements"
+  beacon.server.overlayFn -> beacon.server.areaMatcher "fallback: read area text when placement missing or stale"
+  beacon.server.overlayFn -> geoBundle "load pre-sliced per-utility geo JSON (cached)" {
+    technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
+  }
+  beacon.server.analyticsFn -> beacon.d1 "read advisories, pairs, gaps, coverage, saved AI answers, cause categories, advisory_placements"
+  beacon.server.analyticsFn -> beacon.server.areaMatcher "fallback: place each outage (shared with the overlay)"
+  beacon.server.analyticsFn -> geoBundle "load pre-sliced per-utility bounds and centroids (cached)" {
+    technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
+  }
+  beacon.server.openDataApi -> geoBundle "expand whole-municipality pcodes from pre-sliced gazetteer slice"
+  beacon.server.uptimeFn -> beacon.server.areaMatcher "fallback: judge notices per barangay"
+  beacon.poller.run -> beacon.server.areaMatcher "find notices it cannot fully read"
+  beacon.poller.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
+  beacon.server.seedMock -> beacon.d1 "emit seed SQL for local D1 (--sql-out)"
   beacon.server.pendingAliases -> beacon.server.areaMatcher "names not yet in aliases.json"
-  beacon.server.llmClient -> llmProvider "chat completion + structured output"
 
   beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"
-  beacon.server.resolverInspector -> beacon.sqlite "read advisories, pairs, saved AI answers"
-  beacon.server.resolverInspector -> beacon.server.resolver "playground: ask with a chosen model"
+  beacon.server.resolverInspector -> beacon.d1 "read advisories, pairs, saved AI answers"
+  beacon.server.resolverInspector -> beacon.poller.resolver "playground: ask with a chosen model"
   beacon.server.resolverInspector -> beacon.goldenRecords "save, list, delete golden records"
   beacon.server.goldenEval -> beacon.goldenRecords "read"
   beacon.server.goldenEval -> beacon.server.resolverInspector "rules + AI per record"
@@ -708,14 +814,21 @@ model {
   beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon -> boundaryTiles "loads admin boundaries" { #overview }
   beacon -> basemap "loads basemap style" { #overview }
+  beacon -> geoBundle "loads pre-sliced geo JSON" { #overview }
+  beacon -> githubActions "Cron Trigger dispatches poll.yml" { #overview }
 
   user -> beacon.web "uses" { #overview }
   beacon.web -> beacon.server "calls server functions" { #overview }
-  beacon.server -> benecoPublicApi "fetches advisories" { #overview }
-  beacon.server -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
-  beacon.server -> beacon.sqlite "reads and writes advisories" { #overview }
-  beacon.server -> backupBucket "uploads a nightly gzip of the database" { #overview }
-  beacon.server -> geoBundle "loads national PSGC gazetteer, centroids, and bounds" { #overview }
+  beacon.server -> beacon.d1 "reads advisories, placements, and AI answers" { #overview }
+  beacon.server -> geoBundle "loads pre-sliced geo JSON" { #overview }
+  githubActions -> beacon.d1 "migrates, polls, and backs up" { #overview }
+  githubActions -> backupBucket "uploads nightly SQL backup" { #overview }
+  beacon.poller -> benecoPublicApi "fetches advisories" { #overview }
+  beacon.poller -> brownoutbaApi "fetches brownoutba advisories" { #overview }
+  beacon.poller -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
+  beacon.poller -> beacon.d1 "writes advisories, placements, and AI answers" { #overview }
+  beacon.poller -> geoBundle "loads national geo bundle" { #overview }
+  beacon.poller -> llmProvider "resolves unread names" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }
 }

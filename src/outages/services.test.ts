@@ -1,16 +1,40 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MunicipalityAffect } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import mappingFixture from "./adms/fixtures/barangay-mapping.json";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { AnalyticsService } from "./analytics.ts";
+import { AreaMatcher } from "./areas/matcher.ts";
+import { buildReference, buildUtilityReference } from "./areas/reach.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { barangayWindowInput } from "./outage.functions.ts";
 import { dateTimeText, flagText } from "./outage-time.ts";
 import { OverlayService } from "./overlay.ts";
+import { computePlacements } from "./placement.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
+
+const matcherSpy = vi.hoisted(() => ({ constructed: 0, matched: 0 }));
+
+vi.mock("./areas/matcher.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./areas/matcher.ts")>();
+  class TrackedAreaMatcher extends actual.AreaMatcher {
+    constructor(...args: ConstructorParameters<typeof actual.AreaMatcher>) {
+      super(...args);
+      matcherSpy.constructed += 1;
+    }
+
+    override match(
+      input: Parameters<InstanceType<typeof actual.AreaMatcher>["match"]>[0],
+    ) {
+      matcherSpy.matched += 1;
+      return super.match(input);
+    }
+  }
+  return { ...actual, AreaMatcher: TrackedAreaMatcher };
+});
 
 const NOW = new Date("2026-11-28T01:00:00Z");
 const clock = { now: () => NOW };
@@ -424,6 +448,277 @@ describe("OverlayService", () => {
     const outages = await overlay.getOverlay("today");
     const outage = outages.find((o) => o.outageId === 41);
     expect(outage?.unresolved).toContain("Imaginary (BAGUIO CITY)");
+  });
+
+  it("round-trips multi-barangay medium-confidence AI placements with toEqual", async () => {
+    const area = "Buguias: Qqq, Zzyzx Ridge";
+    const item = advisory({
+      id: 63,
+      feeder: "CIRCUIT_04",
+      feederRaw: "Circuit 4",
+      area,
+    });
+    await store.upsertAdvisories([item]);
+    await store.saveResolution({
+      key: resolutionKey(area, "CIRCUIT_04"),
+      resolution: {
+        municipalities: [
+          {
+            id: 1401105,
+            name: "Buguias",
+            pcode: "1401105000",
+            confidence: "medium",
+            scope: {
+              kind: "included",
+              barangays: [
+                {
+                  id: 236,
+                  name: "Bangao",
+                  mention: "Bangao Center",
+                  pcode: "1401105006",
+                  confidence: "medium",
+                  scope: { kind: "partial" },
+                },
+                {
+                  id: 237,
+                  name: "Sebang",
+                  mention: "Sebang Proper",
+                  pcode: "1401105016",
+                  confidence: "medium",
+                  scope: { kind: "whole" },
+                },
+              ],
+            },
+          },
+          {
+            id: 1401111,
+            name: "Mankayan",
+            pcode: "1401111000",
+            confidence: "medium",
+            scope: {
+              kind: "excluded",
+              barangays: [
+                {
+                  id: 238,
+                  name: "Palasaan",
+                  mention: "Palasaan",
+                  pcode: "1401111009",
+                  confidence: "medium",
+                  scope: { kind: "whole" },
+                },
+              ],
+            },
+          },
+        ],
+        unresolved: ["Zzyzx Ridge"],
+      },
+      provider: "test",
+      model: "test",
+      attempts: 1,
+      tokens: 0,
+      cost: 0,
+      durationMs: 0,
+      resolvedAt: NOW,
+    });
+    const live = await overlay.getOverlay("today");
+    expect(live[0]?.placedBy).toBe("ai");
+    expect(
+      live[0]?.municipalities.map((municipality) => ({
+        confidence: municipality.confidence,
+        kind: municipality.scope.kind,
+      })),
+    ).toEqual([
+      { confidence: "medium", kind: "included" },
+      { confidence: "medium", kind: "excluded" },
+    ]);
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    await store.savePlacements(
+      await computePlacements(store, buildReference(pairs), pairs, [item], NOW),
+    );
+    const saved = await new OverlayService({ store, clock }).getOverlay(
+      "today",
+    );
+    expect(saved).toEqual(live);
+  });
+
+  it("round-trips ALECO partial-rules overlay and uptime with toEqual", async () => {
+    await store.extendCoverage(iso("2026-11-01T00:00:00Z"), "aleco");
+    const item = advisory({
+      id: 64,
+      utilityId: "aleco",
+      feeder: null,
+      feederRaw: "",
+      area: "Daraga: Alobo, Zzyzx",
+    });
+    await store.upsertAdvisories([item]);
+    const liveOverlay = await new OverlayService({
+      store,
+      clock,
+    }).getOverlay("today", "aleco");
+    const liveUptime = await new UptimeService({
+      store,
+      clock,
+    }).getBarangayUptime("24h", "0500503002", "aleco");
+    expect(liveOverlay[0]?.placedBy).toBe("rules");
+    expect(liveUptime?.notices.map((notice) => notice.reach)).toEqual([
+      { kind: "unclear" },
+    ]);
+    await store.savePlacements(
+      await computePlacements(
+        store,
+        buildUtilityReference("aleco"),
+        [],
+        [item],
+        NOW,
+      ),
+    );
+    const savedOverlay = await new OverlayService({
+      store,
+      clock,
+    }).getOverlay("today", "aleco");
+    const savedUptime = await new UptimeService({
+      store,
+      clock,
+    }).getBarangayUptime("24h", "0500503002", "aleco");
+    expect(savedOverlay).toEqual(liveOverlay);
+    expect(savedUptime).toEqual(liveUptime);
+  });
+
+  it("constructs AreaMatcher only when a placement is missing or stale", async () => {
+    const item = advisory({
+      id: 65,
+      feeder: "CIRCUIT_04",
+      feederRaw: "Circuit 4",
+      area: "Parts of Bangao, Buguias",
+    });
+    await store.upsertAdvisories([item]);
+    matcherSpy.constructed = 0;
+    matcherSpy.matched = 0;
+    await new OverlayService({ store, clock }).getOverlay("today");
+    expect(matcherSpy).toEqual({ constructed: 1, matched: 1 });
+
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    await store.savePlacements(
+      await computePlacements(store, buildReference(pairs), pairs, [item], NOW),
+    );
+    await store.upsertAdvisories([
+      advisory({ ...item, area: "Parts of Sebang, Buguias" }),
+    ]);
+    matcherSpy.constructed = 0;
+    matcherSpy.matched = 0;
+    await new OverlayService({ store, clock }).getOverlay("today");
+    expect(matcherSpy).toEqual({ constructed: 1, matched: 1 });
+  });
+
+  it("constructs zero AreaMatchers for all-fresh Overlay, Analytics, and Uptime reads", async () => {
+    const rules = advisory({
+      id: 71,
+      feeder: "CIRCUIT_04",
+      feederRaw: "Circuit 4",
+      area: "Parts of Bangao, Buguias",
+    });
+    const aiArea = "Buguias: Qqq, Zzyzx Ridge";
+    const ai = advisory({
+      id: 72,
+      feeder: "CIRCUIT_04",
+      feederRaw: "Circuit 4",
+      area: aiArea,
+    });
+    const planned = advisory({
+      id: 73,
+      kind: "scheduled",
+      state: "scheduled",
+      feeder: "CIRCUIT_04",
+      feederRaw: "Circuit 4",
+      area: "Parts of Bangao, Buguias",
+      startsAt: iso("2026-11-30T00:00:00Z"),
+      endsAt: iso("2026-11-30T08:00:00Z"),
+    });
+    await store.upsertAdvisories([rules, ai, planned]);
+    await store.saveResolution({
+      key: resolutionKey(aiArea, "CIRCUIT_04"),
+      resolution: {
+        municipalities: [
+          {
+            id: 1401105,
+            name: "Buguias",
+            pcode: "1401105000",
+            confidence: "medium",
+            scope: {
+              kind: "included",
+              barangays: [
+                {
+                  id: 236,
+                  name: "Bangao",
+                  pcode: "1401105006",
+                  confidence: "medium",
+                  scope: { kind: "partial" },
+                },
+                {
+                  id: 237,
+                  name: "Sebang",
+                  pcode: "1401105016",
+                  confidence: "medium",
+                  scope: { kind: "whole" },
+                },
+              ],
+            },
+          },
+        ],
+        unresolved: ["Zzyzx Ridge"],
+      },
+      provider: "test",
+      model: "test",
+      attempts: 1,
+      tokens: 0,
+      cost: 0,
+      durationMs: 0,
+      resolvedAt: NOW,
+    });
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    await store.savePlacements(
+      await computePlacements(
+        store,
+        buildReference(pairs),
+        pairs,
+        [rules, ai, planned],
+        NOW,
+      ),
+    );
+    matcherSpy.constructed = 0;
+    matcherSpy.matched = 0;
+    await new OverlayService({ store, clock }).getOverlay("today");
+    await new AnalyticsService({ store, clock }).getAnalytics("7d");
+    await new UptimeService({ store, clock }).getBarangayUptime(
+      "24h",
+      "1401105006",
+    );
+    expect(matcherSpy).toEqual({ constructed: 0, matched: 0 });
+  });
+
+  it("reuses saved placements without invoking AreaMatcher", async () => {
+    const item = advisory({ id: 60, area: "Baguio City: Asin" });
+    await store.upsertAdvisories([item]);
+    const live = await overlay.getOverlay("today");
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    const reference = buildReference(pairs);
+    await store.savePlacements(
+      await computePlacements(store, reference, pairs, [item], NOW),
+    );
+    const match = vi
+      .spyOn(AreaMatcher.prototype, "match")
+      .mockImplementation(() => {
+        throw new Error("AreaMatcher must not run for a saved placement");
+      });
+    try {
+      const saved = await new OverlayService({ store, clock }).getOverlay(
+        "today",
+      );
+      expect(saved).toEqual(live);
+      expect(saved[0]?.placedBy).toBe("rules");
+    } finally {
+      match.mockRestore();
+    }
   });
 });
 
@@ -915,6 +1210,164 @@ describe("UptimeService per barangay", () => {
       [10, "named"],
       [12, "unclear"],
     ]);
+  });
+
+  it("round-trips multi-barangay AI and rules notice reaches with toEqual", async () => {
+    const rules = onCircuit4({
+      id: 30,
+      area: "Parts of Bangao, Buguias",
+    });
+    const aiArea = "Buguias: Qqq, Zzyzx Ridge";
+    const ai = onCircuit4({ id: 31, area: aiArea });
+    const planned = onCircuit4({
+      id: 32,
+      kind: "scheduled",
+      state: "scheduled",
+      area: "Parts of Bangao, Buguias",
+      startsAt: iso("2026-11-30T00:00:00Z"),
+      endsAt: iso("2026-11-30T08:00:00Z"),
+    });
+    await store.upsertAdvisories([rules, ai, planned]);
+    await store.saveResolution({
+      key: resolutionKey(aiArea, "CIRCUIT_04"),
+      resolution: {
+        municipalities: [
+          {
+            id: 1401105,
+            name: "Buguias",
+            pcode: "1401105000",
+            confidence: "medium",
+            scope: {
+              kind: "included",
+              barangays: [
+                {
+                  id: 236,
+                  name: "Bangao",
+                  pcode: "1401105006",
+                  confidence: "medium",
+                  scope: { kind: "partial" },
+                },
+                {
+                  id: 237,
+                  name: "Sebang",
+                  pcode: "1401105016",
+                  confidence: "medium",
+                  scope: { kind: "whole" },
+                },
+              ],
+            },
+          },
+        ],
+        unresolved: ["Zzyzx Ridge"],
+      },
+      provider: "test",
+      model: "test",
+      attempts: 1,
+      tokens: 0,
+      cost: 0,
+      durationMs: 0,
+      resolvedAt: NOW,
+    });
+    const live = await uptime.getBarangayUptime("24h", BANGAO);
+    expect(live?.notices.find((notice) => notice.id === 30)?.reach).toEqual({
+      kind: "named",
+      scope: { kind: "partial" },
+    });
+    expect(live?.notices.find((notice) => notice.id === 31)?.reach).toEqual({
+      kind: "unclear",
+    });
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    await store.savePlacements(
+      await computePlacements(
+        store,
+        buildReference(pairs),
+        pairs,
+        [rules, ai, planned],
+        NOW,
+      ),
+    );
+    const saved = await new UptimeService({
+      store,
+      clock,
+    }).getBarangayUptime("24h", BANGAO);
+    expect(saved).toEqual(live);
+  });
+
+  it("falls back to live matching for missing and stale notice placements", async () => {
+    const item = onCircuit4({
+      id: 33,
+      area: "Parts of Bangao, Buguias",
+      state: "restored",
+      startsAt: iso("2026-11-27T10:00:00Z"),
+      endsAt: iso("2026-11-27T12:00:00Z"),
+    });
+    await store.upsertAdvisories([item]);
+    const live = await uptime.getBarangayUptime("24h", BANGAO);
+    matcherSpy.constructed = 0;
+    matcherSpy.matched = 0;
+    const missing = await new UptimeService({
+      store,
+      clock,
+    }).getBarangayUptime("24h", BANGAO);
+    expect(missing).toEqual(live);
+    expect(missing?.notices).toHaveLength(1);
+    expect(matcherSpy).toEqual({ constructed: 1, matched: 1 });
+
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    await store.savePlacements(
+      await computePlacements(store, buildReference(pairs), pairs, [item], NOW),
+    );
+    const changed = onCircuit4({ ...item, area: "Parts of Sebang, Buguias" });
+    await store.upsertAdvisories([changed]);
+    const freshStore = await seededStore();
+    await freshStore.upsertAdvisories([changed]);
+    const freshLive = await new UptimeService({
+      store: freshStore,
+      clock,
+    }).getBarangayUptime("24h", BANGAO);
+    matcherSpy.constructed = 0;
+    matcherSpy.matched = 0;
+    const stale = await new UptimeService({
+      store,
+      clock,
+    }).getBarangayUptime("24h", BANGAO);
+    expect(stale).toEqual(freshLive);
+    expect(stale?.notices).toEqual([]);
+    expect(matcherSpy).toEqual({ constructed: 1, matched: 1 });
+  });
+
+  it("reuses saved placements for notice reach without invoking AreaMatcher", async () => {
+    const item = onCircuit4({
+      id: 20,
+      area: "Parts of Bangao, Buguias",
+      state: "restored",
+      startsAt: iso("2026-11-27T10:00:00Z"),
+      endsAt: iso("2026-11-27T12:00:00Z"),
+    });
+    await store.upsertAdvisories([item]);
+    const live = await uptime.getBarangayUptime("24h", BANGAO);
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    const reference = buildReference(pairs);
+    await store.savePlacements(
+      await computePlacements(store, reference, pairs, [item], NOW),
+    );
+    const match = vi
+      .spyOn(AreaMatcher.prototype, "match")
+      .mockImplementation(() => {
+        throw new Error("AreaMatcher must not run for a saved placement");
+      });
+    try {
+      const saved = await new UptimeService({ store, clock }).getBarangayUptime(
+        "24h",
+        BANGAO,
+      );
+      expect(saved).toEqual(live);
+      expect(saved?.notices.map((n) => n.reach)).toEqual([
+        { kind: "named", scope: { kind: "partial" } },
+      ]);
+    } finally {
+      match.mockRestore();
+    }
   });
 
   it("returns null for a pcode outside BENECO's mapping", async () => {

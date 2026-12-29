@@ -1,7 +1,7 @@
 # Beacon
 
 > Disclaimer
-> 
+>
 > Beacon is not affiliated with BENECO or the University of the Cordilleras.
 
 ## Overview
@@ -14,9 +14,9 @@ The site is my own version of that idea, rebuilt as a solo project to **make BEN
 
 Every outage on the site goes through three steps:
 
-1. **Collect** — every five minutes, fetch BENECO's unscheduled and scheduled advisories for this week and last week, and keep them. History is never deleted, so the uptime page can look back over months.
-2. **Resolve** — turn each advisory's written area into barangays. Code reads it first, using a list of BENECO's barangays and known place names. Only the names code can't read go to an AI model, and its answer is checked: the barangay must exist, be in the named municipality, be on the advisory's feeder, and be named in the text. Anything that fails is kept as `unresolved`. If nothing can be read, every barangay on the advisory's feeder is shown, marked approximate.
-3. **Display** — shade the affected barangays, municipalities, and provinces on the map, and list the same outages by status: `ongoing`, `scheduled`, `cancelled`, and `restored`. Areas placed by AI are labelled "AI-matched".
+1. **Collect** — the Worker's Cron Trigger (`*/5 * * * *`) dispatches GitHub Actions `poll.yml`, which runs `pnpm poll:once` on Node 24. It fetches BENECO's unscheduled and scheduled advisories for this week and last week (and the brownoutba.com page for other active utilities) and keeps them in Cloudflare D1. History is never deleted, so the uptime page can look back over months.
+2. **Resolve** — turn each advisory's written area into barangays. Code reads it first, using a list of BENECO's barangays and known place names. Only the names code can't read go to an AI model, and its answer is checked: the barangay must exist, be in the named municipality, be on the advisory's feeder, and be named in the text. Anything that fails is kept as `unresolved`. If nothing can be read, every barangay on the advisory's feeder is shown, marked approximate. The poller saves the result as a pre-computed placement in D1.
+3. **Display** — the Cloudflare Worker at `https://beacon.jmrecondo.com` reads the pre-computed placements (falling back to live placement when one is missing or stale), shades the affected barangays, municipalities, and provinces on the map, and lists the same outages by status: `ongoing`, `scheduled`, `cancelled`, and `restored`. Areas placed by AI are labelled "AI-matched".
 
 ## Architecture
 
@@ -24,58 +24,220 @@ The current system is documented as a LikeC4 model in
 [docs/architecture](docs/architecture/README.md). Run `pnpm c4:dev` to explore
 the context, container, component, resolver, and deployment views.
 
-## Running it
+- **Web** — React 19, TanStack Start/Router/Query, MapLibre GL, AG Grid, served by a Cloudflare Worker.
+- **Data** — Cloudflare D1 database `beacon-db`, bound to the Worker as `DB`.
+- **Poller** — GitHub Actions `poll.yml`, dispatched every five minutes by the Worker Cron Trigger; writes to D1 over its HTTP API.
+- **Geo** — pre-sliced per-utility JSON on Cloudflare R2 under `assets.jmrecondo.com/ph-administrative-boundaries/q2-2024/geo/`.
+- **CI/CD** — GitHub Actions `deploy.yml` checks PRs/pushes and deploys `main` after applying D1 migrations with `cf deploy`.
+- **Backups** — GitHub Actions `backup.yml` exports D1 nightly at 03:00 PHT to R2 as `beacon-YYYY-MM-DD.sql.gz`.
 
-Copy `.env.example` to `.env.local` (development) or `.env.production` (Docker) and fill it in. Every setting is optional: without an LLM key the AI step is off, and without `SQLITE_FILE` history is kept in memory and lost on restart.
+## Local development
+
+Requires Node 24 and pnpm 12.1.
 
 ```sh
-pnpm dev                      # development server on port 3000
-docker compose up -d --build  # production: one container, database on the beacon-data volume
+cp .env.example .env.local   # optional; every setting is optional locally
+pnpm install
+pnpm exec wrangler d1 migrations apply beacon-db --local
+pnpm seed:mock --sql-out /tmp/beacon-seed.sql
+pnpm exec wrangler d1 execute beacon-db --local --file=/tmp/beacon-seed.sql
+pnpm dev                      # http://localhost:3000, local D1 persisted in .wrangler/state
 ```
 
-### Backups
+The Worker never polls in local dev, so seeded mock advisories stay until you run a poll or re-seed. LLM features are off without `LLM_API_KEY` in `.env.local`.
 
-When `SQLITE_FILE` and the `BACKUP_S3_*` settings are set, the server uploads a compressed copy of the database to an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, MinIO) every night at about 03:00 PHT, as `beacon-YYYY-MM-DD.db.gz`. The startup log says whether backups are on.
-
-1. Create a bucket and an access key that can only write to it (R2 "Object Write", or only `s3:PutObject` on AWS). The app never reads, lists, or deletes.
-2. Set `BACKUP_S3_ENDPOINT` (a full URL), `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION` (`auto` for R2, the real region for S3 and B2), `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in `.env.production`.
-3. Add a lifecycle rule on the bucket that deletes `beacon-` objects after, say, 30 days.
-
-### Restoring a backup
+To exercise the poller locally against the remote D1 (same credentials as `poll.yml`):
 
 ```sh
-docker compose stop app
-gunzip beacon-YYYY-MM-DD.db.gz && mv beacon-YYYY-MM-DD.db beacon.db
-sqlite3 beacon.db "PRAGMA integrity_check"   # should print: ok
+CLOUDFLARE_ACCOUNT_ID=... \
+CLOUDFLARE_D1_DATABASE_ID=... \
+CLOUDFLARE_API_TOKEN=... \
+pnpm poll:once
+```
 
-# Move the current database (and its -wal/-shm files) aside and copy the backup in.
-# The container runs as the node user, so the copied file gets the right owner.
-docker compose run --rm --no-deps -v "$PWD:/restore" --entrypoint sh app \
-  -c 'cd /data && mkdir -p old && mv beacon.db* old/ 2>/dev/null; cp /restore/beacon.db beacon.db'
+For a local SQLite copy instead (used by CLI/eval scripts, not the Worker):
 
-docker compose start app
+```sh
+SQLITE_FILE=beacon.db pnpm poll:once --local
 ```
 
 ### Mock data
 
-To try the map, list and uptime page with fake history, seed a separate database. The seeder refuses a file that holds real advisories, or mock data already; to re-seed, delete `beacon-mock.db` (and its `-shm`, `-wal`) first.
+To try the map, list, and uptime page with fake history, seed the local D1 database:
 
 ```sh
-pnpm seed:mock [--seed 1] [--days 28]   # writes SQLITE_FILE, default ./beacon-mock.db
-SQLITE_FILE=beacon-mock.db BENECO_FEED_FROZEN=true pnpm dev
+pnpm seed:mock --seed 1 --days 28 --sql-out /tmp/beacon-seed.sql
+pnpm exec wrangler d1 execute beacon-db --local --file=/tmp/beacon-seed.sql
 ```
 
-Frozen feed matters: otherwise the poller withdraws the mock advisories that are not in BENECO's feed.
+`pnpm seed:mock --sql-out` refuses to write to `beacon.db`. Without `--sql-out` the seeder writes a separate SQLite file (`SQLITE_FILE` or `./beacon-mock.db`) for SQLite-mode scripts and evals.
 
 ### Teaching the code new place names
 
-When the AI places a name the code couldn't read, adding it to `src/outages/areas/aliases.json` lets code read it next time, with no AI call. To list the AI's matches that aren't aliases yet, run this against a database file (a downloaded backup works):
+When the AI places a name the code couldn't read, adding it to `src/outages/areas/aliases.json` lets code read it next time, with no AI call. To list the AI's matches that aren't aliases yet, run this against a SQLite database file (your old local `beacon.db` or a backup converted to SQLite):
 
 ```sh
 SQLITE_FILE=./beacon.db pnpm pending:aliases
 ```
 
 It prints entries ready to paste into `aliases.json`. Check each one before adding it.
+
+## Provisioning Cloudflare
+
+You need a Cloudflare account with the `jmrecondo.com` zone (for
+`beacon.jmrecondo.com` and the `assets.jmrecondo.com` R2 custom domain) and a
+GitHub repository with Actions enabled. Run the commands below from the repo
+root with Node 24.
+
+### 1. Create the D1 database and update both configs
+
+```sh
+pnpm install
+pnpm exec wrangler login
+pnpm exec wrangler d1 create beacon-db
+```
+
+The command prints a `database_id`. Replace `PLACEHOLDER_D1_DATABASE_ID` with it in **both**:
+
+- `wrangler.jsonc` → `d1_databases[0].database_id`
+- `cloudflare.config.ts` → `worker.env.DB.id`
+
+Keep the two files in sync: `wrangler` CLI commands (migrations, export) read
+`wrangler.jsonc`, while `cf deploy` reads `cloudflare.config.ts`.
+
+Apply the schema locally and remotely:
+
+```sh
+pnpm exec wrangler d1 migrations apply beacon-db --local
+pnpm exec wrangler d1 migrations apply beacon-db --remote
+```
+
+The deploy workflow also runs the remote migration step before every deploy.
+
+### 2. Slice the geo bundle and upload it to R2
+
+The Worker expects the national Q2_2024 PSGC files at `GEO_BUNDLE_BASE_URL`
+(default `https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024`):
+`beacon-psgc-gazetteer.json`, `beacon-area-bounds.json`, and optionally
+`beacon-area-centroids.json`. They must already be on R2 (or pass a local
+directory with `--source`).
+
+```sh
+pnpm geo:slice \
+  --base-url https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024 \
+  --out geo-bundle
+```
+
+This writes `geo-bundle/geo/national-index.json` and
+`geo-bundle/geo/utilities/<utilityId>.json`. Upload them to the R2 bucket
+behind `assets.jmrecondo.com`, preserving the `ph-administrative-boundaries/q2-2024/geo/` prefix:
+
+```sh
+BUCKET=<bucket-serving-assets.jmrecondo.com>
+PREFIX=ph-administrative-boundaries/q2-2024
+pnpm exec wrangler r2 object put "$BUCKET/$PREFIX/geo/national-index.json" \
+  --file geo-bundle/geo/national-index.json \
+  --content-type application/json --remote
+for file in geo-bundle/geo/utilities/*.json; do
+  pnpm exec wrangler r2 object put "$BUCKET/$PREFIX/geo/utilities/$(basename "$file")" \
+    --file "$file" --content-type application/json --remote
+done
+```
+
+If you use a different base URL, update `GEO_BUNDLE_BASE_URL` in both
+`wrangler.jsonc` and `cloudflare.config.ts`.
+
+### 3. Set secrets
+
+Set the Worker secret used by its Cron Trigger to dispatch polling:
+
+```sh
+pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN
+```
+
+Use a GitHub token that can dispatch workflows in this repository (a fine-grained
+personal access token scoped to the repo with **Actions: read and write**).
+`GITHUB_REPO`, `GITHUB_WORKFLOW_ID`, and `GITHUB_REF` are already plain vars in
+`wrangler.jsonc` and `cloudflare.config.ts`.
+
+Add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Used by | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | `deploy.yml`, `poll.yml`, `backup.yml` | API token with Workers Scripts: Edit, D1: Edit, and Workers Routes: Edit (plus Zone: Read if needed to resolve the zone) |
+| `CLOUDFLARE_ACCOUNT_ID` | all three workflows | Account ID from the Cloudflare dashboard |
+| `CLOUDFLARE_D1_DATABASE_ID` | `poll.yml` | The `database_id` from step 1 (D1 HTTP API) |
+| `LLM_API_KEY` | `poll.yml` | Optional; without it the LLM resolver and cause classifier stay off |
+| `LLM_PROVIDER` | `poll.yml` | Optional; default `openrouter` |
+| `LLM_MODEL` | `poll.yml` | Optional; overrides the provider's default model |
+| `BACKUP_S3_ENDPOINT` | `backup.yml` | R2 S3 endpoint, e.g. `https://<account-id>.r2.cloudflarestorage.com` |
+| `BACKUP_S3_BUCKET` | `backup.yml` | Bucket that receives `beacon-YYYY-MM-DD.sql.gz` |
+| `BACKUP_S3_REGION` | `backup.yml` | `auto` for R2 |
+| `BACKUP_S3_ACCESS_KEY_ID` | `backup.yml` | R2 API token access key ID with Object Write |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | `backup.yml` | R2 API token secret |
+
+### 4. Deploy
+
+```sh
+export CLOUDFLARE_API_TOKEN=...
+export CLOUDFLARE_ACCOUNT_ID=...
+pnpm exec wrangler d1 migrations apply beacon-db --remote
+pnpm deploy   # pnpm exec cf deploy
+```
+
+`cf deploy` builds with TanStack Start / `@cloudflare/vite-plugin` (output in
+`.cloudflare/output/v1/`) and uploads the Worker. `wrangler.jsonc` and
+`cloudflare.config.ts` attach the custom domain `beacon.jmrecondo.com` and the
+Cron Trigger `*/5 * * * *`; the domain must be active on the same Cloudflare
+account.
+
+After this, push to `main` (or run the **Deploy** workflow manually) to use
+`deploy.yml`, which runs the check job (`tsc`, `biome`, `test`, `c4:validate`,
+`build`), applies migrations remotely, and runs `cf deploy`. Pull requests only
+run checks.
+
+### Optional: one-time SQLite → D1 import
+
+If you have history in an old SQLite database, import the rows into the new D1
+schema (the migration creates `advisory_placements` and the other tables first):
+
+```sh
+# 1. Open the old file with the current store so its tables match the D1 schema
+#    (older advisories/gaps tables gain utility_id: 7 and 4 columns).
+pnpm exec tsx -e 'import { SqliteOutageStore } from "./src/outages/store/sqlite-store.ts"; new SqliteOutageStore("beacon.db").close();'
+
+# 2. Dump data rows with all columns present, create the D1 schema, and load them.
+sqlite3 beacon.db ".dump" | grep '^INSERT INTO ' > beacon-data.sql
+pnpm exec wrangler d1 migrations apply beacon-db --remote
+pnpm exec wrangler d1 execute beacon-db --remote --file=beacon-data.sql
+```
+
+The first command uses the app's own SQLite migration, so old 6-column
+`advisories` rows and 3-column `gaps` rows are rebuilt with `utility_id`
+before dumping; the resulting INSERT statements match D1's schema. Do not
+copy `beacon.db` into D1 directly. `advisory_placements` starts empty; the next
+polls fill placements for new or changed advisories, and the Worker falls back
+to live placement while a placement is missing or stale. `pnpm poll:once` then
+keeps D1 updated every five minutes via `poll.yml`.
+
+### Backups
+
+`backup.yml` runs daily at `0 19 * * *` UTC (03:00 PHT) and can be dispatched
+manually. It exports D1 with
+`wrangler d1 export beacon-db --remote --output=beacon.sql`, gzips it to
+`beacon-YYYY-MM-DD.sql.gz` using the UTC date, and PUTs it to R2 with SigV4 via
+`aws4fetch` using the `BACKUP_S3_*` secrets. The access key only needs Object
+Write; add a bucket lifecycle rule to delete old `beacon-` objects after, say,
+30 days.
+
+To restore from a backup:
+
+```sh
+gunzip -c beacon-YYYY-MM-DD.sql.gz > beacon.sql
+pnpm exec wrangler d1 execute beacon-db --remote --file=beacon.sql
+```
+
+Restore into the same schema (or a fresh database) after checking the file.
 
 ## See the resolver in action
 

@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
-import { getPsgcGazetteer } from "../outages/geo-bundle.ts";
+import {
+  clearGeoBundleCache,
+  getPsgcGazetteer,
+} from "../outages/geo-bundle.ts";
+import { OverlayService } from "../outages/overlay.ts";
+import { InMemoryOutageStore } from "../outages/store/memory-store.ts";
 import type { OutageFeed } from "../outages/types.ts";
-import type {
-  BarangayUptime,
-  UptimeReport,
-  UptimeWindow,
+import {
+  type BarangayUptime,
+  type UptimeReport,
+  UptimeService,
+  type UptimeWindow,
 } from "../outages/uptime.ts";
 import { listActiveUtilities } from "../outages/utilities.ts";
 import {
@@ -905,6 +911,69 @@ describe("Open Data API", () => {
       } finally {
         errorSpy.mockRestore();
       }
+    });
+  });
+});
+
+describe("production geo loading", () => {
+  const clock = { now: () => new Date("2026-12-29T04:00:00Z") };
+
+  async function withProductionFetch(run: (calls: string[]) => Promise<void>) {
+    const originalVitest = process.env.VITEST;
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.VITEST = "false";
+    process.env.NODE_ENV = "production";
+    clearGeoBundleCache();
+    const calls: string[] = [];
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        calls.push(String(input));
+        return new Response("missing", { status: 404 });
+      });
+    try {
+      await run(calls);
+    } finally {
+      fetchSpy.mockRestore();
+      clearGeoBundleCache();
+      if (originalVitest === undefined) delete process.env.VITEST;
+      else process.env.VITEST = originalVitest;
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
+  }
+
+  it("OverlayService fetches only the utility slice and degrades on 404", async () => {
+    await withProductionFetch(async (calls) => {
+      const store = new InMemoryOutageStore();
+      const outages = await new OverlayService({ store, clock }).getOverlay(
+        "today",
+        "aleco",
+      );
+      expect(outages).toEqual([]);
+      expect(calls).toEqual([
+        expect.stringMatching(/\/geo\/utilities\/aleco\.json$/),
+      ]);
+      expect(
+        calls.some((url) => url.includes("beacon-psgc-gazetteer.json")),
+      ).toBe(false);
+    });
+  });
+
+  it("UptimeService fetches only the utility slice and degrades on 404", async () => {
+    await withProductionFetch(async (calls) => {
+      const store = new InMemoryOutageStore();
+      const barangays = await new UptimeService({
+        store,
+        clock,
+      }).listBarangays("aleco");
+      expect(barangays).toEqual([]);
+      expect(calls).toEqual([
+        expect.stringMatching(/\/geo\/utilities\/aleco\.json$/),
+      ]);
+      expect(
+        calls.some((url) => url.includes("beacon-psgc-gazetteer.json")),
+      ).toBe(false);
     });
   });
 });

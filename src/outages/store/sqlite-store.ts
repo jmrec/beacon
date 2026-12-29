@@ -4,9 +4,12 @@ import type { Advisory } from "../advisory/types.ts";
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import {
   decodeAdvisory,
+  decodePlacement,
   decodeResolution,
   encodeAdvisory,
+  encodePlacement,
   encodeResolution,
+  placementKey,
 } from "./codec.ts";
 import { isOpen } from "./rules.ts";
 import type {
@@ -15,6 +18,7 @@ import type {
   OutageStore,
   PairSet,
   SavedCause,
+  SavedPlacement,
   SavedResolution,
   TimeRange,
 } from "./types.ts";
@@ -56,6 +60,16 @@ CREATE TABLE IF NOT EXISTS cause_categories (
   category TEXT NOT NULL,
   model TEXT NOT NULL,
   classified_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS advisory_placements (
+  utility_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  id INTEGER NOT NULL,
+  area_key TEXT NOT NULL,
+  gazetteer_version TEXT NOT NULL,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (utility_id, kind, id)
 );
 `;
 
@@ -126,6 +140,26 @@ export class SqliteOutageStore implements OutageStore {
       )
       .all(...params) as { data: string }[];
     return rows.map((row) => decodeAdvisory(row.data));
+  }
+
+  async loadAdvisoriesByKeys(
+    keys: readonly {
+      utilityId: string;
+      kind: Advisory["kind"];
+      id: number;
+    }[],
+  ): Promise<Advisory[]> {
+    const select = this.db.prepare(
+      "SELECT data FROM advisories WHERE utility_id = ? AND kind = ? AND id = ?",
+    );
+    const found: Advisory[] = [];
+    for (const { utilityId, kind, id } of keys) {
+      const row = select.get(utilityId, kind, id) as
+        | { data: string }
+        | undefined;
+      if (row) found.push(decodeAdvisory(row.data));
+    }
+    return found;
   }
 
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
@@ -281,6 +315,51 @@ export class SqliteOutageStore implements OutageStore {
         { ...r, classifiedAt: new Date(r.classifiedAt) },
       ]),
     );
+  }
+
+  async savePlacements(placements: readonly SavedPlacement[]): Promise<void> {
+    const upsert = this.db.prepare(
+      `INSERT INTO advisory_placements
+         (utility_id, kind, id, area_key, gazetteer_version, data, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (utility_id, kind, id) DO UPDATE SET
+         area_key = excluded.area_key,
+         gazetteer_version = excluded.gazetteer_version,
+         data = excluded.data,
+         updated_at = excluded.updated_at`,
+    );
+    this.transaction(() => {
+      for (const placement of placements) {
+        upsert.run(
+          placement.utilityId,
+          placement.kind,
+          placement.id,
+          placement.areaKey,
+          placement.gazetteerVersion,
+          encodePlacement(placement),
+          placement.updatedAt.toISOString(),
+        );
+      }
+    });
+  }
+
+  async loadPlacements(
+    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+  ): Promise<Map<string, SavedPlacement>> {
+    const found = new Map<string, SavedPlacement>();
+    const select = this.db.prepare(
+      `SELECT data FROM advisory_placements
+       WHERE utility_id = ? AND kind = ? AND id = ?`,
+    );
+    for (const { utilityId, kind, id } of keys) {
+      const row = select.get(utilityId, kind, id) as
+        | { data: string }
+        | undefined;
+      if (row) {
+        found.set(placementKey(utilityId, kind, id), decodePlacement(row.data));
+      }
+    }
+    return found;
   }
 
   private tableColumns(table: string): string[] {

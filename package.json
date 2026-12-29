@@ -11,6 +11,8 @@
     "generate-routes": "tsr generate",
     "build": "vite build",
     "preview": "vite preview --host",
+    "deploy": "cf deploy",
+    "cf-typegen": "wrangler types",
     "format": "biome format",
     "lint": "biome lint",
     "check": "biome check",
@@ -22,7 +24,9 @@
     "c4:preview": "likec4 preview docs/architecture",
     "c4:check": "node .agents/hooks/likec4-docs/hook.mjs --all",
     "sync:bettergov": "tsx scripts/sync-bettergov.ts",
+    "geo:slice": "tsx scripts/slice-geo-bundle.ts",
     "seed:mock": "tsx scripts/seed-mock.ts",
+    "poll:once": "tsx scripts/poll-once.ts",
     "pending:aliases": "tsx scripts/pending-aliases.ts",
     "resolve:areas": "tsx --env-file=.env.local scripts/test-area-resolver.ts",
     "resolver:eval": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-golden.ts",
@@ -60,7 +64,6 @@
     "lucide-react": "^0.577.0",
     "maplibre-gl": "^6.6.0",
     "minisearch": "^7.3.0",
-    "nitro": "3.0.260610-beta",
     "pmtiles": "^4.5.0",
     "radix-ui": "^1.6.7",
     "react": "^19.2.0",
@@ -76,6 +79,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@faker-js/faker": "^10.6.0",
     "@maplibre/mlt": "1.2.0",
     "@rolldown/plugin-babel": "^0.2.3",
@@ -89,6 +93,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-v8": "5.1.0",
     "babel-plugin-react-compiler": "^1.0.0",
+    "cf": "^1.4.0",
     "date-fns": "^4.4.0",
     "dotenv": "^17.3.1",
     "file-tree-cli": "^0.0.2",
@@ -97,6 +102,7 @@
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "wrangler": "^4.177.0"
   }
 }

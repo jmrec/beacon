@@ -5,9 +5,12 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
+import { D1OutageStore } from "./d1-store.ts";
+import { diffAdvisories, pairsEqual } from "./diff.ts";
+import { fakeD1 } from "./fake-d1.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
 import { SqliteOutageStore } from "./sqlite-store.ts";
-import type { OutageStore, SavedResolution } from "./types.ts";
+import type { OutageStore, SavedPlacement, SavedResolution } from "./types.ts";
 
 const at = (iso: string) => new Date(iso);
 
@@ -28,18 +31,38 @@ function advisory(overrides: Partial<Advisory>): Advisory {
   };
 }
 
-const factories: [string, () => OutageStore][] = [
-  ["in-memory", () => new InMemoryOutageStore()],
-  ["sqlite", () => new SqliteOutageStore(":memory:")],
-];
+const factories: [string, () => { store: OutageStore; close?: () => void }][] =
+  [
+    ["in-memory", () => ({ store: new InMemoryOutageStore() })],
+    [
+      "sqlite",
+      () => {
+        const store = new SqliteOutageStore(":memory:");
+        return { store, close: () => store.close() };
+      },
+    ],
+    [
+      "d1",
+      () => {
+        const fake = fakeD1();
+        return {
+          store: new D1OutageStore(fake.executor),
+          close: () => fake.sqlite.close(),
+        };
+      },
+    ],
+  ];
 
 describe.each(factories)("OutageStore: %s", (_name, create) => {
   let store: OutageStore;
+  let close = () => {};
   beforeEach(() => {
-    store = create();
+    const created = create();
+    store = created.store;
+    close = created.close ?? close;
   });
   afterEach(() => {
-    if (store instanceof SqliteOutageStore) store.close();
+    close();
   });
 
   it("lists advisories that overlap a range", async () => {
@@ -76,6 +99,37 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       to: at("2026-11-24T00:00:00Z"),
     });
     expect(found.map((a) => a.id).sort()).toEqual([1, 3, 6, 7]);
+  });
+
+  it("loads advisories by exact keys, including undated ones", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 1 }),
+      advisory({ id: 1, kind: "scheduled", state: "scheduled" }),
+      advisory({
+        id: 5,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: null,
+        endsAt: null,
+      }),
+      advisory({ id: 2, utilityId: "aleco" }),
+    ]);
+    const found = await store.loadAdvisoriesByKeys([
+      { utilityId: DEFAULT_UTILITY_ID, kind: "unscheduled", id: 1 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 1 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 5 },
+      { utilityId: "aleco", kind: "unscheduled", id: 2 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "unscheduled", id: 2 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 99 },
+    ]);
+    expect(
+      found.map((a) => `${a.utilityId}:${a.kind}:${a.id}:${a.state}`).sort(),
+    ).toEqual([
+      "aleco:unscheduled:2:restored",
+      "beneco:scheduled:1:scheduled",
+      "beneco:scheduled:5:scheduled",
+      "beneco:unscheduled:1:restored",
+    ]);
   });
 
   it("keeps unscheduled and scheduled ids apart", async () => {
@@ -414,6 +468,46 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     ).toBe("new");
   });
 
+  it("saves, updates, and loads advisory placements by composite key", async () => {
+    const placement: SavedPlacement = {
+      utilityId: "beneco",
+      kind: "unscheduled",
+      id: 101,
+      areaKey: "key-1",
+      gazetteerVersion: "v1",
+      placedBy: "rules",
+      affected: { "1401102001": { kind: "whole" } },
+      unresolved: [],
+      updatedAt: at("2026-12-30T00:00:00Z"),
+    };
+    await store.savePlacements([placement]);
+    const loaded = await store.loadPlacements([
+      { utilityId: "beneco", kind: "unscheduled", id: 101 },
+      { utilityId: "beneco", kind: "unscheduled", id: 999 },
+    ]);
+    expect(loaded.size).toBe(1);
+    expect(loaded.get("beneco:unscheduled:101")?.affected).toEqual(
+      placement.affected,
+    );
+    expect(loaded.get("beneco:unscheduled:101")?.updatedAt).toBeInstanceOf(
+      Date,
+    );
+
+    const updated: SavedPlacement = {
+      ...placement,
+      placedBy: "ai",
+      affected: { "1401102002": { kind: "partial" } },
+      aiPcodes: ["1401102002"],
+      unresolved: ["Somewhere"],
+      updatedAt: at("2026-12-31T00:00:00Z"),
+    };
+    await store.savePlacements([updated]);
+    const reloaded = await store.loadPlacements([
+      { utilityId: "beneco", kind: "unscheduled", id: 101 },
+    ]);
+    expect(reloaded.get("beneco:unscheduled:101")).toEqual(updated);
+  });
+
   it("never deletes old advisories or gaps", async () => {
     await store.upsertAdvisories([
       advisory({
@@ -579,4 +673,54 @@ it("migrates a legacy SQLite file to utility_id without losing data", async () =
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe("diffAdvisories", () => {
+  const advA = advisory({ id: 1 });
+  const advB = advisory({
+    id: 2,
+    state: "ongoing",
+    area: "Baguio City",
+    endsAt: null,
+  });
+  const advC = advisory({
+    id: 3,
+    kind: "scheduled",
+    state: "scheduled",
+    area: "La Trinidad",
+  });
+
+  it("diffAdvisories returns only new or changed advisories", () => {
+    expect(diffAdvisories([advA, advB], [advA, advB])).toEqual([]);
+    const updatedB = { ...advB, state: "restored" as const };
+    expect(diffAdvisories([advA, updatedB, advC], [advA, advB])).toEqual([
+      updatedB,
+      advC,
+    ]);
+  });
+
+  it("compares advisories by composite key and ignores utility default normalization", () => {
+    expect(diffAdvisories([advA], [])).toEqual([advA]);
+    expect(diffAdvisories([], [advA])).toEqual([]);
+    const same = { ...advA, utilityId: DEFAULT_UTILITY_ID };
+    expect(diffAdvisories([same], [advA])).toEqual([]);
+    const otherUtility = { ...advA, utilityId: "other-coop" };
+    expect(diffAdvisories([otherUtility], [advA])).toEqual([otherUtility]);
+  });
+});
+
+describe("pairsEqual", () => {
+  const pair = {
+    feeder: "FEEDER_03",
+    barangayId: 1,
+    barangay: "Asin",
+    municipality: "BAGUIO CITY",
+  };
+
+  it("compares pairs field by field", () => {
+    expect(pairsEqual([pair], [{ ...pair }])).toBe(true);
+    expect(pairsEqual([pair], [])).toBe(false);
+    expect(pairsEqual([pair], [{ ...pair, barangay: "Other" }])).toBe(false);
+    expect(pairsEqual([pair], [{ ...pair, feeder: "FEEDER_04" }])).toBe(false);
+  });
 });

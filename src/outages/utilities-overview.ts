@@ -1,13 +1,14 @@
-import { tilePsgcFor } from "../lib/psgc.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { toOutage } from "./feed-service.ts";
 import {
-  type AreaBoundsMap,
+  centerForUtility,
   getAreaBounds,
   getPsgcGazetteer,
+  isFullGeoBundleLoaded,
+  loadNationalGeoIndex,
 } from "./geo-bundle.ts";
 import { periodSpan } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
@@ -66,27 +67,7 @@ export function islandForMunicipalities(
   return "luzon";
 }
 
-const round5 = (value: number) => Math.round(value * 100_000) / 100_000;
-
-export function centerForUtility(
-  municipalities: readonly string[],
-  bounds: AreaBoundsMap,
-): [number, number] | null {
-  let west = Number.POSITIVE_INFINITY;
-  let south = Number.POSITIVE_INFINITY;
-  let east = Number.NEGATIVE_INFINITY;
-  let north = Number.NEGATIVE_INFINITY;
-  for (const pcode of municipalities) {
-    const box = bounds[pcode] ?? bounds[tilePsgcFor(pcode)];
-    if (!box) continue;
-    west = Math.min(west, box[0]);
-    south = Math.min(south, box[1]);
-    east = Math.max(east, box[2]);
-    north = Math.max(north, box[3]);
-  }
-  if (!Number.isFinite(west)) return null;
-  return [round5((west + east) / 2), round5((south + north) / 2)];
-}
+export { centerForUtility } from "./geo-bundle.ts";
 
 export class UtilitiesOverviewService {
   private readonly store: OutageStore;
@@ -100,8 +81,26 @@ export class UtilitiesOverviewService {
   async getOverview(period: OutagePeriod): Promise<UtilitiesOverview> {
     const now = this.clock.now();
     const advisories = await this.store.listAdvisories(periodSpan(period, now));
-    const bounds = getAreaBounds();
-    const gazetteer = getPsgcGazetteer();
+    let cities: Record<string, string>;
+    let provinces: Record<string, string>;
+    let centers: Record<string, [number, number] | null>;
+    if (isFullGeoBundleLoaded()) {
+      const bounds = getAreaBounds();
+      const gazetteer = getPsgcGazetteer();
+      cities = gazetteer.cities ?? {};
+      provinces = gazetteer.provinces ?? {};
+      centers = Object.fromEntries(
+        listActiveUtilities().map((utility) => [
+          utility.id,
+          centerForUtility(utility.municipalities, bounds),
+        ]),
+      );
+    } else {
+      const index = await loadNationalGeoIndex();
+      cities = index?.cities ?? {};
+      provinces = index?.provinces ?? {};
+      centers = index?.utilityCenters ?? {};
+    }
 
     const byUtility = new Map<string, Advisory[]>();
     for (const advisory of advisories) {
@@ -136,7 +135,7 @@ export class UtilitiesOverviewService {
           municipalityCount: utility.municipalities.length,
           capabilities: utility.capabilities,
           counts,
-          center: centerForUtility(utility.municipalities, bounds),
+          center: centers[utility.id] ?? null,
         };
       },
     );
@@ -154,8 +153,8 @@ export class UtilitiesOverviewService {
       period,
       generatedAt: now.toISOString(),
       utilities,
-      cityNames: gazetteer.cities ?? {},
-      provinceNames: gazetteer.provinces ?? {},
+      cityNames: cities,
+      provinceNames: provinces,
       totals: {
         utilities: utilities.length,
         utilitiesWithNotices: utilities.filter((u) => u.counts.total > 0)

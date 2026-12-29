@@ -6,6 +6,7 @@ allowBuilds:
   protobufjs: true
   '@openrouter/sdk': true
   '@anthropic-ai/claude-code': true
+  workerd: true
 
 # openai-base 1.3 needs @tanstack/ai 1.14, which isn't published yet.
 overrides:
