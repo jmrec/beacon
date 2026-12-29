@@ -9,7 +9,7 @@
     {
       "binding": "DB",
       "database_name": "beacon-db",
-      "database_id": "PLACEHOLDER_D1_DATABASE_ID",
+      "database_id": "443a9a79-46f4-4901-96ab-7af2133cb700",
       "migrations_dir": "migrations"
     }
   ],

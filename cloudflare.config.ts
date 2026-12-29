@@ -27,7 +27,7 @@ export default {
       DB: {
         type: "d1" as const,
         name: "beacon-db",
-        id: "PLACEHOLDER_D1_DATABASE_ID",
+        id: "443a9a79-46f4-4901-96ab-7af2133cb700",
       },
       GEO_BUNDLE_BASE_URL: text(
         "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024",
