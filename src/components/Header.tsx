@@ -23,6 +23,7 @@ import {
   useStartPage,
 } from "./start-page.ts";
 import ThemeToggle from "./ThemeToggle";
+import UtilityDialog from "./UtilityDialog.tsx";
 import { Button } from "./ui/button";
 import {
   Command,
@@ -49,6 +50,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "./ui/sheet";
+import { nextUtilitySearch } from "./utility-picker.ts";
 
 const NAV = [
   ...START_PAGES.slice(0, 4),
@@ -216,6 +218,21 @@ function SettingsMenu() {
   );
 }
 
+function useUtilityNavigator() {
+  const { u, scope } = useSearch({ from: "__root__" });
+  const navigate = useNavigate();
+  const choose = (next: string) => {
+    if (next !== u || scope === "national") {
+      void navigate({
+        to: ".",
+        search: (prev) =>
+          nextUtilitySearch(prev as Record<string, unknown>, next),
+      });
+    }
+  };
+  return { u, choose };
+}
+
 function MobileMenu({
   utilities,
   nav,
@@ -224,126 +241,131 @@ function MobileMenu({
   nav: typeof NAV;
 }) {
   const [open, setOpen] = useState(false);
-  const [sheetContainer, setSheetContainer] = useState<HTMLDivElement | null>(
-    null,
-  );
+  const [utilityDialogOpen, setUtilityDialogOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const { u, choose } = useUtilityNavigator();
+  const active = utilities.find((utility) => utility.id === u);
+  const utilityLabel = active?.shortName ?? u;
+
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="xl:hidden"
-          aria-label="Open menu"
-        >
-          <Menu aria-hidden="true" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent
-        ref={setSheetContainer}
-        side="left"
-        className="w-72 gap-0 p-0"
-      >
-        <SheetHeader className="border-b border-[var(--line)] px-5 py-4">
-          <SheetTitle className="font-display tracking-tight">
-            Beacon
-          </SheetTitle>
-          <SheetDescription className="sr-only">
-            Pages and settings
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="flex flex-col gap-6 overflow-y-auto px-3 py-4">
-          <ul className="flex flex-col">
-            {nav.map((item) => (
-              <li key={item.to}>
-                <Link
-                  to={item.to}
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-11 items-center rounded-none px-3 text-base font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
-                  activeOptions={{ includeSearch: false }}
-                  activeProps={{
-                    className:
-                      "bg-[var(--link-bg-hover)] text-[var(--sea-ink)]",
-                    "aria-current": "page",
-                  }}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <StartPageChoice />
-
-          {utilities.length >= 2 && (
-            <div className="flex flex-col gap-2 border-t border-[var(--line)] px-3 pt-4">
-              <span className="text-sm font-semibold text-[var(--sea-ink)]">
-                Utility
-              </span>
-              <UtilitySelect
-                utilities={utilities}
-                portalContainer={sheetContainer}
-                onSelect={() => setOpen(false)}
-              />
-            </div>
-          )}
-
-          <div className="flex items-center justify-between border-t border-[var(--line)] px-3 pt-4">
-            <span className="text-sm font-semibold text-[var(--sea-ink)]">
-              Theme
-            </span>
-            <ThemeToggle />
-          </div>
-
-          <a
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-11 items-center gap-2 rounded-none px-3 text-sm font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+    <>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>
+          <Button
+            ref={menuTriggerRef}
+            variant="ghost"
+            size="icon"
+            className="xl:hidden"
+            aria-label="Open menu"
           >
-            <GitHubIcon size={18} />
-            Beacon on GitHub
-          </a>
-        </div>
-      </SheetContent>
-    </Sheet>
+            <Menu aria-hidden="true" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="w-72 gap-0 p-0">
+          <SheetHeader className="border-b border-[var(--line)] px-5 py-4">
+            <SheetTitle className="font-display tracking-tight">
+              Beacon
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              Pages and settings
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-col gap-6 overflow-y-auto px-3 py-4">
+            <ul className="flex flex-col">
+              {nav.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    onClick={() => setOpen(false)}
+                    className="flex min-h-11 items-center rounded-none px-3 text-base font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+                    activeOptions={{ includeSearch: false }}
+                    activeProps={{
+                      className:
+                        "bg-[var(--link-bg-hover)] text-[var(--sea-ink)]",
+                      "aria-current": "page",
+                    }}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <StartPageChoice />
+
+            {utilities.length >= 2 && (
+              <div className="flex flex-col gap-2 border-t border-[var(--line)] px-3 pt-4">
+                <span className="text-sm font-semibold text-[var(--sea-ink)]">
+                  Utility
+                </span>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={`Utility: ${utilityLabel}`}
+                  onClick={() => {
+                    setOpen(false);
+                    setUtilityDialogOpen(true);
+                  }}
+                  className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium text-foreground shadow-none outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>{utilityLabel}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-[var(--line)] px-3 pt-4">
+              <span className="text-sm font-semibold text-[var(--sea-ink)]">
+                Theme
+              </span>
+              <ThemeToggle />
+            </div>
+
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-11 items-center gap-2 rounded-none px-3 text-sm font-semibold text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]"
+            >
+              <GitHubIcon size={18} />
+              Beacon on GitHub
+            </a>
+          </div>
+        </SheetContent>
+      </Sheet>
+      {utilities.length >= 2 && (
+        <UtilityDialog
+          open={utilityDialogOpen}
+          onOpenChange={setUtilityDialogOpen}
+          utilities={utilities}
+          activeId={u}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            menuTriggerRef.current?.focus();
+          }}
+          onChoose={(next) => {
+            choose(next);
+            setUtilityDialogOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
-function UtilitySelect({
-  utilities,
-  portalContainer,
-  onSelect,
-}: {
-  utilities: readonly UtilityConfig[];
-  portalContainer?: HTMLElement | null;
-  onSelect?: () => void;
-}) {
-  const { u, scope } = useSearch({ from: "__root__" });
-  const navigate = useNavigate();
+function UtilitySelect({ utilities }: { utilities: readonly UtilityConfig[] }) {
+  const { u, choose } = useUtilityNavigator();
   const [open, setOpen] = useState(false);
 
   const active = utilities.find((utility) => utility.id === u);
 
-  const choose = (next: string) => {
+  const select = (next: string) => {
     setOpen(false);
-    if (next !== u || scope === "national") {
-      void navigate({
-        to: ".",
-        search: (prev) => {
-          const {
-            v: _v,
-            f: _f,
-            b: _b,
-            scope: _scope,
-            ...rest
-          } = prev as Record<string, unknown>;
-          return { ...rest, u: next, scope: undefined };
-        },
-      });
-    }
-    onSelect?.();
+    choose(next);
   };
 
   return (
@@ -367,7 +389,6 @@ function UtilitySelect({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        container={portalContainer}
         aria-label="Choose utility"
         className="z-50 w-72 p-0"
       >
@@ -385,7 +406,7 @@ function UtilitySelect({
                   <CommandItem
                     key={utility.id}
                     value={`${utility.shortName} ${utility.name} ${utility.id}`}
-                    onSelect={() => choose(utility.id)}
+                    onSelect={() => select(utility.id)}
                     className="text-xs"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
@@ -414,10 +435,7 @@ function UtilitySelect({
         <div className="border-t p-1">
           <Link
             to="/utilities"
-            onClick={() => {
-              setOpen(false);
-              onSelect?.();
-            }}
+            onClick={() => setOpen(false)}
             className="flex min-h-9 items-center justify-between gap-2 rounded-none px-2 py-1.5 text-xs font-semibold text-foreground no-underline transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Browse all utilities →
