@@ -40,7 +40,7 @@ export default function Footer() {
   ) : (
     <>
       <span className="sm:hidden">
-        Not affiliated with {utilityLabel} · Data may not be real-time.
+        Not affiliated with {utilityLabel} · Data may not be accurate.
       </span>
       <span className="hidden sm:inline">
         Not affiliated with BetterGov.ph or {utilityLabel}. Outage data may not
