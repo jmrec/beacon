@@ -4,7 +4,8 @@ import type { Clock, PairMappingSource } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
 import type { FallbackResult } from "./area-fallback.ts";
 import type { CauseResult } from "./cause-classifier.ts";
-import { periodRange } from "./periods.ts";
+import { periodRange, periodSpan } from "./periods.ts";
+import { diffAdvisories } from "./store/diff.ts";
 import type { OutageStore, PairSet } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
 import { DEFAULT_UTILITY_ID } from "./utilities.ts";
@@ -60,6 +61,8 @@ export interface PollResult {
   gaps: number;
   withdrawn: number;
   mapping: MappingStatus;
+  fetched: readonly Advisory[];
+  changed: readonly Advisory[];
 }
 
 const SKIPPED: PollResult = {
@@ -69,6 +72,8 @@ const SKIPPED: PollResult = {
   gaps: 0,
   withdrawn: 0,
   mapping: "cached",
+  fetched: [],
+  changed: [],
 };
 
 const describe = (error: unknown) =>
@@ -196,7 +201,7 @@ export class OutagePoller {
         });
       };
 
-      const { fetched, withdrawn } = await this.pollAdvisories(
+      const { fetched, changed, withdrawn } = await this.pollAdvisories(
         signal,
         recordGap,
       );
@@ -211,6 +216,8 @@ export class OutagePoller {
         gaps,
         withdrawn,
         mapping,
+        fetched,
+        changed,
       };
     } finally {
       this.polling = false;
@@ -220,7 +227,11 @@ export class OutagePoller {
   private async pollAdvisories(
     signal: AbortSignal | undefined,
     recordGap: (source: "advisories", reason: string) => Promise<void>,
-  ): Promise<{ fetched: Advisory[]; withdrawn: number }> {
+  ): Promise<{
+    fetched: Advisory[];
+    changed: Advisory[];
+    withdrawn: number;
+  }> {
     const results = await Promise.allSettled(
       this.periods.map((period) =>
         this.advisories.fetchAdvisories(period, signal),
@@ -240,8 +251,30 @@ export class OutagePoller {
         byKey.set(`${this.utilityId}:${tagged.kind}:${tagged.id}`, tagged);
       }
     }
-    await this.store.upsertAdvisories([...byKey.values()]);
     const now = this.clock.now();
+    const incoming = [...byKey.values()];
+    const spans = this.periods.map((period) => periodSpan(period, now));
+    const existing =
+      spans.length === 0
+        ? []
+        : await this.store.listAdvisories(
+            {
+              from: new Date(
+                Math.min(...spans.map((span) => span.from.getTime())),
+              ),
+              to: new Date(
+                Math.max(
+                  now.getTime(),
+                  ...spans.map((span) => span.to.getTime()),
+                ),
+              ),
+            },
+            this.utilityId,
+          );
+    const changed = diffAdvisories(incoming, existing);
+    if (changed.length > 0) {
+      await this.store.upsertAdvisories(changed);
+    }
     const covered = this.periods
       .filter((_, index) => results[index].status === "fulfilled")
       .map((period) => periodRange(period, now).from.getTime());
@@ -253,8 +286,12 @@ export class OutagePoller {
     }
     const withdrawn = results.every((result) => result.status === "fulfilled")
       ? await this.withdrawMissing(byKey)
-      : 0;
-    return { fetched: [...byKey.values()], withdrawn };
+      : [];
+    return {
+      fetched: incoming,
+      changed: [...changed, ...withdrawn],
+      withdrawn: withdrawn.length,
+    };
   }
 
   /** Waits for a background area step, if one is running. */
@@ -310,15 +347,13 @@ export class OutagePoller {
 
   private async withdrawMissing(
     seen: ReadonlyMap<string, Advisory>,
-  ): Promise<number> {
+  ): Promise<Advisory[]> {
     const open = await this.store.listOpenAdvisories(this.utilityId);
-    const gone = open.filter(
-      (a) => !seen.has(`${this.utilityId}:${a.kind}:${a.id}`),
-    );
-    await this.store.upsertAdvisories(
-      gone.map((a) => ({ ...a, state: "withdrawn" as const })),
-    );
-    return gone.length;
+    const gone = open
+      .filter((a) => !seen.has(`${this.utilityId}:${a.kind}:${a.id}`))
+      .map((a) => ({ ...a, state: "withdrawn" as const }));
+    if (gone.length > 0) await this.store.upsertAdvisories(gone);
+    return gone;
   }
 
   private async pollMapping(

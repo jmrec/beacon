@@ -106,6 +106,19 @@ describe("OutagePoller.runOnce", () => {
     );
   });
 
+  it("does not upsert unchanged advisories on a second identical poll", async () => {
+    const { poller, store } = setup();
+    const sizes: number[] = [];
+    const upsert = store.upsertAdvisories.bind(store);
+    store.upsertAdvisories = async (advisories) => {
+      sizes.push(advisories.length);
+      await upsert(advisories);
+    };
+    await poller.runOnce();
+    await poller.runOnce();
+    expect(sizes).toEqual([2]);
+  });
+
   it("extends coverage later when a failed period succeeds", async () => {
     const advisories = new FakeAdvisories({});
     advisories.failing.add("last_week");
