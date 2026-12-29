@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { validateMapSearch } from "../routes/map.tsx";
 import { tallyStrokeColor } from "./area-overlay";
 import {
   boundsFromFeatures,
   buildBoundaryFillOpacityExpression,
   buildOpacityExpression,
+  clearSelectionOnLocate,
   diffFeatureIds,
   highlightBounds,
   resolveClickFit,
@@ -230,6 +231,26 @@ describe("resolveClickFit", () => {
     const left = resolveClickFit("1430300002", null);
     expect(left).toEqual({ seen: null, fit: null });
     expect(resolveClickFit(left.seen, "1430300002").fit).toBe("1430300002");
+  });
+});
+
+describe("clearSelectionOnLocate", () => {
+  it("prefers the atomic URL clear callback", () => {
+    const onClearSelection = vi.fn();
+    const clearNodes = vi.fn();
+    const clearFeeder = vi.fn();
+    clearSelectionOnLocate({ onClearSelection, clearNodes, clearFeeder });
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+    expect(clearNodes).not.toHaveBeenCalled();
+    expect(clearFeeder).not.toHaveBeenCalled();
+  });
+
+  it("falls back to clearing nodes and feeder separately", () => {
+    const clearNodes = vi.fn();
+    const clearFeeder = vi.fn();
+    clearSelectionOnLocate({ clearNodes, clearFeeder });
+    expect(clearNodes).toHaveBeenCalledTimes(1);
+    expect(clearFeeder).toHaveBeenCalledTimes(1);
   });
 });
 

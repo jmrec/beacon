@@ -824,6 +824,8 @@ type MapControlsProps = {
   className?: string;
   /** Callback with user coordinates when located */
   onLocate?: (coords: { longitude: number; latitude: number }) => void;
+  /** Callback when geolocation is unavailable or fails */
+  onLocateError?: (error: GeolocationPositionError | Error) => void;
 };
 
 const positionClasses = {
@@ -879,9 +881,14 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  onLocateError,
 }: MapControlsProps) {
   const { map } = useMap();
   const [waitingForLocation, setWaitingForLocation] = useState(false);
+  const onLocateRef = useRef(onLocate);
+  onLocateRef.current = onLocate;
+  const onLocateErrorRef = useRef(onLocateError);
+  onLocateErrorRef.current = onLocateError;
 
   const handleZoomIn = useCallback(() => {
     map?.zoomTo(map.getZoom() + 1, { duration: 300 });
@@ -896,7 +903,18 @@ function MapControls({
   }, [map]);
 
   const handleLocate = useCallback(() => {
-    if (!("geolocation" in navigator)) return;
+    if (!("geolocation" in navigator)) {
+      onLocateErrorRef.current?.(
+        new Error("Geolocation is not supported in this browser."),
+      );
+      return;
+    }
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      onLocateErrorRef.current?.(
+        new Error("Location requires HTTPS (or localhost)."),
+      );
+      return;
+    }
     setWaitingForLocation(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -909,18 +927,19 @@ function MapControls({
           zoom: 14,
           duration: 1500,
         });
-        onLocate?.(coords);
+        onLocateRef.current?.(coords);
         setWaitingForLocation(false);
       },
       (error) => {
-        console.error("Error getting location:", error);
+        console.error("Error getting location:", error.code, error.message);
+        onLocateErrorRef.current?.(error);
         setWaitingForLocation(false);
       },
       // Without a timeout the spec default is Infinity: a dismissed permission
       // prompt would leave the button disabled forever.
-      { timeout: 10000 },
+      { maximumAge: 60_000, timeout: 10_000 },
     );
-  }, [map, onLocate]);
+  }, [map]);
 
   const handleFullscreen = useCallback(() => {
     const container = map?.getContainer();

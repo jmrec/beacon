@@ -169,6 +169,12 @@ function MapPage() {
     });
   }, [navigate]);
 
+  const onClearSelection = useCallback(() => {
+    void navigate({
+      search: (prev) => ({ ...prev, v: undefined, f: undefined }),
+    });
+  }, [navigate]);
+
   const onSelectUtility = useCallback(
     (utilityId: string) => {
       void navigate({
@@ -213,6 +219,7 @@ function MapPage() {
           onRetryNational={() => void nationalOverview.refetch()}
           onScopeChange={onScopeChange}
           onSelectUtility={onSelectUtility}
+          onClearSelection={onClearSelection}
           onFeederChange={(f) =>
             void navigate({
               search: (prev) => ({ ...prev, f: f ?? undefined }),

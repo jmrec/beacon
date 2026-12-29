@@ -56,6 +56,12 @@ import {
   feederCoverage,
   useMappedBarangays,
 } from "./feeders.ts";
+import { saveHomeArea } from "./home-area.ts";
+import {
+  type LocatedAreaResolution,
+  type PolygonFeatureLike,
+  resolveLocatedArea,
+} from "./locate-area.ts";
 import { summarizeMapLegend } from "./map-legend.ts";
 import {
   hydrateMapSettings,
@@ -351,6 +357,23 @@ export function resolveClickFit(
   return { seen: topAreaPcode, fit: topAreaPcode };
 }
 
+export function clearSelectionOnLocate({
+  onClearSelection,
+  clearNodes,
+  clearFeeder,
+}: {
+  onClearSelection?: () => void;
+  clearNodes: () => void;
+  clearFeeder: () => void;
+}) {
+  if (onClearSelection) {
+    onClearSelection();
+    return;
+  }
+  clearNodes();
+  clearFeeder();
+}
+
 function FitToArea({
   area,
   areaBounds,
@@ -422,26 +445,118 @@ function FitToUtility({
   utilityId,
   hasGeo,
   paused = false,
+  skipAutoFitForUtilityRef,
 }: {
   bounds: Bounds;
   fitKey: number;
   utilityId: string;
   hasGeo: boolean;
   paused?: boolean;
+  skipAutoFitForUtilityRef?: React.RefObject<string | null>;
 }) {
   const { map, isLoaded } = useMap();
+  const prevFitKeyRef = useRef(fitKey);
   // Fit on first load, whenever the utility or its bounds change, or when
   // requested by the fit-to-utility button. A matching home or sheet area fits
   // after this, so an explicit selection still wins on initial load.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fitKey triggers an explicit refit
   useEffect(() => {
+    const explicit = fitKey !== prevFitKeyRef.current;
+    prevFitKeyRef.current = fitKey;
     if (!map || !isLoaded || paused) return;
     if (utilityId !== "beneco" && !hasGeo) return;
+    if (skipAutoFitForUtilityRef) {
+      if (explicit) {
+        skipAutoFitForUtilityRef.current = null;
+      } else if (skipAutoFitForUtilityRef.current === utilityId) {
+        return;
+      } else {
+        skipAutoFitForUtilityRef.current = null;
+      }
+    }
     map.fitBounds(bounds, {
       padding: sheetPadding(map),
       duration: 600,
     });
-  }, [map, isLoaded, bounds, fitKey, utilityId, hasGeo, paused]);
+  }, [
+    map,
+    isLoaded,
+    bounds,
+    fitKey,
+    utilityId,
+    hasGeo,
+    paused,
+    skipAutoFitForUtilityRef,
+  ]);
+  return null;
+}
+
+type LocatedTarget = {
+  longitude: number;
+  latitude: number;
+  key: number;
+};
+
+function LocateResolver({
+  target,
+  utilityId,
+  cityNames,
+  provinceNames,
+  onResolved,
+}: {
+  target: LocatedTarget | null;
+  utilityId: string;
+  cityNames?: Record<string, string>;
+  provinceNames?: Record<string, string>;
+  onResolved: (resolution: LocatedAreaResolution) => void;
+}) {
+  const { map, isLoaded } = useMap();
+  const latestRef = useRef({
+    utilityId,
+    cityNames,
+    provinceNames,
+    onResolved,
+  });
+  latestRef.current = { utilityId, cityNames, provinceNames, onResolved };
+  const resolvedKeyRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !target) return;
+    if (resolvedKeyRef.current === target.key) return;
+    let cancelled = false;
+    const resolve = () => {
+      if (cancelled || resolvedKeyRef.current === target.key) return;
+      if (!map.getSource(MAP_ID.source)) return;
+      const barangayFeatures = map.querySourceFeatures(MAP_ID.source, {
+        sourceLayer: "PH_Adm4_BgySubMuns",
+      }) as unknown as PolygonFeatureLike[];
+      const cityFeatures = map.querySourceFeatures(MAP_ID.source, {
+        sourceLayer: "PH_Adm3_MuniCities",
+      }) as unknown as PolygonFeatureLike[];
+      const {
+        utilityId: currentUtility,
+        cityNames: cNames,
+        provinceNames: pNames,
+        onResolved: finish,
+      } = latestRef.current;
+      const result = resolveLocatedArea({
+        coords: target,
+        barangayFeatures,
+        cityFeatures,
+        currentUtilityId: currentUtility,
+        cityNames: cNames,
+        provinceNames: pNames,
+      });
+      if (!result) return;
+      resolvedKeyRef.current = target.key;
+      finish(result);
+    };
+    map.once("idle", resolve);
+    return () => {
+      cancelled = true;
+      map.off("idle", resolve);
+    };
+  }, [map, isLoaded, target]);
+
   return null;
 }
 
@@ -2153,6 +2268,7 @@ export default function OutageMap({
   onRetryNational,
   onScopeChange,
   onSelectUtility,
+  onClearSelection,
 }: {
   resolvedAreas?: AreaOverlayOutage[];
   utilityId?: string;
@@ -2172,6 +2288,7 @@ export default function OutageMap({
   onRetryNational?: () => void;
   onScopeChange?: () => void;
   onSelectUtility?: (utilityId: string) => void;
+  onClearSelection?: () => void;
 }) {
   const isNational = scope === "national";
   const containerRef = useRef<HTMLDivElement>(null);
@@ -2436,6 +2553,73 @@ export default function OutageMap({
     triggerClickFit(area.pcode);
   };
 
+  const [locateError, setLocateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!locateError) return;
+    const timer = setTimeout(() => setLocateError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [locateError]);
+
+  const [locatedTarget, setLocatedTarget] = useState<LocatedTarget | null>(
+    null,
+  );
+  const skipAutoFitForUtilityRef = useRef<string | null>(null);
+
+  const handleLocate = (coords: { longitude: number; latitude: number }) => {
+    setLocateError(null);
+    setPeeked(null);
+    setHighlight(null);
+    setUtilityChooser(null);
+    setClickFit(null);
+    setLocatedTarget((prev) => ({
+      ...coords,
+      key: (prev?.key ?? 0) + 1,
+    }));
+    clearSelectionOnLocate({
+      onClearSelection,
+      clearNodes: () => onNodesChange([]),
+      clearFeeder: () => onFeederChange(null),
+    });
+  };
+
+  const handleLocatedResolved = ({
+    homeArea,
+    utilityId: nextUtilityId,
+  }: LocatedAreaResolution) => {
+    saveHomeArea(homeArea);
+    if (nextUtilityId && (nextUtilityId !== utilityId || isNational)) {
+      skipAutoFitForUtilityRef.current = nextUtilityId;
+      onSelectUtility?.(nextUtilityId);
+    }
+  };
+
+  const handleLocateError = (error: GeolocationPositionError | Error) => {
+    const code = "code" in error ? error.code : undefined;
+    if (code === 1) {
+      setLocateError(
+        "Location access was denied. Enable it in your browser settings.",
+      );
+      return;
+    }
+    if (code === 3) {
+      setLocateError(
+        "Location timed out. Try again or check your device's location services.",
+      );
+      return;
+    }
+    if (code === 2) {
+      setLocateError(
+        "Location unavailable. Check that Location Services are enabled for your browser in device/OS settings.",
+      );
+      return;
+    }
+    setLocateError(
+      error.message ||
+        "Couldn't get your location. Check your device's location services.",
+    );
+  };
+
   const openDetails = (area: PeekedArea | null) => {
     setPeeked(null);
     onNodesChange(
@@ -2493,6 +2677,8 @@ export default function OutageMap({
           position="bottom-right"
           showZoom
           showLocate
+          onLocate={handleLocate}
+          onLocateError={handleLocateError}
           className={showBaseMap ? undefined : "bottom-3"}
         />
         <BoundaryLayers
@@ -2521,6 +2707,14 @@ export default function OutageMap({
           utilityId={utilityId}
           hasGeo={geo !== undefined}
           paused={isNational}
+          skipAutoFitForUtilityRef={skipAutoFitForUtilityRef}
+        />
+        <LocateResolver
+          target={locatedTarget}
+          utilityId={utilityId}
+          cityNames={geo?.cityNames}
+          provinceNames={geo?.provinceNames}
+          onResolved={handleLocatedResolved}
         />
         <FitToNational active={isNational} />
         <FitToArea
@@ -2569,6 +2763,20 @@ export default function OutageMap({
             <X className="size-3.5" />
           </button>
         </div>
+      )}
+
+      {locateError && (
+        <output className="absolute left-3 right-14 top-3 z-20 flex items-start justify-between gap-2 rounded-none border border-[var(--input)] bg-background px-3 py-2 text-xs text-foreground shadow-none sm:right-auto sm:max-w-xs">
+          <p>{locateError}</p>
+          <button
+            type="button"
+            aria-label="Dismiss location error"
+            onClick={() => setLocateError(null)}
+            className="-m-1 shrink-0 cursor-pointer rounded-none p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <X aria-hidden="true" className="size-3.5" />
+          </button>
+        </output>
       )}
 
       {!isNational && (
