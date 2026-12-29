@@ -15,24 +15,37 @@ export default function Footer() {
   const isNational = scope === "national" || pathname === "/utilities";
   const shortName = getUtility(utilityId)?.shortName ?? "BENECO";
 
+  const utilityLabel =
+    utilityId === "beneco" ? (
+      <a
+        href="https://www.beneco.com.ph"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-white underline decoration-white/60 underline-offset-2 transition hover:text-[#ffe08a] hover:decoration-[#ffe08a]"
+      >
+        {shortName}
+      </a>
+    ) : (
+      shortName
+    );
+
   const disclaimer = isNational ? (
-    "Not affiliated with BetterGov.ph, any utility, or government agency. Outage data may not be real-time or accurate."
+    <>
+      <span className="sm:hidden">Unofficial · Data may not be real-time.</span>
+      <span className="hidden sm:inline">
+        Not affiliated with BetterGov.ph, any utility, or government agency.
+        Outage data may not be real-time or accurate.
+      </span>
+    </>
   ) : (
     <>
-      Not affiliated with BetterGov.ph or{" "}
-      {utilityId === "beneco" ? (
-        <a
-          href="https://www.beneco.com.ph"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-white underline decoration-white/60 underline-offset-2 transition hover:text-[#ffe08a] hover:decoration-[#ffe08a]"
-        >
-          {shortName}
-        </a>
-      ) : (
-        shortName
-      )}
-      {". Outage data may not be real-time or accurate."}
+      <span className="sm:hidden">
+        Not affiliated with {utilityLabel} · Data may not be real-time.
+      </span>
+      <span className="hidden sm:inline">
+        Not affiliated with BetterGov.ph or {utilityLabel}. Outage data may not
+        be real-time or accurate.
+      </span>
     </>
   );
 

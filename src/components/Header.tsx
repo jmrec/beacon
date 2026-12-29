@@ -96,8 +96,11 @@ export default function Header() {
           Independent
         </span>
         <p className="min-w-0 flex-1 font-mono text-[10px] leading-tight font-medium tracking-[0.02em] text-white">
-          Open power outage tracker for the Philippines — not affiliated with
-          BetterGov.ph, any utility, or government agency.
+          <span className="sm:hidden">Unofficial PH outage tracker.</span>
+          <span className="hidden sm:inline">
+            Open power outage tracker for the Philippines — not affiliated with
+            BetterGov.ph, any utility, or government agency.
+          </span>
         </p>
       </div>
       <nav
