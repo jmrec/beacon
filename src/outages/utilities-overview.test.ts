@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Advisory } from "./advisory/types.ts";
+import { clearGeoBundleCache } from "./geo-bundle.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { listActiveUtilities } from "./utilities.ts";
 import {
@@ -278,5 +279,43 @@ describe("UtilitiesOverviewService", () => {
     });
     const beneco = overview.utilities.find((u) => u.id === "beneco");
     expect(beneco?.center).toHaveLength(2);
+  });
+
+  it("fetches only geo/national-index.json in production", async () => {
+    const originalVitest = process.env.VITEST;
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.VITEST = "false";
+    process.env.NODE_ENV = "production";
+    clearGeoBundleCache();
+    const calls: string[] = [];
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        calls.push(String(input));
+        return Response.json({
+          psgcVersion: "Q2_2024",
+          cities: {},
+          provinces: {},
+          utilityCenters: {},
+        });
+      });
+    try {
+      const store = await seededStore();
+      const service = new UtilitiesOverviewService({ store, clock });
+      const overview = await service.getOverview("this_week");
+      expect(overview.utilities).toHaveLength(listActiveUtilities().length);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatch(/\/geo\/national-index\.json$/);
+      expect(
+        calls.some((url) => url.includes("beacon-psgc-gazetteer.json")),
+      ).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+      clearGeoBundleCache();
+      if (originalVitest === undefined) delete process.env.VITEST;
+      else process.env.VITEST = originalVitest;
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 });

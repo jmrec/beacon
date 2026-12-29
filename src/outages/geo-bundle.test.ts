@@ -4,6 +4,7 @@ import {
   ensureGeoBundleLoaded,
   getAreaBounds,
   getGeoBundleVersion,
+  getLoadedPsgcGazetteer,
   getPsgcGazetteer,
   getUtilityGeoData,
   loadAreaBounds,
@@ -357,6 +358,7 @@ describe("geo bundle version and production loading", () => {
       expect(
         await loadPsgcGazetteer("https://example.test/bundle", fail as never),
       ).toBeNull();
+      expect(getLoadedPsgcGazetteer()).toBeNull();
       expect(() => getPsgcGazetteer()).toThrow(
         "Geo bundle gazetteer not loaded from R2",
       );

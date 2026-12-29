@@ -9,8 +9,8 @@ import {
 } from "../crosswalk/crosswalk.ts";
 import {
   getGeoBundleVersion,
+  getLoadedPsgcGazetteer,
   getLoadedUtilityGeoSlice,
-  getPsgcGazetteer,
 } from "../geo-bundle.ts";
 import type { PairSet } from "../store/types.ts";
 import { DEFAULT_UTILITY_ID, getUtility } from "../utilities.ts";
@@ -120,7 +120,9 @@ export function buildUtilityReference(
   const municipalities = new Set(utility.municipalities);
   const slice = getLoadedUtilityGeoSlice(utilityId);
   const scopedBarangays = (
-    slice?.barangays ?? getPsgcGazetteer().barangays
+    slice?.barangays ??
+    getLoadedPsgcGazetteer()?.barangays ??
+    []
   ).filter((b) => municipalities.has(b.cityPcode));
   const crosswalk: Crosswalk = {
     entries: new Map<number, CrosswalkEntry>(),

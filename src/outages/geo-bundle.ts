@@ -588,11 +588,14 @@ export async function ensureGeoBundleLoaded(
   }
 }
 
+export function getLoadedPsgcGazetteer(): PsgcGazetteer | null {
+  return gazetteerResource.peek() ?? (inTest() ? getFixtureGazetteer() : null);
+}
+
 export function getPsgcGazetteer(): PsgcGazetteer {
-  const loaded = gazetteerResource.peek();
+  const loaded = getLoadedPsgcGazetteer();
   if (loaded) return loaded;
-  if (!inTest()) throw new Error("Geo bundle gazetteer not loaded from R2");
-  return getFixtureGazetteer();
+  throw new Error("Geo bundle gazetteer not loaded from R2");
 }
 
 export function getAreaBounds(): AreaBoundsMap {
