@@ -213,19 +213,25 @@ function FeederRow({
   feeder: FeederCoverage;
   open: boolean;
 }) {
+  const [expanded, setExpanded] = useState(open);
+  const panelId = `feeder-panel-${feeder.id}`;
+  const isOpen = open || expanded;
   const count = feeder.barangays.length;
   return (
-    <details
-      open={open || undefined}
-      className="group rounded-xl border border-(--line) bg-(--surface-strong)"
-    >
+    <div className="rounded-xl border border-(--line) bg-(--surface-strong)">
       <div className="flex items-center gap-3 px-4 py-3">
-        <summary className="flex min-w-0 flex-1 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <ChevronRight
             aria-hidden="true"
-            className="size-4 shrink-0 text-(--sea-ink-soft) transition-transform group-open:rotate-90"
+            className={`size-4 shrink-0 text-(--sea-ink-soft) transition-transform ${isOpen ? "rotate-90" : ""}`}
           />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-semibold text-(--sea-ink)">
               {feeder.label}
             </span>
@@ -233,58 +239,63 @@ function FeederRow({
               {count} {count === 1 ? "barangay" : "barangays"} ·{" "}
               {feeder.municipalities.join(", ")}
             </span>
-          </div>
-        </summary>
+          </span>
+        </button>
         {feeder.pcodes.length > 0 && (
           <Link
             to="/map"
             search={{ f: feeder.id }}
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
+            className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm px-1 text-xs font-semibold text-(--lagoon-deep) underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Zap aria-hidden="true" className="size-3.5" />
             Show on map
           </Link>
         )}
       </div>
-      <ul className="grid gap-x-4 gap-y-1 border-t border-(--line) px-4 py-3 text-sm sm:grid-cols-2">
-        {feeder.barangays.map((barangay) => (
-          <li
-            key={barangay.id}
-            className="flex min-w-0 items-baseline justify-between gap-2"
-          >
-            <span className="min-w-0 truncate text-(--sea-ink)">
-              {barangay.name}
-              <span className="text-xs text-(--sea-ink-soft)">
-                {" "}
-                · {barangay.municipality}
+      {isOpen && (
+        <ul
+          id={panelId}
+          className="grid gap-x-4 gap-y-1 border-t border-(--line) px-4 py-3 text-sm sm:grid-cols-2"
+        >
+          {feeder.barangays.map((barangay) => (
+            <li
+              key={barangay.id}
+              className="flex min-w-0 items-baseline justify-between gap-2"
+            >
+              <span className="min-w-0 truncate text-(--sea-ink)">
+                {barangay.name}
+                <span className="text-xs text-(--sea-ink-soft)">
+                  {" "}
+                  · {barangay.municipality}
+                </span>
               </span>
-            </span>
-            {barangay.pcode ? (
-              <span className="flex shrink-0 gap-2 text-xs">
-                <Link
-                  to="/map"
-                  search={{ v: areaLink(barangay) }}
-                  aria-label={`${barangay.name} on the map`}
-                  className="inline-flex min-h-6 min-w-6 items-center justify-center text-(--lagoon-deep) hover:underline"
-                >
-                  <MapPin aria-hidden="true" className="inline size-3.5" />
-                </Link>
-                <Link
-                  to="/uptime"
-                  search={{ b: barangay.pcode }}
-                  className="font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
-                >
-                  History
-                </Link>
-              </span>
-            ) : (
-              <span className="shrink-0 text-xs text-(--sea-ink-soft)">
-                not on map
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
+              {barangay.pcode ? (
+                <span className="flex shrink-0 items-center gap-2 text-xs">
+                  <Link
+                    to="/map"
+                    search={{ v: areaLink(barangay) }}
+                    aria-label={`${barangay.name} on the map`}
+                    className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm text-(--lagoon-deep) outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <MapPin aria-hidden="true" className="inline size-3.5" />
+                  </Link>
+                  <Link
+                    to="/uptime"
+                    search={{ b: barangay.pcode }}
+                    className="inline-flex min-h-6 items-center rounded-sm font-semibold text-(--lagoon-deep) underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    History
+                  </Link>
+                </span>
+              ) : (
+                <span className="shrink-0 text-xs text-(--sea-ink-soft)">
+                  not on map
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
