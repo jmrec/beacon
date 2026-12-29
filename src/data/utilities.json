@@ -419,5 +419,306 @@
       "verifiedAt": "2026-12-28",
       "notes": "Bataan province 12 cities/municipalities"
     }
+  },
+  {
+    "id": "abreco",
+    "name": "Abra Electric Cooperative",
+    "shortName": "ABRECO",
+    "sourceType": "brownoutba",
+    "providerSlug": "abreco",
+    "municipalities": [
+      "1400101000",
+      "1400102000",
+      "1400103000",
+      "1400104000",
+      "1400105000",
+      "1400106000",
+      "1400107000",
+      "1400108000",
+      "1400109000",
+      "1400110000",
+      "1400111000",
+      "1400112000",
+      "1400113000",
+      "1400114000",
+      "1400115000",
+      "1400116000",
+      "1400117000",
+      "1400118000",
+      "1400119000",
+      "1400120000",
+      "1400121000",
+      "1400122000",
+      "1400123000",
+      "1400124000",
+      "1400125000",
+      "1400126000",
+      "1400127000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Abra province 27 municipalities"
+    }
+  },
+  {
+    "id": "casureco-ii",
+    "name": "Camarines Sur II Electric Cooperative",
+    "shortName": "CASURECO II",
+    "sourceType": "brownoutba",
+    "providerSlug": "casureco-ii",
+    "municipalities": [
+      "0501704000",
+      "0501708000",
+      "0501710000",
+      "0501720000",
+      "0501721000",
+      "0501722000",
+      "0501724000",
+      "0501728000",
+      "0501735000",
+      "0501737000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Metro Naga & northern Camarines Sur: Naga City, Bombon, Calabanga, Canaman, Magarao, Milaor, Minalabac, Pili, Siruma, Tinambac"
+    }
+  },
+  {
+    "id": "dagupan-electric",
+    "name": "Dagupan Electric Corporation",
+    "shortName": "DECORP",
+    "sourceType": "brownoutba",
+    "providerSlug": "dagupan-electric",
+    "municipalities": [
+      "0105517000",
+      "0105518000",
+      "0105525000",
+      "0105533000",
+      "0105534000",
+      "0105538000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Dagupan City, Calasiao, Manaoag, San Fabian, San Jacinto, Santa Barbara (Pangasinan)"
+    }
+  },
+  {
+    "id": "leyeco-v",
+    "name": "Leyte V Electric Cooperative",
+    "shortName": "LEYECO V",
+    "sourceType": "brownoutba",
+    "providerSlug": "leyeco-v",
+    "municipalities": [
+      "0803703000",
+      "0803713000",
+      "0803722000",
+      "0803726000",
+      "0803729000",
+      "0803733000",
+      "0803736000",
+      "0803738000",
+      "0803740000",
+      "0803742000",
+      "0803745000",
+      "0803751000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Western Leyte: Ormoc City, Albuera, Calubian, Isabel, Kananga, Leyte, Matag-ob, Merida, Palompon, San Isidro, Tabango, Villaba"
+    }
+  },
+  {
+    "id": "norsamelco",
+    "name": "Northern Samar Electric Cooperative",
+    "shortName": "NORSAMELCO",
+    "sourceType": "brownoutba",
+    "providerSlug": "norsamelco",
+    "municipalities": [
+      "0804801000",
+      "0804802000",
+      "0804803000",
+      "0804804000",
+      "0804805000",
+      "0804806000",
+      "0804807000",
+      "0804808000",
+      "0804809000",
+      "0804810000",
+      "0804811000",
+      "0804812000",
+      "0804813000",
+      "0804814000",
+      "0804815000",
+      "0804816000",
+      "0804817000",
+      "0804818000",
+      "0804819000",
+      "0804820000",
+      "0804821000",
+      "0804822000",
+      "0804823000",
+      "0804824000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Northern Samar province 24 municipalities"
+    }
+  },
+  {
+    "id": "pelco-i",
+    "name": "Pampanga I Electric Cooperative",
+    "shortName": "PELCO I",
+    "sourceType": "brownoutba",
+    "providerSlug": "pelco-i",
+    "municipalities": [
+      "0305403000",
+      "0305405000",
+      "0305411000",
+      "0305413000",
+      "0305417000",
+      "0305419000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Eastern Pampanga: Arayat, Candaba, Magalang, Mexico, San Luis, Santa Ana"
+    }
+  },
+  {
+    "id": "pelco-ii",
+    "name": "Pampanga II Electric Cooperative",
+    "shortName": "PELCO II",
+    "sourceType": "brownoutba",
+    "providerSlug": "pelco-ii",
+    "municipalities": [
+      "0305404000",
+      "0305407000",
+      "0305408000",
+      "0305409000",
+      "0305415000",
+      "0305420000",
+      "0305422000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Western Pampanga: Bacolor, Guagua, Lubao, Mabalacat City, Porac, Santa Rita, Sasmuan"
+    }
+  },
+  {
+    "id": "quezelco-i",
+    "name": "Quezon I Electric Cooperative",
+    "shortName": "QUEZELCO I",
+    "sourceType": "brownoutba",
+    "providerSlug": "quezelco-i",
+    "municipalities": [
+      "0405601000",
+      "0405602000",
+      "0405603000",
+      "0405605000",
+      "0405607000",
+      "0405610000",
+      "0405616000",
+      "0405618000",
+      "0405619000",
+      "0405622000",
+      "0405625000",
+      "0405628000",
+      "0405629000",
+      "0405633000",
+      "0405634000",
+      "0405635000",
+      "0405637000",
+      "0405640000",
+      "0405642000",
+      "0405644000",
+      "0405646000",
+      "0405649000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Southern Quezon & Bondoc Peninsula (22 municipalities)"
+    }
+  },
+  {
+    "id": "quezelco-ii",
+    "name": "Quezon II Electric Cooperative",
+    "shortName": "QUEZELCO II",
+    "sourceType": "brownoutba",
+    "providerSlug": "quezelco-ii",
+    "municipalities": [
+      "0405606000",
+      "0405617000",
+      "0405620000",
+      "0405621000",
+      "0405632000",
+      "0405636000",
+      "0405638000"
+    ],
+    "capabilities": {
+      "feeders": false,
+      "unscheduled": false
+    },
+    "schedule": "*/15 * * * *",
+    "active": true,
+    "provenance": {
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2026-12-29",
+      "notes": "Northern Quezon & Polillo Islands: Burdeos, General Nakar, Infanta, Jomalig, Patnanungan, Polillo, Real"
+    }
   }
 ]

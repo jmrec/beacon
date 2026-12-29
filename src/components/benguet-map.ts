@@ -42,6 +42,7 @@ const PROMOTE_ID: Record<string, string> = Object.fromEntries(
 const CITY_NAMES: Record<string, string> = cityNames;
 const PROVINCE_NAMES: Record<string, string> = {
   "0102900000": "Ilocos Sur",
+  "0105500000": "Pangasinan",
   "0300800000": "Bataan",
   "0301400000": "Bulacan",
   "0305400000": "Pampanga",
@@ -51,10 +52,14 @@ const PROVINCE_NAMES: Record<string, string> = {
   "0405600000": "Quezon",
   "0405800000": "Rizal",
   "0500500000": "Albay",
+  "0501700000": "Camarines Sur",
   "0502000000": "Catanduanes",
   "0601900000": "Capiz",
   "0607900000": "Guimaras",
   "0702200000": "Cebu",
+  "0803700000": "Leyte",
+  "0804800000": "Northern Samar",
+  "1400100000": "Abra",
   "1401100000": "Benguet",
 };
 const AREA_BOUNDS = areaBounds as Record<string, number[]>;

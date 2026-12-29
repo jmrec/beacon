@@ -36,7 +36,7 @@ describe("utility franchise registry", () => {
     expect(getUtility("missing")).toBeUndefined();
   });
 
-  it("loads all seven active utilities with expected capabilities and municipality counts", () => {
+  it("loads all active utilities with expected capabilities and municipality counts", () => {
     const expected = [
       {
         id: "beneco",
@@ -82,6 +82,51 @@ describe("utility franchise registry", () => {
         id: "penelco",
         capabilities: { feeders: false, unscheduled: false },
         municipalities: 12,
+      },
+      {
+        id: "abreco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 27,
+      },
+      {
+        id: "casureco-ii",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 10,
+      },
+      {
+        id: "dagupan-electric",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 6,
+      },
+      {
+        id: "leyeco-v",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 12,
+      },
+      {
+        id: "norsamelco",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 24,
+      },
+      {
+        id: "pelco-i",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 6,
+      },
+      {
+        id: "pelco-ii",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 7,
+      },
+      {
+        id: "quezelco-i",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 22,
+      },
+      {
+        id: "quezelco-ii",
+        capabilities: { feeders: false, unscheduled: false },
+        municipalities: 7,
       },
     ];
     expect(listActiveUtilities().map((utility) => utility.id)).toEqual(
