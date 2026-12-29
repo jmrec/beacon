@@ -2,10 +2,11 @@ import type {
   AreaOverlayOutage,
   PlacedBy,
 } from "../components/area-overlay.ts";
-import { normalizeLegacyPcode } from "../lib/psgc.ts";
+import { normalizeLegacyPcode, pcodeAtLevel } from "../lib/psgc.ts";
 import type {
   AreaResolution,
   BarangayAffect,
+  BarangayScope,
   MunicipalityAffect,
   Pcode,
 } from "../resolver/area-types.ts";
@@ -13,10 +14,16 @@ import { mergeResolutions } from "../resolver/merge.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { FeederBarangayPair } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
-import { type AreaReference, matchAdvisory } from "./areas/reach.ts";
+import {
+  type AreaReference,
+  matchAdvisory,
+  type Reach,
+  type ServedBarangay,
+} from "./areas/reach.ts";
 import { normalizePlace } from "./areas/text.ts";
 import type { Crosswalk, CrosswalkEntry } from "./crosswalk/crosswalk.ts";
-import type { OutageStore } from "./store/types.ts";
+import { placementKey } from "./store/codec.ts";
+import type { OutageStore, SavedPlacement } from "./store/types.ts";
 import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 const numericId = (pcode: string) => Number(pcode.replace(/\D/g, ""));
@@ -103,34 +110,71 @@ export function gateAiResolution(resolution: AreaResolution): {
   };
 }
 
-/** Places each advisory on the map: code matcher first, then saved AI answers, then every barangay on its feeder. */
+type PlacementFlags = {
+  ongoing: boolean;
+  resolvedRecently: boolean;
+  scheduled?: boolean;
+};
+
+/** Places each advisory on the map: saved placement first, then code matcher, saved AI answers, then every barangay on its feeder. */
 export async function placeAdvisories(
   store: OutageStore,
   reference: AreaReference,
   pairs: readonly FeederBarangayPair[],
-  items: readonly {
-    advisory: Advisory;
-    flags: { ongoing: boolean; resolvedRecently: boolean; scheduled?: boolean };
-  }[],
+  items: readonly { advisory: Advisory; flags: PlacementFlags }[],
 ): Promise<AreaOverlayOutage[]> {
+  const placements = await store.loadPlacements(
+    items.map(({ advisory }) => ({
+      utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+      kind: advisory.kind,
+      id: advisory.id,
+    })),
+  );
+  const fresh = items.map(({ advisory }) => {
+    const key = placementKey(
+      advisory.utilityId ?? DEFAULT_UTILITY_ID,
+      advisory.kind,
+      advisory.id,
+    );
+    const saved = placements.get(key);
+    return saved &&
+      saved.areaKey === resolutionKey(advisory.area, advisory.feeder)
+      ? saved
+      : undefined;
+  });
+  const metadata = fresh.some(Boolean) ? areaMetadata(reference) : undefined;
+  const results: (AreaOverlayOutage | undefined)[] = items.map(
+    ({ advisory, flags }, index) => {
+      const saved = fresh[index];
+      return saved && metadata
+        ? fromPlacement(saved, advisory, flags, metadata)
+        : undefined;
+    },
+  );
+  const pending = items.flatMap(({ advisory, flags }, index) =>
+    fresh[index] ? [] : [{ index, advisory, flags }],
+  );
+  if (pending.length === 0) return results as AreaOverlayOutage[];
+
   const pairsByFeeder = groupByFeeder(pairs);
-  const active = items.map(({ advisory, flags }) => {
+  const active = pending.map(({ index, advisory, flags }) => {
     const match = matchAdvisory(reference, advisory);
     const aiKey =
       match?.complete || !advisory.area.trim()
         ? null
         : resolutionKey(advisory.area, advisory.feeder);
-    return { advisory, flags, match, aiKey };
+    return { index, advisory, flags, match, aiKey };
   });
 
   const aiKeys = active.flatMap(({ aiKey }) => (aiKey ? [aiKey] : []));
-  const saved = await store.loadResolutions(aiKeys);
+  const savedResolutions =
+    aiKeys.length > 0 ? await store.loadResolutions(aiKeys) : undefined;
 
-  return active.map(({ advisory, flags, match, aiKey }) => {
+  const placed = active.map(({ advisory, flags, match, aiKey }) => {
     if (match?.complete) {
       return fromResolution(advisory, match.resolution, flags, "rules");
     }
-    const ai = aiKey ? saved.get(aiKey) : undefined;
+    const ai = aiKey ? savedResolutions?.get(aiKey) : undefined;
     let fallbackUnresolved: string[] = [];
     if (ai) {
       const rules = match?.resolution ?? {
@@ -192,6 +236,249 @@ export async function placeAdvisories(
       fallbackUnresolved,
     );
   });
+  active.forEach(({ index }, i) => {
+    results[index] = placed[i];
+  });
+  return results as AreaOverlayOutage[];
+}
+
+export async function computePlacements(
+  store: OutageStore,
+  reference: AreaReference,
+  pairs: readonly FeederBarangayPair[],
+  advisories: readonly Advisory[],
+  now = new Date(),
+): Promise<SavedPlacement[]> {
+  const flags: PlacementFlags = { ongoing: false, resolvedRecently: false };
+  const placed = await placeAdvisories(
+    store,
+    reference,
+    pairs,
+    advisories.map((advisory) => ({ advisory, flags })),
+  );
+  const gazetteerVersion = reference.matcher.version();
+  return advisories.map((advisory, index) => {
+    const outage = placed[index];
+    return {
+      utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+      kind: advisory.kind,
+      id: advisory.id,
+      areaKey: resolutionKey(advisory.area, advisory.feeder),
+      gazetteerVersion,
+      placedBy: outage.placedBy,
+      affected: affectedOf(outage),
+      ...(outage.aiPcodes ? { aiPcodes: [...outage.aiPcodes] } : {}),
+      unresolved: [...outage.unresolved],
+      updatedAt: now,
+    };
+  });
+}
+
+export function placementReach(
+  reference: AreaReference,
+  placement: SavedPlacement,
+  advisory: Advisory,
+  barangay: ServedBarangay,
+): Reach {
+  if (
+    reference.mappedFeeders.size > 0 &&
+    (!advisory.feeder || !barangay.feeders.includes(advisory.feeder))
+  ) {
+    return { kind: "elsewhere" };
+  }
+  const pcode = barangay.pcode;
+  if (pcode) {
+    const own = placement.affected[pcode];
+    if (own) return { kind: "named", scope: own };
+    const cityPcode = pcodeAtLevel(pcode, "city");
+    const cityScope = cityPcode ? placement.affected[cityPcode] : undefined;
+    if (cityScope) {
+      if (cityScope.kind === "whole") {
+        return { kind: "named", scope: { kind: "whole" } };
+      }
+      if (cityScope.kind === "partial") return { kind: "unclear" };
+      if (cityScope.kind === "excluded") {
+        return cityScope.areas.includes(pcode)
+          ? { kind: "elsewhere" }
+          : { kind: "named", scope: { kind: "whole" } };
+      }
+      if (cityScope.kind === "included" && cityScope.areas.includes(pcode)) {
+        return { kind: "named", scope: { kind: "whole" } };
+      }
+    }
+  }
+  return placement.placedBy === "feeder"
+    ? { kind: "unclear" }
+    : { kind: "elsewhere" };
+}
+
+function affectedOf(outage: AreaOverlayOutage): Record<string, BarangayScope> {
+  const affected: Record<string, BarangayScope> = {};
+  for (const municipality of outage.municipalities) {
+    if (municipality.scope.kind === "included") {
+      for (const barangay of municipality.scope.barangays) {
+        if (barangay.pcode) affected[barangay.pcode] = barangay.scope;
+      }
+      continue;
+    }
+    if (!municipality.pcode) continue;
+    if (municipality.scope.kind === "excluded") {
+      const codes = municipality.scope.barangays.flatMap((b) =>
+        b.pcode ? [b.pcode] : [],
+      );
+      if (codes.length > 0) {
+        affected[municipality.pcode] = {
+          kind: "excluded",
+          areas: codes as [string, ...string[]],
+        };
+      }
+      continue;
+    }
+    affected[municipality.pcode] = { kind: municipality.scope.kind };
+  }
+  return affected;
+}
+
+interface AreaMetadata {
+  barangays: Map<
+    string,
+    { id: number; name: string; cityPcode: string; city: string }
+  >;
+  cities: Map<string, string>;
+}
+
+function areaMetadata(reference: AreaReference): AreaMetadata {
+  const barangays: AreaMetadata["barangays"] = new Map();
+  const cities: AreaMetadata["cities"] = new Map();
+  for (const [id, entry] of reference.crosswalk.entries) {
+    cities.set(entry.cityPcode, entry.city);
+    if (!entry.pcode) continue;
+    barangays.set(entry.pcode, {
+      id,
+      name: entry.barangay,
+      cityPcode: entry.cityPcode,
+      city: entry.city,
+    });
+  }
+  for (const barangay of reference.barangays) {
+    if (!barangay.pcode) continue;
+    const cityPcode = pcodeAtLevel(barangay.pcode, "city") ?? barangay.pcode;
+    cities.set(cityPcode, barangay.municipality);
+    if (!barangays.has(barangay.pcode)) {
+      barangays.set(barangay.pcode, {
+        id: barangay.id,
+        name: barangay.name,
+        cityPcode,
+        city: barangay.municipality,
+      });
+    }
+  }
+  return { barangays, cities };
+}
+
+function fromPlacement(
+  placement: SavedPlacement,
+  advisory: Advisory,
+  flags: PlacementFlags,
+  metadata: AreaMetadata,
+): AreaOverlayOutage {
+  const groups = new Map<
+    string,
+    {
+      name: string;
+      scope?: MunicipalityAffect["scope"];
+      barangays: BarangayAffect[];
+    }
+  >();
+  const groupFor = (cityPcode: string, fallbackName: string) => {
+    let group = groups.get(cityPcode);
+    if (!group) {
+      group = {
+        name: metadata.cities.get(cityPcode) ?? fallbackName,
+        barangays: [],
+      };
+      groups.set(cityPcode, group);
+    }
+    return group;
+  };
+  const confidence =
+    placement.placedBy === "feeder" ? ("medium" as const) : ("high" as const);
+  for (const [code, scope] of Object.entries(placement.affected)) {
+    const meta = metadata.barangays.get(code);
+    const isBarangay =
+      meta !== undefined || pcodeAtLevel(code, "barangay") !== undefined;
+    if (isBarangay) {
+      const cityPcode = meta?.cityPcode ?? pcodeAtLevel(code, "city") ?? code;
+      const group = groupFor(cityPcode, meta?.city ?? code);
+      group.barangays.push({
+        id: meta?.id ?? numericId(code),
+        name: meta?.name ?? code,
+        pcode: code,
+        confidence,
+        scope,
+      });
+      continue;
+    }
+    const group = groupFor(code, code);
+    if (scope.kind === "whole" || scope.kind === "partial") {
+      group.scope = { kind: scope.kind };
+      continue;
+    }
+    if (scope.kind === "excluded") {
+      const excluded = scope.areas.map((pcode) => {
+        const b = metadata.barangays.get(pcode);
+        return {
+          id: b?.id ?? numericId(pcode),
+          name: b?.name ?? pcode,
+          pcode,
+          confidence: "high" as const,
+          scope: { kind: "whole" as const },
+        };
+      });
+      group.scope =
+        excluded.length > 0
+          ? {
+              kind: "excluded",
+              barangays: excluded as [BarangayAffect, ...BarangayAffect[]],
+            }
+          : { kind: "whole" };
+      continue;
+    }
+    if (scope.kind === "included") {
+      for (const pcode of scope.areas) {
+        const b = metadata.barangays.get(pcode);
+        group.barangays.push({
+          id: b?.id ?? numericId(pcode),
+          name: b?.name ?? pcode,
+          pcode,
+          confidence,
+          scope: { kind: "whole" },
+        });
+      }
+    }
+  }
+  const municipalities: MunicipalityAffect[] = [...groups].map(
+    ([pcode, group]) => ({
+      id: numericId(pcode),
+      name: group.name,
+      pcode,
+      confidence,
+      scope: group.scope ?? {
+        kind: "included" as const,
+        barangays: group.barangays as [BarangayAffect, ...BarangayAffect[]],
+      },
+    }),
+  );
+  return {
+    key: overlayKey(advisory),
+    kind: advisory.kind,
+    outageId: advisory.id,
+    municipalities,
+    unresolved: [...placement.unresolved],
+    placedBy: placement.placedBy,
+    ...(placement.aiPcodes ? { aiPcodes: [...placement.aiPcodes] } : {}),
+    ...flags,
+  };
 }
 
 /** Pcodes in `merged` the rules did not read: new barangays, new or widened municipalities. */

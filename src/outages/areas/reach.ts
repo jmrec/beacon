@@ -85,11 +85,27 @@ export function buildReference(
         a.municipality.localeCompare(b.municipality) ||
         a.name.localeCompare(b.name),
     );
+  return withLazyMatcher(
+    {
+      crosswalk,
+      barangays,
+      mappedFeeders: new Set(pairs.map((p) => p.feeder)),
+    },
+    () => new AreaMatcher({ pairs, crosswalk }),
+  );
+}
+
+function withLazyMatcher(
+  reference: Omit<AreaReference, "matcher">,
+  create: () => AreaMatcher,
+): AreaReference {
+  let matcher: AreaMatcher | undefined;
   return {
-    crosswalk,
-    matcher: new AreaMatcher({ pairs, crosswalk }),
-    barangays,
-    mappedFeeders: new Set(pairs.map((p) => p.feeder)),
+    ...reference,
+    get matcher() {
+      matcher ??= create();
+      return matcher;
+    },
   };
 }
 
@@ -104,17 +120,20 @@ export function buildUtilityReference(
       entries: new Map<number, CrosswalkEntry>(),
       unmatched: [],
     };
-    return {
-      crosswalk,
-      matcher: new AreaMatcher({
-        pairs: [],
+    return withLazyMatcher(
+      {
         crosswalk,
-        tiles: [],
-        municipalities: [],
-      }),
-      barangays: [],
-      mappedFeeders: new Set<string>(),
-    };
+        barangays: [],
+        mappedFeeders: new Set<string>(),
+      },
+      () =>
+        new AreaMatcher({
+          pairs: [],
+          crosswalk,
+          tiles: [],
+          municipalities: [],
+        }),
+    );
   }
 
   const municipalities = new Set(utility.municipalities);
@@ -128,12 +147,6 @@ export function buildUtilityReference(
     entries: new Map<number, CrosswalkEntry>(),
     unmatched: [],
   };
-  const matcher = new AreaMatcher({
-    pairs: [],
-    crosswalk,
-    tiles: scopedBarangays,
-    municipalities: utility.municipalities,
-  });
   const barangays = scopedBarangays
     .map((b) => ({
       id: Number(b.pcode),
@@ -148,12 +161,20 @@ export function buildUtilityReference(
         a.municipality.localeCompare(b.municipality) ||
         a.name.localeCompare(b.name),
     );
-  return {
-    crosswalk,
-    matcher,
-    barangays,
-    mappedFeeders: new Set<string>(),
-  };
+  return withLazyMatcher(
+    {
+      crosswalk,
+      barangays,
+      mappedFeeders: new Set<string>(),
+    },
+    () =>
+      new AreaMatcher({
+        pairs: [],
+        crosswalk,
+        tiles: scopedBarangays,
+        municipalities: utility.municipalities,
+      }),
+  );
 }
 
 export class ReferenceCache {

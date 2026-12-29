@@ -1,14 +1,17 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MunicipalityAffect } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import mappingFixture from "./adms/fixtures/barangay-mapping.json";
 import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { AreaMatcher } from "./areas/matcher.ts";
+import { buildReference } from "./areas/reach.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { barangayWindowInput } from "./outage.functions.ts";
 import { dateTimeText, flagText } from "./outage-time.ts";
 import { OverlayService } from "./overlay.ts";
+import { computePlacements } from "./placement.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
 
@@ -424,6 +427,31 @@ describe("OverlayService", () => {
     const outages = await overlay.getOverlay("today");
     const outage = outages.find((o) => o.outageId === 41);
     expect(outage?.unresolved).toContain("Imaginary (BAGUIO CITY)");
+  });
+
+  it("reuses saved placements without invoking AreaMatcher", async () => {
+    const item = advisory({ id: 60, area: "Baguio City: Asin" });
+    await store.upsertAdvisories([item]);
+    const live = await overlay.getOverlay("today");
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    const reference = buildReference(pairs);
+    await store.savePlacements(
+      await computePlacements(store, reference, pairs, [item], NOW),
+    );
+    const match = vi
+      .spyOn(AreaMatcher.prototype, "match")
+      .mockImplementation(() => {
+        throw new Error("AreaMatcher must not run for a saved placement");
+      });
+    try {
+      const saved = await new OverlayService({ store, clock }).getOverlay(
+        "today",
+      );
+      expect(saved).toEqual(live);
+      expect(saved[0]?.placedBy).toBe("rules");
+    } finally {
+      match.mockRestore();
+    }
   });
 });
 
@@ -915,6 +943,40 @@ describe("UptimeService per barangay", () => {
       [10, "named"],
       [12, "unclear"],
     ]);
+  });
+
+  it("reuses saved placements for notice reach without invoking AreaMatcher", async () => {
+    const item = onCircuit4({
+      id: 20,
+      area: "Parts of Bangao, Buguias",
+      state: "restored",
+      startsAt: iso("2026-11-27T10:00:00Z"),
+      endsAt: iso("2026-11-27T12:00:00Z"),
+    });
+    await store.upsertAdvisories([item]);
+    const live = await uptime.getBarangayUptime("24h", BANGAO);
+    const pairs = (await store.loadPairs())?.pairs ?? [];
+    const reference = buildReference(pairs);
+    await store.savePlacements(
+      await computePlacements(store, reference, pairs, [item], NOW),
+    );
+    const match = vi
+      .spyOn(AreaMatcher.prototype, "match")
+      .mockImplementation(() => {
+        throw new Error("AreaMatcher must not run for a saved placement");
+      });
+    try {
+      const saved = await new UptimeService({ store, clock }).getBarangayUptime(
+        "24h",
+        BANGAO,
+      );
+      expect(saved).toEqual(live);
+      expect(saved?.notices.map((n) => n.reach)).toEqual([
+        { kind: "named", scope: { kind: "partial" } },
+      ]);
+    } finally {
+      match.mockRestore();
+    }
   });
 
   it("returns null for a pcode outside BENECO's mapping", async () => {

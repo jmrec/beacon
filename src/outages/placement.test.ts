@@ -8,7 +8,11 @@ import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { FeederBarangayPair } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { buildReference, buildUtilityReference } from "./areas/reach.ts";
-import { gateAiResolution, placeAdvisories } from "./placement.ts";
+import {
+  computePlacements,
+  gateAiResolution,
+  placeAdvisories,
+} from "./placement.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 
 const pairs: FeederBarangayPair[] = [
@@ -458,5 +462,204 @@ describe("placeAdvisories with gated AI answers", () => {
       m.scope.kind === "included" ? m.scope.barangays : [],
     );
     expect(placed.map((b) => b.pcode)).toEqual(["1430300002"]);
+  });
+});
+
+function affectedOf(outage: {
+  municipalities: {
+    pcode?: string;
+    scope:
+      | { kind: "whole" | "partial" }
+      | {
+          kind: "included" | "excluded";
+          barangays: { pcode?: string; scope: unknown }[];
+        };
+  }[];
+}): Record<string, unknown> {
+  const affected: Record<string, unknown> = {};
+  for (const municipality of outage.municipalities) {
+    if (municipality.scope.kind === "included") {
+      for (const barangay of municipality.scope.barangays) {
+        if (barangay.pcode) affected[barangay.pcode] = barangay.scope;
+      }
+      continue;
+    }
+    if (!municipality.pcode) continue;
+    affected[municipality.pcode] =
+      municipality.scope.kind === "excluded"
+        ? {
+            kind: "excluded",
+            areas: municipality.scope.barangays.map((b) => b.pcode),
+          }
+        : { kind: municipality.scope.kind };
+  }
+  return affected;
+}
+
+describe("pre-computed placements", () => {
+  const placedAt = new Date("2026-12-30T01:00:00Z");
+  const flags = { ongoing: true, resolvedRecently: false };
+
+  it("computePlacements matches placeAdvisories for rules, AI, and feeder placements", async () => {
+    const store = new InMemoryOutageStore();
+    const area = "Baguio City: Asin, Zzyzx Heights";
+    await store.saveResolution({
+      key: resolutionKey(area, "FEEDER_03"),
+      resolution: {
+        municipalities: [
+          municipality({
+            id: 1401102,
+            name: "Baguio City",
+            pcode: "1430300000",
+            scope: {
+              kind: "included",
+              barangays: [
+                barangay({
+                  id: 14,
+                  name: "Asin",
+                  pcode: "1430300002",
+                  confidence: "medium",
+                }),
+                barangay({
+                  id: 15,
+                  name: "Irisan",
+                  pcode: "1430300050",
+                  confidence: "medium",
+                }),
+              ],
+            },
+          }),
+        ],
+        unresolved: ["Faraway"],
+      },
+      provider: "test",
+      model: "test",
+      attempts: 1,
+      tokens: 0,
+      cost: 0,
+      durationMs: 0,
+      resolvedAt: placedAt,
+    });
+    const advisories = [
+      advisory({ id: 201, area: "Baguio City: Asin" }),
+      advisory({ id: 202, area }),
+      advisory({ id: 203, area: "Zzyzx Heights" }),
+    ];
+    const items = advisories.map((item) => ({ advisory: item, flags }));
+    const placed = await placeAdvisories(store, reference, pairs, items);
+    const placements = await computePlacements(
+      store,
+      reference,
+      pairs,
+      advisories,
+      placedAt,
+    );
+
+    expect(placements).toHaveLength(advisories.length);
+    placements.forEach((placement, index) => {
+      const outage = placed[index];
+      expect(placement).toMatchObject({
+        utilityId: "beneco",
+        kind: outage.kind,
+        id: outage.outageId,
+        areaKey: resolutionKey(
+          advisories[index].area,
+          advisories[index].feeder,
+        ),
+        gazetteerVersion: reference.matcher.version(),
+        placedBy: outage.placedBy,
+        affected: affectedOf(outage),
+        unresolved: outage.unresolved,
+        updatedAt: placedAt,
+      });
+      expect(placement.aiPcodes).toEqual(outage.aiPcodes);
+    });
+    expect(placements.map((p) => p.placedBy)).toEqual([
+      "rules",
+      "ai",
+      "feeder",
+    ]);
+    expect(placements[0].affected).toEqual({
+      "1430300002": { kind: "whole" },
+    });
+    expect(placements[2].affected).toEqual({
+      "1430300002": { kind: "partial" },
+    });
+  });
+
+  it("reuses a saved placement without touching AreaMatcher", async () => {
+    const store = new InMemoryOutageStore();
+    const item = advisory({ id: 211, area: "Baguio City: Asin" });
+    await store.upsertAdvisories([item]);
+    const items = [{ advisory: item, flags }];
+    const live = await placeAdvisories(store, reference, pairs, items);
+    const [placement] = await computePlacements(
+      store,
+      reference,
+      pairs,
+      [item],
+      placedAt,
+    );
+    await store.savePlacements([placement]);
+
+    const withoutMatcher = {
+      crosswalk: reference.crosswalk,
+      barangays: reference.barangays,
+      mappedFeeders: reference.mappedFeeders,
+      get matcher(): never {
+        throw new Error("AreaMatcher must not be used for a saved placement");
+      },
+    };
+    const reused = await placeAdvisories(store, withoutMatcher, pairs, items);
+
+    expect(reused).toEqual(live);
+    expect(reused[0]?.placedBy).toBe("rules");
+  });
+
+  it("falls back to live matching when a placement is missing or stale", async () => {
+    const store = new InMemoryOutageStore();
+    const missing = advisory({ id: 221, area: "Baguio City: Asin" });
+    await store.upsertAdvisories([missing]);
+    const missingResult = await placeAdvisories(store, reference, pairs, [
+      { advisory: missing, flags },
+    ]);
+    expect(missingResult[0]?.placedBy).toBe("rules");
+
+    const [placement] = await computePlacements(
+      store,
+      reference,
+      pairs,
+      [missing],
+      placedAt,
+    );
+    await store.savePlacements([placement]);
+
+    const changed = advisory({ id: 221, area: "Zzyzx Heights" });
+    await store.upsertAdvisories([changed]);
+    const items = [{ advisory: changed, flags }];
+    const live = await placeAdvisories(
+      new InMemoryOutageStore(),
+      reference,
+      pairs,
+      items,
+    );
+    const fallback = await placeAdvisories(store, reference, pairs, items);
+
+    expect(fallback).toEqual(live);
+    expect(fallback[0]?.placedBy).toBe("feeder");
+    expect(fallback[0]?.municipalities).toEqual([
+      expect.objectContaining({
+        pcode: "1430300000",
+        scope: expect.objectContaining({
+          kind: "included",
+          barangays: [
+            expect.objectContaining({
+              pcode: "1430300002",
+              scope: { kind: "partial" },
+            }),
+          ],
+        }),
+      }),
+    ]);
   });
 });
