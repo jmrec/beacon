@@ -54,6 +54,7 @@ pushes) to the user.
   - **Code/QA review (`qa-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-high.yml` (verify high-risk diffs directly in the parent session)
   - **Testers (`mutation-tester`, `security-tester`, `accessibility-tester`):** `~/.dsh/models/deepseek-v4.1-flash-high.yml` (prepare a `mktemp -d` throwaway copy and launch `dsh --profile headless` with `cwd` inside that copy so `dsh`'s sandbox blocks writes to the repo; kill dev servers and remove `/tmp` dirs when done; parent verifies `git status` is clean)
 - **Escalation trigger:** escalate after 2 failed attempts (stop-loss) or upfront for complex cross-cutting state, concurrency, auth, or security changes.
+- **Review cadence:** run one whole-branch QA review at the end of a multi-task plan (one review/fix round by default; a second round or escalation to `high`/parent only for unresolved Must-fix/Critical findings), rather than per-task QA loops.
 - **Delegate for:** implementation plans, non-trivial edits/refactors, test-fix loops, read-only diff/QA reviews, and throwaway-copy testing (roles: `backend-engineer`, `frontend-engineer`, `qa-engineer`, `mutation-tester`, `security-tester`, `accessibility-tester`)
 - **Keep native:** planning, architecture, final diff verification, `change-guide`, and browser/MCP/visual verification
 - **Role rule:** when delegating a project role (`.agents/agents/<role>.md` or `.claude/agents/<role>.md`), instruct the executor to follow that role file directly and not delegate or invoke subagents.
