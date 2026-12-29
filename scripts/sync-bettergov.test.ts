@@ -5,8 +5,10 @@ import {
   type BetterGovArea,
   buildCityNames,
   buildGazetteer,
+  buildProvinces,
   fetchAllPages,
   MAX_PAGES,
+  parseArgs,
   withProvinceCityNames,
 } from "./sync-bettergov.ts";
 
@@ -30,10 +32,16 @@ describe("buildGazetteer", () => {
       municipalities,
       allowedMunicipalities: ["1401101000", "1430300000"],
       syncedAt: "2026-12-28T00:00:00.000Z",
+      tileCities: [],
     });
     expect(gg).toEqual({
       psgcVersion: "Q2_2024",
       syncedAt: "2026-12-28T00:00:00.000Z",
+      provinces: {},
+      cities: {
+        "1401101000": "Atok",
+        "1430300000": "Baguio City",
+      },
       barangays: [
         {
           pcode: "1401101001",
@@ -62,6 +70,7 @@ describe("buildGazetteer", () => {
       barangays,
       municipalities,
       syncedAt: "2026-12-28T00:00:00.000Z",
+      tileCities: [],
     });
     expect(gg.barangays.map((entry) => entry.pcode)).toEqual([
       "1401101001",
@@ -73,6 +82,49 @@ describe("buildGazetteer", () => {
       barangay: "Poblacion",
       cityPcode: "1401104000",
       city: "Bokod",
+    });
+    expect(gg.cities).toEqual({
+      "1401101000": "Atok",
+      "1401104000": "Bokod",
+      "1430300000": "Baguio City",
+    });
+  });
+
+  it("builds sorted province names from province-level areas only", () => {
+    expect(
+      buildProvinces([
+        { code: "1430300000", area_name: "Baguio City" },
+        { code: "1401100000", area_name: " Benguet " },
+        { code: "0500500000", area_name: "Albay" },
+      ]),
+    ).toEqual({
+      "0500500000": "Albay",
+      "1401100000": "Benguet",
+    });
+  });
+
+  it("includes provinces and matched municipalities/HUCs in the gazetteer", () => {
+    const gg = buildGazetteer({
+      barangays,
+      municipalities: withProvinceCityNames(
+        [{ code: "1401104000", area_name: "Bokod" }],
+        [
+          { code: "1401100000", area_name: "Benguet" },
+          { code: "1430300000", area_name: "Baguio City" },
+        ],
+        [],
+      ),
+      provinces: [
+        { code: "1401100000", area_name: "Benguet" },
+        { code: "1430300000", area_name: "Baguio City" },
+      ],
+      syncedAt: "2026-12-28T00:00:00.000Z",
+      tileCities: [{ cityPcode: "1401104000", city: "Bokod" }],
+    });
+    expect(gg.provinces).toEqual({ "1401100000": "Benguet" });
+    expect(gg.cities).toEqual({
+      "1401104000": "Bokod",
+      "1430300000": "Baguio City",
     });
   });
 
@@ -100,6 +152,11 @@ describe("buildGazetteer", () => {
       municipalities: merged,
       allowedMunicipalities: ["0730600000", "0731300000"],
       syncedAt: "2026-12-28T00:00:00.000Z",
+      tileCities: [],
+    });
+    expect(gg.cities).toEqual({
+      "0730600000": "Cebu City",
+      "0731300000": "Mandaue City",
     });
     expect(gg.barangays).toEqual([
       {
@@ -141,6 +198,34 @@ describe("buildGazetteer", () => {
       ]),
     ).toEqual(["1401101000", "1430300000", "1401104000"]);
     expect(allowedMunicipalitiesFromUtilities()).toContain("1430300000");
+  });
+});
+
+describe("parseArgs", () => {
+  it("defaults to the national bundle and accepts --all as a no-op", () => {
+    expect(parseArgs([])).toEqual({ all: true });
+    expect(parseArgs(["--all"])).toEqual({ all: true });
+    expect(parseArgs(["--all", "--out", ".tmp/gazetteer.json"])).toEqual({
+      all: true,
+      out: ".tmp/gazetteer.json",
+    });
+    expect(parseArgs(["--out=.tmp/gazetteer.json"])).toEqual({
+      all: true,
+      out: ".tmp/gazetteer.json",
+    });
+  });
+
+  it("supports --utilities-only for filtered output", () => {
+    expect(parseArgs(["--utilities-only"])).toEqual({ all: false });
+    expect(parseArgs(["--utilities-only", "--out=.tmp/filtered.json"])).toEqual(
+      { all: false, out: ".tmp/filtered.json" },
+    );
+  });
+
+  it("rejects a missing --out path and unknown arguments", () => {
+    expect(() => parseArgs(["--out"])).toThrow("--out requires a path");
+    expect(() => parseArgs(["--out="])).toThrow("--out requires a path");
+    expect(() => parseArgs(["--nope"])).toThrow("Unknown argument: --nope");
   });
 });
 

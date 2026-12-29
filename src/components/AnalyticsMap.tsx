@@ -13,7 +13,6 @@ import {
   plural,
   RAMPS,
 } from "./analytics-view.ts";
-import areaBounds from "./area-bounds.json";
 import {
   addBenguetSource,
   BENGUET_SOURCE,
@@ -26,6 +25,7 @@ import {
 } from "./benguet-map.ts";
 import { MapControls, Map as MapView, useMap } from "./ui/map";
 import { Skeleton } from "./ui/skeleton";
+import { useUtilityGeo } from "./use-utility-geo.ts";
 
 export type AnalyticsView = "barangay" | "city" | "heat";
 
@@ -35,7 +35,6 @@ const VIEWS: { value: AnalyticsView; label: string }[] = [
   { value: "heat", label: "Heatmap" },
 ];
 
-const AREA_BOUNDS = areaBounds as Record<string, number[]>;
 type Breaks = { barangay: number[]; city: number[] };
 const LEGEND_BOX =
   "absolute bottom-8 left-2 z-10 flex max-w-[70%] flex-col gap-1 rounded-lg border border-(--line) bg-(--surface-strong) p-2 text-xs text-(--sea-ink)";
@@ -60,7 +59,12 @@ function pcodeOf(props: Record<string, unknown>, key: string) {
   return props[key] != null ? tileIdToPsgc(props[key]) : undefined;
 }
 
-function pickOf(level: Pick["level"], props: Record<string, unknown>): Pick {
+function pickOf(
+  level: Pick["level"],
+  props: Record<string, unknown>,
+  cityNames?: Record<string, string>,
+  provinceNames?: Record<string, string>,
+): Pick {
   if (level === "barangay") {
     const cityPcode = pcodeOf(props, "adm3_psgc");
     return {
@@ -68,7 +72,7 @@ function pickOf(level: Pick["level"], props: Record<string, unknown>): Pick {
       pcode: pcodeOf(props, "adm4_psgc") ?? "",
       name: props.adm4_en != null ? String(props.adm4_en) : "",
       place:
-        cityNameFor(cityPcode) ??
+        cityNameFor(cityPcode, cityNames) ??
         (props.adm3_en != null ? String(props.adm3_en) : ""),
     };
   }
@@ -78,7 +82,7 @@ function pickOf(level: Pick["level"], props: Record<string, unknown>): Pick {
     pcode: pcodeOf(props, "adm3_psgc") ?? "",
     name: props.adm3_en != null ? String(props.adm3_en) : "",
     place:
-      provinceNameFor(provincePcode) ??
+      provinceNameFor(provincePcode, provinceNames) ??
       (props.adm2_en != null ? String(props.adm2_en) : ""),
   };
 }
@@ -88,6 +92,10 @@ function Layers({
   view,
   breaks,
   utilityId,
+  areaBounds,
+  cityNames,
+  provinceNames,
+  hasGeo,
   onHover,
   onSelect,
 }: {
@@ -95,6 +103,10 @@ function Layers({
   view: AnalyticsView;
   breaks: Breaks;
   utilityId: string;
+  areaBounds?: Record<string, number[]>;
+  cityNames?: Record<string, string>;
+  provinceNames?: Record<string, string>;
+  hasGeo: boolean;
   onHover: (pick: Pick | null) => void;
   onSelect: (pick: Pick) => void;
 }) {
@@ -103,6 +115,10 @@ function Layers({
   viewRef.current = view;
   const utilityIdRef = useRef(utilityId);
   utilityIdRef.current = utilityId;
+  const cityNamesRef = useRef(cityNames);
+  cityNamesRef.current = cityNames;
+  const provinceNamesRef = useRef(provinceNames);
+  provinceNamesRef.current = provinceNames;
   const onHoverRef = useRef(onHover);
   onHoverRef.current = onHover;
   const onSelectRef = useRef(onSelect);
@@ -149,7 +165,14 @@ function Layers({
       const id = fillId(level.id);
       const pickAt = (e: MapLayerMouseEvent) => {
         const props = e.features?.[0]?.properties;
-        return props ? pickOf(level.id as Pick["level"], props) : null;
+        return props
+          ? pickOf(
+              level.id as Pick["level"],
+              props,
+              cityNamesRef.current,
+              provinceNamesRef.current,
+            )
+          : null;
       };
       const move = (e: MapLayerMouseEvent) => {
         const pick = pickAt(e);
@@ -211,9 +234,12 @@ function Layers({
   // Fit to where the outages are; the whole province is too wide on a phone.
   useEffect(() => {
     if (!map || !isLoaded) return;
+    if (data.barangays.length === 0 && utilityId !== "beneco" && !hasGeo) {
+      return;
+    }
     let box: [number, number, number, number] | null = null;
     for (const stat of data.barangays) {
-      const b = AREA_BOUNDS[stat.pcode];
+      const b = areaBounds?.[stat.pcode];
       if (!b || b.length < 4) continue;
       box = box
         ? [
@@ -230,10 +256,10 @@ function Layers({
             [box[0], box[1]],
             [box[2], box[3]],
           ]
-        : boundsForUtility(utilityId),
+        : boundsForUtility(utilityId, areaBounds),
       { padding: 24, maxZoom: 12, duration: 0 },
     );
-  }, [map, isLoaded, data.barangays, utilityId]);
+  }, [map, isLoaded, data.barangays, utilityId, areaBounds, hasGeo]);
 
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer(HEAT)) return;
@@ -459,7 +485,13 @@ function Details({
   );
 }
 
-function FitUtilityButton({ utilityId }: { utilityId: string }) {
+function FitUtilityButton({
+  utilityId,
+  areaBounds,
+}: {
+  utilityId: string;
+  areaBounds?: Record<string, number[]>;
+}) {
   const { map, isLoaded } = useMap();
   const utilityName = getUtility(utilityId)?.shortName ?? utilityId;
   const label = `Fit ${utilityName} in view`;
@@ -471,7 +503,7 @@ function FitUtilityButton({ utilityId }: { utilityId: string }) {
       disabled={!map || !isLoaded}
       onClick={() => {
         if (!map || !isLoaded) return;
-        map.fitBounds(boundsForUtility(utilityId), {
+        map.fitBounds(boundsForUtility(utilityId, areaBounds), {
           padding: 24,
           duration: 600,
         });
@@ -512,6 +544,11 @@ export default function AnalyticsMap({
 }) {
   const [hover, setHover] = useState<Pick | null>(null);
   const [selected, setSelected] = useState<Pick | null>(null);
+  const { data: geo } = useUtilityGeo(utilityId);
+  const utilityBounds = useMemo(
+    () => boundsForUtility(utilityId, geo?.bounds),
+    [utilityId, geo?.bounds],
+  );
   const breaks = useMemo(
     () => ({
       barangay: classBreaks(data.barangays.map((s) => s.downtimeHours)),
@@ -567,19 +604,23 @@ export default function AnalyticsMap({
       >
         <MapView
           className="absolute inset-0 h-full w-full"
-          bounds={boundsForUtility(utilityId)}
+          bounds={utilityBounds}
           fitBoundsOptions={{ padding: 8 }}
           maxBounds={PHILIPPINES_BOUNDS}
           loader={<MapSkeleton />}
           blank
         >
           <MapControls position="bottom-right" showZoom />
-          <FitUtilityButton utilityId={utilityId} />
+          <FitUtilityButton utilityId={utilityId} areaBounds={geo?.bounds} />
           <Layers
             data={data}
             view={view}
             breaks={breaks}
             utilityId={utilityId}
+            areaBounds={geo?.bounds}
+            cityNames={geo?.cityNames}
+            provinceNames={geo?.provinceNames}
+            hasGeo={geo !== undefined}
             onHover={setHover}
             onSelect={setSelected}
           />

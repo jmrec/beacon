@@ -1,4 +1,3 @@
-import psgcGazetteer from "../../data/psgc-gazetteer.json";
 import type { BarangayScope } from "../../resolver/area-types.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
@@ -7,6 +6,7 @@ import {
   type Crosswalk,
   type CrosswalkEntry,
 } from "../crosswalk/crosswalk.ts";
+import { getGeoBundleVersion, getPsgcGazetteer } from "../geo-bundle.ts";
 import type { PairSet } from "../store/types.ts";
 import { DEFAULT_UTILITY_ID, getUtility } from "../utilities.ts";
 import { AreaMatcher, type MatchResult } from "./matcher.ts";
@@ -112,7 +112,7 @@ export function buildUtilityReference(
   }
 
   const municipalities = new Set(utility.municipalities);
-  const scopedBarangays = psgcGazetteer.barangays.filter((b) =>
+  const scopedBarangays = getPsgcGazetteer().barangays.filter((b) =>
     municipalities.has(b.cityPcode),
   );
   const crosswalk: Crosswalk = {
@@ -150,15 +150,18 @@ export function buildUtilityReference(
 export class ReferenceCache {
   private readonly cached = new Map<
     string,
-    { refreshedAt: number; value: AreaReference }
+    { refreshedAt: number; geoVersion: number; value: AreaReference }
   >();
 
   get(pairSet: PairSet | null, utilityId = DEFAULT_UTILITY_ID): AreaReference {
     const refreshedAt = pairSet?.refreshedAt.getTime() ?? 0;
+    const geoVersion = getGeoBundleVersion();
     const hit = this.cached.get(utilityId);
-    if (hit?.refreshedAt === refreshedAt) return hit.value;
+    if (hit?.refreshedAt === refreshedAt && hit.geoVersion === geoVersion) {
+      return hit.value;
+    }
     const value = buildUtilityReference(utilityId, pairSet?.pairs ?? []);
-    this.cached.set(utilityId, { refreshedAt, value });
+    this.cached.set(utilityId, { refreshedAt, geoVersion, value });
     return value;
   }
 }

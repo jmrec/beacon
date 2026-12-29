@@ -4,7 +4,8 @@ import {
   useNavigate,
   useSearch,
 } from "@tanstack/react-router";
-import { Menu, Settings } from "lucide-react";
+import { cn } from "cn";
+import { Check, ChevronDown, Menu, Search, Settings } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
@@ -186,8 +187,13 @@ function MobileMenu({
   nav: typeof NAV;
 }) {
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setPickerOpen(false);
+  };
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
         <Button
           variant="ghost"
@@ -198,7 +204,13 @@ function MobileMenu({
           <Menu aria-hidden="true" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 gap-0 p-0">
+      <SheetContent
+        side="left"
+        className="w-72 gap-0 p-0"
+        onEscapeKeyDown={(event) => {
+          if (pickerOpen) event.preventDefault();
+        }}
+      >
         <SheetHeader className="border-b border-[var(--line)] px-5 py-4">
           <SheetTitle>Beacon</SheetTitle>
           <SheetDescription className="sr-only">
@@ -230,13 +242,14 @@ function MobileMenu({
           <StartPageChoice />
 
           {utilities.length >= 2 && (
-            <div className="flex items-center justify-between border-t border-[var(--line)] px-3 pt-4">
+            <div className="flex flex-col gap-2 border-t border-[var(--line)] px-3 pt-4">
               <span className="text-sm font-semibold text-[var(--sea-ink)]">
                 Utility
               </span>
               <UtilitySelect
                 utilities={utilities}
                 onSelect={() => setOpen(false)}
+                onOpenChange={setPickerOpen}
               />
             </div>
           )}
@@ -266,40 +279,233 @@ function MobileMenu({
 function UtilitySelect({
   utilities,
   onSelect,
+  onOpenChange,
 }: {
   utilities: readonly UtilityConfig[];
   onSelect?: () => void;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { u } = useSearch({ from: "__root__" });
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const rootRef = useRef<HTMLFieldSetElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
+
+  const active = utilities.find((utility) => utility.id === u);
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = normalizedQuery
+    ? utilities.filter((utility) =>
+        [utility.shortName, utility.name, utility.id].some((value) =>
+          value.toLowerCase().includes(normalizedQuery),
+        ),
+      )
+    : utilities;
+  const optionIndex = Math.min(activeIndex, Math.max(filtered.length - 1, 0));
+  const activeOption = filtered[optionIndex];
+  const activeOptionId = activeOption
+    ? `${listboxId}-${activeOption.id}`
+    : undefined;
+
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+        onOpenChange?.(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open, onOpenChange]);
+
+  useEffect(() => {
+    if (!open || !activeOptionId) return;
+    document
+      .getElementById(activeOptionId)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeOptionId]);
+
+  const close = (returnFocus: boolean) => {
+    setOpen(false);
+    onOpenChange?.(false);
+    if (returnFocus) triggerRef.current?.focus();
+  };
+
+  const choose = (next: string) => {
+    close(!onSelect);
+    setQuery("");
+    if (next !== u) {
+      void navigate({
+        to: ".",
+        search: (prev) => {
+          const {
+            v: _v,
+            f: _f,
+            b: _b,
+            ...rest
+          } = prev as Record<string, unknown>;
+          return { ...rest, u: next };
+        },
+      });
+    }
+    onSelect?.();
+  };
+
   return (
-    <select
-      value={u}
-      onChange={(e) => {
-        const next = e.target.value;
-        void navigate({
-          to: ".",
-          search: (prev) => {
-            const {
-              v: _v,
-              f: _f,
-              b: _b,
-              ...rest
-            } = prev as Record<string, unknown>;
-            return { ...rest, u: next };
-          },
-        });
-        onSelect?.();
+    <fieldset
+      ref={rootRef}
+      className="relative m-0 min-w-0 w-full border-0 p-0 xl:w-auto"
+      onBlur={(event) => {
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
+          close(false);
+        }
       }}
-      className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring dark:border-input dark:bg-input/30"
-      aria-label="Utility"
     >
-      {utilities.map((utility) => (
-        <option key={utility.id} value={utility.id}>
-          {utility.shortName}
-        </option>
-      ))}
-    </select>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`Utility: ${active?.shortName ?? u}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        onClick={() => {
+          if (open) {
+            close(false);
+            return;
+          }
+          setQuery("");
+          setActiveIndex(0);
+          setOpen(true);
+          onOpenChange?.(true);
+        }}
+        onKeyDown={(event) => {
+          if (open && event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            close(true);
+          }
+        }}
+        className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none transition focus-visible:ring-2 focus-visible:ring-ring xl:w-auto xl:justify-normal dark:border-input dark:bg-input/30"
+      >
+        <span>{active?.shortName ?? u}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md xl:left-auto xl:right-0 xl:w-72">
+          <div className="border-b p-1.5">
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                ref={inputRef}
+                type="search"
+                autoComplete="off"
+                role="combobox"
+                aria-label="Search utilities"
+                placeholder="Search utility…"
+                aria-expanded="true"
+                aria-controls={listboxId}
+                aria-autocomplete="list"
+                aria-activedescendant={activeOptionId}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    if (filtered.length === 0) return;
+                    setActiveIndex((index) => (index + 1) % filtered.length);
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    if (filtered.length === 0) return;
+                    setActiveIndex(
+                      (index) =>
+                        (index - 1 + filtered.length) % filtered.length,
+                    );
+                  } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (activeOption) choose(activeOption.id);
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    close(true);
+                  }
+                }}
+                className="h-8 w-full rounded-sm border bg-background pl-7 pr-2 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring dark:border-input dark:bg-input/30"
+              />
+            </div>
+          </div>
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-label="Utilities"
+            className="max-h-60 overflow-y-auto p-1"
+          >
+            {filtered.length === 0 ? (
+              <p
+                role="presentation"
+                className="px-2 py-3 text-center text-xs text-muted-foreground"
+              >
+                No utilities found
+              </p>
+            ) : (
+              filtered.map((utility, index) => {
+                const selected = utility.id === u;
+                return (
+                  <div key={utility.id} role="none">
+                    <button
+                      type="button"
+                      role="option"
+                      id={`${listboxId}-${utility.id}`}
+                      aria-selected={selected}
+                      tabIndex={-1}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => choose(utility.id)}
+                      className={cn(
+                        "flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        index === optionIndex && "bg-accent",
+                      )}
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-xs font-semibold">
+                          {utility.shortName}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {utility.name}
+                        </span>
+                      </span>
+                      {selected && (
+                        <Check
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-foreground"
+                        />
+                      )}
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </fieldset>
   );
 }
 

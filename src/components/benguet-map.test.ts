@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { getUtilityGeoData } from "../outages/geo-bundle.ts";
 import { getUtility } from "../outages/utilities.ts";
 import {
   addBenguetSource,
@@ -14,29 +15,45 @@ describe("benguet-map", () => {
   it("resolves every ALECO municipality and province", () => {
     const aleco = getUtility("aleco");
     expect(aleco).toBeDefined();
+    const geo = getUtilityGeoData("aleco");
     for (const pcode of aleco?.municipalities ?? []) {
-      expect(cityNameFor(pcode)).toBeTruthy();
+      expect(cityNameFor(pcode, geo.cityNames)).toBeTruthy();
     }
-    expect(provinceNameFor("0500501000")).toBe("Albay");
-    expect(provinceNameFor("1401101000")).toBe("Benguet");
+    expect(provinceNameFor("0500501000", geo.provinceNames)).toBe("Albay");
+    expect(
+      provinceNameFor("1401101000", getUtilityGeoData("beneco").provinceNames),
+    ).toBe("Benguet");
   });
 
   it("resolves city names across utilities without the full gazetteer", () => {
-    expect(cityNameFor("1430300001")).toBe("Baguio City");
-    expect(cityNameFor("0730600028")).toBeTruthy();
-    expect(cityNameFor("1381300001")).toBe("Quezon City");
-    expect(cityNameFor("0300803001")).toBeTruthy();
+    const cityNames = {
+      ...getUtilityGeoData("beneco").cityNames,
+      ...getUtilityGeoData("veco").cityNames,
+      ...getUtilityGeoData("meralco").cityNames,
+      ...getUtilityGeoData("penelco").cityNames,
+    };
+    expect(cityNameFor("1430300001", cityNames)).toBe("Baguio City");
+    expect(cityNameFor("0730600028", cityNames)).toBeTruthy();
+    expect(cityNameFor("1381300001", cityNames)).toBe("Quezon City");
+    expect(cityNameFor("0300803001", cityNames)).toBeTruthy();
   });
 
   it("computes utility bounds from area bounds", () => {
-    expect(boundsForUtility("aleco")).toEqual([
+    expect(
+      boundsForUtility("aleco", getUtilityGeoData("aleco").bounds),
+    ).toEqual([
       [123.280548, 12.986185],
       [124.220111, 13.523255],
     ]);
   });
 
-  it("falls back to Benguet for an unknown utility", () => {
+  it("falls back to Benguet when bounds are missing or unknown", () => {
     expect(boundsForUtility("unknown")).toEqual(BENGUET_BOUNDS);
+    expect(boundsForUtility("unknown", {})).toEqual(BENGUET_BOUNDS);
+    expect(boundsForUtility("aleco")).toEqual(BENGUET_BOUNDS);
+    expect(boundsForUtility("aleco", { "0500500000": [1, 2, 3, 4] })).toEqual(
+      BENGUET_BOUNDS,
+    );
   });
 
   it("unlocks the whole Philippines", () => {

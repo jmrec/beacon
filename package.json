@@ -21,7 +21,6 @@
     "c4:validate": "likec4 validate --no-layout docs/architecture",
     "c4:preview": "likec4 preview docs/architecture",
     "c4:check": "node .agents/hooks/likec4-docs/hook.mjs --all",
-    "build:area-bounds": "tsx scripts/build-area-bounds.ts",
     "sync:bettergov": "tsx scripts/sync-bettergov.ts",
     "seed:mock": "tsx scripts/seed-mock.ts",
     "pending:aliases": "tsx scripts/pending-aliases.ts",

@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import utilitiesJson from "../src/data/utilities.json" with { type: "json" };
 import tiles from "../src/outages/crosswalk/tile-barangays.json" with { type: "json" };
@@ -25,11 +25,14 @@ export interface GazetteerEntry {
 export interface GazetteerFile {
   psgcVersion: "Q2_2024";
   syncedAt: string;
+  provinces: Record<string, string>;
+  cities: Record<string, string>;
   barangays: GazetteerEntry[];
 }
 
 interface CliArgs {
   all: boolean;
+  out?: string;
   barangaysFile?: string;
   municipalitiesFile?: string;
 }
@@ -98,16 +101,34 @@ export function buildCityNames(
   );
 }
 
+export function buildProvinces(
+  areas: readonly BetterGovArea[] = [],
+): Record<string, string> {
+  const byCode = new Map<string, string>();
+  for (const item of areas) {
+    if (areaLevelOfPsgc(item.code) !== "province") continue;
+    const name = item.area_name.trim();
+    if (name) byCode.set(item.code, name);
+  }
+  return Object.fromEntries(
+    [...byCode.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
 export function buildGazetteer({
   barangays,
   municipalities,
+  provinces = [],
   allowedMunicipalities,
   syncedAt = new Date().toISOString(),
+  tileCities = tiles,
 }: {
   barangays: readonly BetterGovArea[];
   municipalities: readonly BetterGovArea[];
+  provinces?: readonly BetterGovArea[];
   allowedMunicipalities?: readonly string[];
   syncedAt?: string;
+  tileCities?: readonly { cityPcode: string; city: string }[];
 }): GazetteerFile {
   const allowed = allowedMunicipalities
     ? new Set(allowedMunicipalities)
@@ -136,7 +157,23 @@ export function buildGazetteer({
   const entries = [...byPcode.values()].sort((a, b) =>
     a.pcode < b.pcode ? -1 : a.pcode > b.pcode ? 1 : 0,
   );
-  return { psgcVersion: "Q2_2024", syncedAt, barangays: entries };
+  const cityMap = buildCityNames(entries, tileCities);
+  for (const municipality of municipalities) {
+    if (allowed && !allowed.has(municipality.code)) continue;
+    if (!(municipality.code in cityMap)) {
+      cityMap[municipality.code] = municipality.area_name.trim();
+    }
+  }
+  const cities = Object.fromEntries(
+    Object.entries(cityMap).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  return {
+    psgcVersion: "Q2_2024",
+    syncedAt,
+    provinces: buildProvinces(provinces),
+    cities,
+    barangays: entries,
+  };
 }
 
 export async function fetchAllPages<T>(
@@ -177,11 +214,21 @@ export function loadAreaFile(path: string): BetterGovArea[] {
 }
 
 export function parseArgs(argv: readonly string[]): CliArgs {
-  const args: CliArgs = { all: false };
+  const args: CliArgs = { all: true };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--all") {
       args.all = true;
+    } else if (arg === "--utilities-only") {
+      args.all = false;
+    } else if (arg === "--out") {
+      const value = argv[++i];
+      if (!value) throw new Error("--out requires a path");
+      args.out = value;
+    } else if (arg.startsWith("--out=")) {
+      const value = arg.slice("--out=".length);
+      if (!value) throw new Error("--out requires a path");
+      args.out = value;
     } else if (arg === "--barangays-file") {
       const value = argv[++i];
       if (!value) throw new Error("--barangays-file requires a path");
@@ -224,23 +271,17 @@ async function main() {
   const gazetteer = buildGazetteer({
     barangays,
     municipalities: withKnownCities,
+    provinces,
     allowedMunicipalities: args.all
       ? undefined
       : allowedMunicipalitiesFromUtilities(),
   });
-  const file = resolve(import.meta.dirname, "../src/data/psgc-gazetteer.json");
-  writeFileSync(file, `${JSON.stringify(gazetteer, null, 2)}\n`);
+  const file = args.out
+    ? resolve(args.out)
+    : resolve(import.meta.dirname, "../.tmp/beacon-psgc-gazetteer.json");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(gazetteer)}\n`);
   console.log(`Wrote ${gazetteer.barangays.length} barangays to ${file}`);
-
-  const cityNames = buildCityNames(gazetteer.barangays);
-  const cityNamesFile = resolve(
-    import.meta.dirname,
-    "../src/components/city-names.json",
-  );
-  writeFileSync(cityNamesFile, `${JSON.stringify(cityNames, null, 2)}\n`);
-  console.log(
-    `Wrote ${Object.keys(cityNames).length} city names to ${cityNamesFile}`,
-  );
 }
 
 if (

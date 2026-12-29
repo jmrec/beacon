@@ -13,6 +13,7 @@ import { isAreaForUtility, useHomeArea } from "#/components/home-area.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
 import UptimeStrip from "#/components/UptimeStrip.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { useUtilityGeo } from "#/components/use-utility-geo.ts";
 import { normalizeLegacyPcode } from "#/lib/psgc.ts";
 import {
   getBarangayUptime,
@@ -95,6 +96,7 @@ function UptimePage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const utility = getUtility(u);
   const utilityName = utility?.shortName ?? "BENECO";
+  const { data: geo } = useUtilityGeo(u);
 
   const barangays = useQuery({
     queryKey: ["uptime-barangays", u],
@@ -214,6 +216,7 @@ function UptimePage() {
             updating={history.isFetching}
             utilityName={utilityName}
             capabilities={utility?.capabilities}
+            provinceNames={geo?.provinceNames}
           />
         ) : null}
       </div>
@@ -355,8 +358,14 @@ function BarangaySearch({
   );
 }
 
-function mapLink(barangay: UptimeBarangay) {
-  const place = [barangay.municipality, provinceNameFor(barangay.pcode)]
+function mapLink(
+  barangay: UptimeBarangay,
+  provinceNames?: Record<string, string>,
+) {
+  const place = [
+    barangay.municipality,
+    provinceNameFor(barangay.pcode, provinceNames),
+  ]
     .filter(Boolean)
     .join(", ");
   return JSON.stringify([
@@ -378,6 +387,7 @@ function BarangayHistory({
   updating,
   utilityName,
   capabilities,
+  provinceNames,
 }: {
   report: BarangayUptime;
   window: UptimeWindow;
@@ -385,6 +395,7 @@ function BarangayHistory({
   updating: boolean;
   utilityName: string;
   capabilities?: UtilityCapabilities;
+  provinceNames?: Record<string, string>;
 }) {
   const { barangay } = report;
   const span = WINDOWS.find((x) => x.value === window)?.span ?? "";
@@ -423,7 +434,7 @@ function BarangayHistory({
         {barangay.pcode && (
           <Link
             to="/map"
-            search={{ v: mapLink(barangay) }}
+            search={{ v: mapLink(barangay, provinceNames) }}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:underline"
           >
             <MapPin aria-hidden="true" className="size-4" />

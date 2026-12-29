@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AreaOverlayOutage } from "../components/area-overlay.ts";
-import psgcGazetteer from "../data/psgc-gazetteer.json";
+import { getPsgcGazetteer } from "../outages/geo-bundle.ts";
 import type { OutageFeed } from "../outages/types.ts";
 import type {
   BarangayUptime,
@@ -443,8 +443,8 @@ describe("Open Data API", () => {
     });
 
     it("expands whole municipalities and falls back to the municipality pcode", async () => {
-      const atokPcodes = psgcGazetteer.barangays
-        .filter((barangay) => barangay.cityPcode === "1401101000")
+      const atokPcodes = getPsgcGazetteer()
+        .barangays.filter((barangay) => barangay.cityPcode === "1401101000")
         .map((barangay) => barangay.pcode);
       const wholeOverlay: AreaOverlayOutage[] = [
         {
@@ -488,8 +488,8 @@ describe("Open Data API", () => {
     });
 
     it("includes excluded barangays and expands excluded municipalities", async () => {
-      const bokodPcodes = psgcGazetteer.barangays
-        .filter((barangay) => barangay.cityPcode === "1401104000")
+      const bokodPcodes = getPsgcGazetteer()
+        .barangays.filter((barangay) => barangay.cityPcode === "1401104000")
         .map((barangay) => barangay.pcode);
       const excludedOverlay: AreaOverlayOutage[] = [
         {

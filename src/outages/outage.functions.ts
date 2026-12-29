@@ -5,6 +5,11 @@ import { normalizeLegacyPcode } from "../lib/psgc.ts";
 import type { OutageAnalytics } from "./analytics.ts";
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
 import { getOutageServices } from "./composition.ts";
+import {
+  ensureGeoBundleLoaded,
+  getUtilityGeoData,
+  type UtilityGeoData,
+} from "./geo-bundle.ts";
 import type { OutageFeed, OutagePeriod } from "./types.ts";
 import type {
   BarangayUptime,
@@ -106,6 +111,15 @@ const analyticsInput = z.object({
   window: z.enum(ANALYTICS_WINDOWS),
   utilityId,
 });
+
+export const getUtilityGeo = createServerFn({ method: "GET" })
+  .validator((data?: { utilityId?: string }) =>
+    z.object({ utilityId }).parse(data ?? {}),
+  )
+  .handler(async ({ data }): Promise<UtilityGeoData> => {
+    await ensureGeoBundleLoaded();
+    return getUtilityGeoData(data.utilityId ?? DEFAULT_UTILITY_ID);
+  });
 
 export const getOutageAnalytics = createServerFn({ method: "GET" })
   .validator((data: { window: AnalyticsWindow; utilityId?: string }) =>

@@ -11,6 +11,7 @@ import { AreaFallback } from "./area-fallback.ts";
 import { startNightlyBackup } from "./backup.ts";
 import { CauseClassifier } from "./cause-classifier.ts";
 import { OutageFeedService } from "./feed-service.ts";
+import { ensureGeoBundleLoaded } from "./geo-bundle.ts";
 import { OverlayService } from "./overlay.ts";
 import { OutagePoller } from "./poller.ts";
 import { ResolverInspector } from "./resolver-inspector.ts";
@@ -161,6 +162,7 @@ function getRuntime(): Runtime {
 export async function getOutageServices(): Promise<
   Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics">
 > {
+  await ensureGeoBundleLoaded();
   const current = getRuntime();
   const firstPolls = startPollers(current.pollers);
   if (!current.persistent) await firstPolls;
@@ -173,6 +175,7 @@ export async function getOutageServices(): Promise<
 }
 
 export async function getResolverInspector(): Promise<ResolverInspector> {
+  await ensureGeoBundleLoaded();
   const current = getRuntime();
   const firstPolls = startPollers(current.pollers);
   if (!current.persistent) await firstPolls;

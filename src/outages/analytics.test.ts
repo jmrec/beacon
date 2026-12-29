@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import bounds from "../components/area-bounds.json";
 import { pcodeAtLevel } from "../lib/psgc.ts";
 import type { MunicipalityAffect } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
@@ -8,7 +7,11 @@ import { BenecoMappingClient } from "./adms/mapping-client.ts";
 import { mappingResponseSchema } from "./adms/schema.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { AnalyticsService } from "./analytics.ts";
-import { type AreaCentroids, loadAreaCentroids } from "./geo-bundle.ts";
+import {
+  type AreaCentroids,
+  getAreaBounds,
+  loadAreaCentroids,
+} from "./geo-bundle.ts";
 import { generateMockAdvisories } from "./mock/generate.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 
@@ -265,7 +268,7 @@ describe("AnalyticsService", () => {
 
   it("uses HRSL centroids when provided and bbox midpoints otherwise", async () => {
     const pcode = "1430300002";
-    const box = (bounds as Record<string, number[]>)[pcode];
+    const box = getAreaBounds()[pcode];
     const centroid = { lon: 120.61, lat: 16.41, method: "hrsl" };
     const centroids: AreaCentroids = {
       censusVintage: 2024,

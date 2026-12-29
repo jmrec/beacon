@@ -21,7 +21,6 @@ import { getPeriodLabel } from "../outages/outage-period";
 import { getUtility } from "../outages/utilities";
 import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
-import areaBounds from "./area-bounds.json";
 import {
   type AreaOverlayCounts,
   type AreaOverlayOutage,
@@ -94,6 +93,7 @@ import {
   TooltipTrigger,
 } from "./ui/tooltip";
 import { useIsMobile } from "./use-is-mobile";
+import { useUtilityGeo } from "./use-utility-geo.ts";
 
 const MAP_ID = {
   source: BENGUET_SOURCE,
@@ -138,12 +138,13 @@ const FOCUS_MAX_ZOOM = 14;
 
 type Bounds = [[number, number], [number, number]];
 
-const AREA_BOUNDS = areaBounds as Record<string, number[]>;
-
-function highlightBounds(highlight: MapHighlight): Bounds | null {
+function highlightBounds(
+  highlight: MapHighlight,
+  areaBounds?: Record<string, number[]>,
+): Bounds | null {
   let out: Bounds | null = null;
   for (const pcode of highlight.pcodes) {
-    const b = AREA_BOUNDS[pcode];
+    const b = areaBounds?.[pcode];
     if (!b) continue;
     out = out
       ? [
@@ -230,17 +231,26 @@ export interface FitArea {
   key: number;
 }
 
-function FitToArea({ area }: { area: FitArea | null }) {
+function FitToArea({
+  area,
+  areaBounds,
+}: {
+  area: FitArea | null;
+  areaBounds?: Record<string, number[]>;
+}) {
   const { map, isLoaded } = useMap();
   useEffect(() => {
     if (!map || !isLoaded || !area) return;
-    const bounds = highlightBounds({
-      level: areaLevelOf(area.pcode) ?? "barangay",
-      pcodes: [area.pcode],
-    });
+    const bounds = highlightBounds(
+      {
+        level: areaLevelOf(area.pcode) ?? "barangay",
+        pcodes: [area.pcode],
+      },
+      areaBounds,
+    );
     if (!bounds) return;
     return fitAfterSheet(map, bounds);
-  }, [map, isLoaded, area]);
+  }, [map, isLoaded, area, areaBounds]);
   return null;
 }
 
@@ -258,55 +268,75 @@ function fitAfterSheet(map: MapLibreMap, bounds: Bounds) {
 }
 
 /** Fits the first selection it is given, once (an outage the page opened on). */
-function FitOnce({ selection }: { selection: MapHighlight | null }) {
+function FitOnce({
+  selection,
+  areaBounds,
+}: {
+  selection: MapHighlight | null;
+  areaBounds?: Record<string, number[]>;
+}) {
   const { map, isLoaded } = useMap();
   const done = useRef(false);
   useEffect(() => {
     if (done.current || !map || !isLoaded || !selection) return;
-    const bounds = highlightBounds(selection);
+    const bounds = highlightBounds(selection, areaBounds);
     if (!bounds) return;
     done.current = true;
     return fitAfterSheet(map, bounds);
-  }, [map, isLoaded, selection]);
+  }, [map, isLoaded, selection, areaBounds]);
   return null;
 }
 
 function FitToUtility({
-  utilityId,
+  bounds,
   fitKey,
+  utilityId,
+  hasGeo,
 }: {
-  utilityId: string;
+  bounds: Bounds;
   fitKey: number;
+  utilityId: string;
+  hasGeo: boolean;
 }) {
   const { map, isLoaded } = useMap();
-  // Fit on first load, whenever the utility changes, or when requested by
-  // the fit-to-utility button. A matching home or sheet area fits after this,
-  // so an explicit selection still wins on initial load.
+  // Fit on first load, whenever the utility or its bounds change, or when
+  // requested by the fit-to-utility button. A matching home or sheet area fits
+  // after this, so an explicit selection still wins on initial load.
   // biome-ignore lint/correctness/useExhaustiveDependencies: fitKey triggers an explicit refit
   useEffect(() => {
     if (!map || !isLoaded) return;
-    map.fitBounds(boundsForUtility(utilityId), {
+    if (utilityId !== "beneco" && !hasGeo) return;
+    map.fitBounds(bounds, {
       padding: sheetPadding(map),
       duration: 600,
     });
-  }, [map, isLoaded, utilityId, fitKey]);
+  }, [map, isLoaded, bounds, fitKey, utilityId, hasGeo]);
   return null;
 }
 
-function FitToFeeder({ feeder }: { feeder: FeederCoverage | null }) {
+function FitToFeeder({
+  feeder,
+  areaBounds,
+}: {
+  feeder: FeederCoverage | null;
+  areaBounds?: Record<string, number[]>;
+}) {
   const { map, isLoaded } = useMap();
   const id = feeder?.id;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refit only when the feeder changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refit only when the feeder or its geo bounds change
   useEffect(() => {
     if (!map || !isLoaded || !feeder) return;
-    const bounds = highlightBounds({
-      level: "barangay",
-      pcodes: feeder.pcodes,
-    });
+    const bounds = highlightBounds(
+      {
+        level: "barangay",
+        pcodes: feeder.pcodes,
+      },
+      areaBounds,
+    );
     if (!bounds) return;
     const timer = setTimeout(() => fitHighlight(map, bounds), 100);
     return () => clearTimeout(timer);
-  }, [map, isLoaded, id]);
+  }, [map, isLoaded, id, areaBounds]);
   return null;
 }
 
@@ -320,24 +350,34 @@ function pcodeOf(props: Record<string, unknown>, key: string) {
   return props[key] != null ? tileIdToPsgc(props[key]) : undefined;
 }
 
-function cityLabel(props: Record<string, unknown>) {
+function cityLabel(
+  props: Record<string, unknown>,
+  cityNames?: Record<string, string>,
+) {
   return (
-    cityNameFor(pcodeOf(props, "adm3_psgc")) ??
+    cityNameFor(pcodeOf(props, "adm3_psgc"), cityNames) ??
     (props.adm3_en != null ? String(props.adm3_en) : undefined)
   );
 }
 
-function provinceLabel(props: Record<string, unknown>) {
+function provinceLabel(
+  props: Record<string, unknown>,
+  provinceNames?: Record<string, string>,
+) {
   return (
-    provinceNameFor(pcodeOf(props, "adm2_psgc")) ??
+    provinceNameFor(pcodeOf(props, "adm2_psgc"), provinceNames) ??
     (props.adm2_en != null ? String(props.adm2_en) : undefined)
   );
 }
 
-function tooltipLabels(props: Record<string, unknown>) {
+function tooltipLabels(
+  props: Record<string, unknown>,
+  cityNames?: Record<string, string>,
+  provinceNames?: Record<string, string>,
+) {
   if ("adm4_en" in props || "adm4_psgc" in props) {
-    const city = cityLabel(props);
-    const province = provinceLabel(props);
+    const city = cityLabel(props, cityNames);
+    const province = provinceLabel(props, provinceNames);
     return {
       primary: props.adm4_en != null ? String(props.adm4_en) : "",
       secondary: [city, province].filter(Boolean).join(", "),
@@ -347,19 +387,23 @@ function tooltipLabels(props: Record<string, unknown>) {
   if ("adm3_en" in props || "adm3_psgc" in props) {
     return {
       primary: props.adm3_en != null ? String(props.adm3_en) : "",
-      secondary: provinceLabel(props) ?? "",
+      secondary: provinceLabel(props, provinceNames) ?? "",
       tertiary: "",
     };
   }
   return {
-    primary: String(props.adm2_en ?? provinceLabel(props) ?? ""),
+    primary: String(props.adm2_en ?? provinceLabel(props, provinceNames) ?? ""),
     secondary: "",
     tertiary: "",
   };
 }
 
-function labelsFromProps(props: Record<string, unknown>) {
-  const t = tooltipLabels(props);
+function labelsFromProps(
+  props: Record<string, unknown>,
+  cityNames?: Record<string, string>,
+  provinceNames?: Record<string, string>,
+) {
+  const t = tooltipLabels(props, cityNames, provinceNames);
   return {
     primary: t.primary,
     ...(t.secondary ? { secondary: t.secondary } : {}),
@@ -1006,6 +1050,7 @@ type MapSelection = {
 
 type BoundaryLayersProps = {
   utilityId: string;
+  areaBounds?: Record<string, number[]>;
   activeLevel: AdminLevel;
   showBaseMap: boolean;
   showBoundaries: boolean;
@@ -1020,6 +1065,7 @@ type BoundaryLayersProps = {
 
 function BoundaryLayers({
   utilityId,
+  areaBounds,
   activeLevel,
   showBaseMap,
   showBoundaries,
@@ -1202,11 +1248,11 @@ function BoundaryLayers({
   useEffect(() => {
     const m = map;
     if (!m || !isLoaded || !highlight?.focus) return;
-    const bounds = highlightBounds(highlight);
+    const bounds = highlightBounds(highlight, areaBounds);
     if (!bounds) return;
     const timer = setTimeout(() => fitHighlight(m, bounds), FOCUS_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [map, isLoaded, highlight]);
+  }, [map, isLoaded, highlight, areaBounds]);
 
   useEffect(() => {
     const m = map;
@@ -1268,6 +1314,11 @@ export default function OutageMap({
   const setActiveLevel = (v: AdminLevel) => setMapSetting("activeLevel", v);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [fitUtilityKey, setFitUtilityKey] = useState(0);
+  const { data: geo } = useUtilityGeo(utilityId);
+  const utilityBounds = useMemo(
+    () => boundsForUtility(utilityId, geo?.bounds),
+    [utilityId, geo?.bounds],
+  );
   const utility = getUtility(utilityId);
   const capabilities = utility?.capabilities;
   const feedersEnabled = capabilities?.feeders !== false;
@@ -1334,7 +1385,9 @@ export default function OutageMap({
     );
   }, [hoveredInfo]);
 
-  const labels = hoveredInfo ? tooltipLabels(hoveredInfo.props) : null;
+  const labels = hoveredInfo
+    ? tooltipLabels(hoveredInfo.props, geo?.cityNames, geo?.provinceNames)
+    : null;
   const hoveredKey = LEVELS.find((l) => l.id === activeLevel)?.pcodeKey;
   const hoveredPcode =
     hoveredInfo && hoveredKey && hoveredInfo.props[hoveredKey] != null
@@ -1422,7 +1475,7 @@ export default function OutageMap({
     const area: PeekedArea = {
       pcode: sel.pcode,
       level: sel.level,
-      labels: labelsFromProps(sel.props),
+      labels: labelsFromProps(sel.props, geo?.cityNames, geo?.provinceNames),
     };
     if (isMobile) {
       setPeeked((prev) => (prev?.pcode === area.pcode ? null : area));
@@ -1470,6 +1523,7 @@ export default function OutageMap({
         />
         <BoundaryLayers
           utilityId={utilityId}
+          areaBounds={geo?.bounds}
           activeLevel={activeLevel}
           showBaseMap={showBaseMap}
           showBoundaries={showBoundaries}
@@ -1481,11 +1535,19 @@ export default function OutageMap({
           onHover={setHoveredInfo}
           onSelect={handleSelect}
         />
-        <FitToUtility utilityId={utilityId} fitKey={fitUtilityKey} />
-        <FitToArea area={fitArea} />
-        <FitToArea area={clickFit} />
-        <FitOnce selection={openedOnOutage ? mapSelected : null} />
-        <FitToFeeder feeder={shownFeeder} />
+        <FitToUtility
+          bounds={utilityBounds}
+          fitKey={fitUtilityKey}
+          utilityId={utilityId}
+          hasGeo={geo !== undefined}
+        />
+        <FitToArea area={fitArea} areaBounds={geo?.bounds} />
+        <FitToArea area={clickFit} areaBounds={geo?.bounds} />
+        <FitOnce
+          selection={openedOnOutage ? mapSelected : null}
+          areaBounds={geo?.bounds}
+        />
+        <FitToFeeder feeder={shownFeeder} areaBounds={geo?.bounds} />
       </MapView>
 
       {shownFeeder && (

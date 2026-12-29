@@ -1,4 +1,3 @@
-import bounds from "../components/area-bounds.json";
 import { pcodeAtLevel } from "../lib/psgc.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock } from "./adms/types.ts";
@@ -7,7 +6,11 @@ import { linkTwins } from "./advisory/link.ts";
 import type { AnalyticsWindow } from "./analytics-window.ts";
 import { ReferenceCache } from "./areas/reach.ts";
 import { causeCategory, normalizeCause } from "./causes.ts";
-import { type AreaCentroids, loadAreaCentroids } from "./geo-bundle.ts";
+import {
+  type AreaCentroids,
+  getAreaBounds,
+  loadAreaCentroids,
+} from "./geo-bundle.ts";
 import { clip, type Interval, merge, overlapMs, totalMs } from "./intervals.ts";
 import { toIso } from "./outage-time.ts";
 import { advisoryScopeKey, placeAdvisories } from "./placement.ts";
@@ -153,8 +156,6 @@ export interface AnalyticsServiceOptions {
   centroids?: AreaCentroids | null | (() => Promise<AreaCentroids | null>);
 }
 
-const boxes = bounds as Record<string, number[]>;
-
 const hours = (ms: number) => ms / HOUR;
 const manilaDate = (t: number) =>
   new Date(t + PHT_OFFSET).toISOString().slice(0, 10);
@@ -210,6 +211,7 @@ export class AnalyticsService {
     const from = startOfManilaDay(to) - (days - 1) * DAY;
     const range = { from: new Date(from), to: now };
 
+    const boxes = getAreaBounds();
     const [listed, gaps, coverageStart, pairSet, savedCauses, centroids] =
       await Promise.all([
         this.store.listAdvisories(range, utilityId),
