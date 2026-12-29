@@ -19,6 +19,13 @@ describe("benguet-map", () => {
     expect(provinceNameFor("0500501000")).toBe("Albay");
   });
 
+  it("resolves city names across utilities without the full gazetteer", () => {
+    expect(cityNameFor("1430300001")).toBe("Baguio City");
+    expect(cityNameFor("0730600028")).toBeTruthy();
+    expect(cityNameFor("1381300001")).toBe("Quezon City");
+    expect(cityNameFor("0300803001")).toBeTruthy();
+  });
+
   it("computes utility bounds from area bounds", () => {
     expect(boundsForUtility("aleco")).toEqual([
       [123.280548, 12.986185],

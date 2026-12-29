@@ -82,6 +82,22 @@ export function withProvinceCityNames(
   ];
 }
 
+export function buildCityNames(
+  barangays: readonly { cityPcode: string; city: string }[],
+  tileCities: readonly { cityPcode: string; city: string }[] = tiles,
+): Record<string, string> {
+  const byPcode = new Map<string, string>();
+  for (const row of tileCities) {
+    if (!byPcode.has(row.cityPcode)) byPcode.set(row.cityPcode, row.city);
+  }
+  for (const row of barangays) {
+    if (!byPcode.has(row.cityPcode)) byPcode.set(row.cityPcode, row.city);
+  }
+  return Object.fromEntries(
+    [...byPcode.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
 export function buildGazetteer({
   barangays,
   municipalities,
@@ -215,6 +231,16 @@ async function main() {
   const file = resolve(import.meta.dirname, "../src/data/psgc-gazetteer.json");
   writeFileSync(file, `${JSON.stringify(gazetteer, null, 2)}\n`);
   console.log(`Wrote ${gazetteer.barangays.length} barangays to ${file}`);
+
+  const cityNames = buildCityNames(gazetteer.barangays);
+  const cityNamesFile = resolve(
+    import.meta.dirname,
+    "../src/components/city-names.json",
+  );
+  writeFileSync(cityNamesFile, `${JSON.stringify(cityNames, null, 2)}\n`);
+  console.log(
+    `Wrote ${Object.keys(cityNames).length} city names to ${cityNamesFile}`,
+  );
 }
 
 if (

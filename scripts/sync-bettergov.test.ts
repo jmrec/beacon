@@ -3,6 +3,7 @@ import {
   allowedMunicipalitiesFromUtilities,
   BETTERGOV_Q2_2024_BASE,
   type BetterGovArea,
+  buildCityNames,
   buildGazetteer,
   fetchAllPages,
   MAX_PAGES,
@@ -114,6 +115,22 @@ describe("buildGazetteer", () => {
         city: "Mandaue City",
       },
     ]);
+  });
+
+  it("builds a sorted city-name lookup with tile city precedence", () => {
+    expect(
+      buildCityNames(
+        [
+          { cityPcode: "1430300000", city: "City of Baguio" },
+          { cityPcode: "0500506000", city: "City of Legazpi" },
+          { cityPcode: "0500506000", city: "City of Legazpi" },
+        ],
+        [{ cityPcode: "1430300000", city: "Baguio City" }],
+      ),
+    ).toEqual({
+      "0500506000": "City of Legazpi",
+      "1430300000": "Baguio City",
+    });
   });
 
   it("unions and deduplicates utility municipality codes", () => {

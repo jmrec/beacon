@@ -1,10 +1,9 @@
 import type { FilterSpecification, Map as MapLibreMap } from "maplibre-gl";
-import psgcGazetteer from "../data/psgc-gazetteer.json";
 import { env } from "../env";
 import { pcodeAtLevel, psgcToTileId } from "../lib/psgc.ts";
-import tileBarangays from "../outages/crosswalk/tile-barangays.json";
 import { getUtility } from "../outages/utilities.ts";
 import areaBounds from "./area-bounds.json";
+import cityNames from "./city-names.json";
 import { pmtilesUrl, registerPmtilesProtocol } from "./pmtiles-protocol";
 
 export const BENGUET_SOURCE = "benguet";
@@ -40,13 +39,7 @@ const PROMOTE_ID: Record<string, string> = Object.fromEntries(
   LEVELS.map((level) => [level.sourceLayer, level.pcodeKey]),
 );
 
-const CITY_NAMES = new Map<string, string>();
-for (const row of tileBarangays) {
-  if (!CITY_NAMES.has(row.cityPcode)) CITY_NAMES.set(row.cityPcode, row.city);
-}
-for (const row of psgcGazetteer.barangays) {
-  if (!CITY_NAMES.has(row.cityPcode)) CITY_NAMES.set(row.cityPcode, row.city);
-}
+const CITY_NAMES: Record<string, string> = cityNames;
 const PROVINCE_NAMES: Record<string, string> = {
   "0102900000": "Ilocos Sur",
   "0300800000": "Bataan",
@@ -62,7 +55,7 @@ const AREA_BOUNDS = areaBounds as Record<string, number[]>;
 /** City/municipality name for a barangay or city PSGC, when known. */
 export function cityNameFor(pcode: string | undefined): string | undefined {
   const city = pcodeAtLevel(pcode, "city");
-  return city ? CITY_NAMES.get(city) : undefined;
+  return city ? CITY_NAMES[city] : undefined;
 }
 
 /** Province name for any PSGC inside it, when known. */
