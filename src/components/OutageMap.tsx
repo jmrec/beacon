@@ -61,8 +61,6 @@ import {
   useMapSettings,
 } from "./map-settings.ts";
 import {
-  allUtilityMunicipalityTileIds,
-  allUtilityProvinceTileIds,
   nationalCountGeoJson,
   nationalFillColorExpression,
   resolveNationalUtilityIds,
@@ -129,9 +127,6 @@ const NATIONAL_ID = {
   countsCircle: "national-utility-circles",
   countsSymbol: "national-utility-labels",
 } as const;
-
-const UTILITY_TILES = allUtilityMunicipalityTileIds();
-const UTILITY_PROVINCE_TILES = allUtilityProvinceTileIds();
 
 const CUSTOM_LAYER_IDS = new Set([
   ...LEVELS.flatMap((level) => [
@@ -1147,17 +1142,11 @@ function removeBoundaryLayers(map: MapLibreMap) {
   if (map.getSource(MAP_ID.source)) map.removeSource(MAP_ID.source);
 }
 
-function nationalFilter(level: AdminLevel): FilterSpecification {
-  if (level === "province") {
-    if (UTILITY_PROVINCE_TILES.length === 0) {
-      return ["==", ["get", "adm2_psgc"], -1];
-    }
-    return ["in", ["get", "adm2_psgc"], ["literal", UTILITY_PROVINCE_TILES]];
+function nationalFilter(level: AdminLevel): FilterSpecification | undefined {
+  if (level === "barangay") {
+    return ["!=", ["get", "geo_level"], "SubMun"];
   }
-  if (UTILITY_TILES.length === 0) {
-    return ["==", ["get", "adm3_psgc"], -1];
-  }
-  return ["in", ["get", "adm3_psgc"], ["literal", UTILITY_TILES]];
+  return undefined;
 }
 
 function addNationalLayers(map: MapLibreMap) {
@@ -1177,7 +1166,7 @@ function addNationalLayers(map: MapLibreMap) {
         type: "fill",
         source: MAP_ID.source,
         "source-layer": level.sourceLayer,
-        filter,
+        ...(filter ? { filter } : {}),
         layout: { visibility: "none" },
         paint: { "fill-color": "#cbd5e1", "fill-opacity": 0.55 },
       });
@@ -1188,7 +1177,7 @@ function addNationalLayers(map: MapLibreMap) {
         type: "line",
         source: MAP_ID.source,
         "source-layer": level.sourceLayer,
-        filter,
+        ...(filter ? { filter } : {}),
         layout: { visibility: "none" },
         paint: {
           "line-color": "rgba(100,116,139,0.45)",
@@ -1491,12 +1480,16 @@ function BoundaryLayers({
         }
         const feature = e.features?.[0];
         if (!feature) return;
-        m.getCanvas().style.cursor = "pointer";
+        const props = (feature.properties ?? {}) as Record<string, unknown>;
+        m.getCanvas().style.cursor =
+          resolveNationalUtilityIds(props, level.id, undefined).length > 0
+            ? "pointer"
+            : "";
         onNationalHoverRef.current({
           x: e.point.x,
           y: e.point.y,
           type: "area",
-          props: (feature.properties ?? {}) as Record<string, unknown>,
+          props,
         });
       };
       const leave = () => {
@@ -1637,7 +1630,7 @@ function BoundaryLayers({
       for (const id of [fillId, lineId]) {
         if (!m.getLayer(id)) continue;
         m.setLayoutProperty(id, "visibility", visibility);
-        m.setFilter(id, filter);
+        m.setFilter(id, filter ?? null);
       }
       if (m.getLayer(fillId)) {
         m.setPaintProperty(
@@ -2460,6 +2453,10 @@ export default function OutageMap({
                   <span>No notices</span>
                 </div>
                 <div className="flex items-center gap-2">
+                  <span className="size-3 shrink-0 rounded-full border border-border/60 bg-[#f1f5f9] dark:bg-[#1e293b]" />
+                  <span>Not yet tracked</span>
+                </div>
+                <div className="flex items-center gap-2">
                   <span className="size-3 shrink-0 rounded-full bg-[#f59e0b] dark:bg-[#fbbf24]" />
                   <span>1-2 notices</span>
                 </div>
@@ -2571,6 +2568,11 @@ export default function OutageMap({
                 {nationalArea.labels.tertiary && (
                   <p className="text-muted-foreground">
                     {nationalArea.labels.tertiary}
+                  </p>
+                )}
+                {nationalArea.utilities.length === 0 && (
+                  <p className="mt-0.5 border-t pt-1 text-muted-foreground">
+                    No tracked utility yet
                   </p>
                 )}
                 {nationalArea.utilities.length > 0 && (

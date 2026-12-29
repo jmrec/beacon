@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pcodeAtLevel, psgcToTileId } from "../lib/psgc.ts";
+import { pcodeAtLevel, psgcToTileId, tilePsgcFor } from "../lib/psgc.ts";
 import { listActiveUtilities } from "../outages/utilities.ts";
 import type {
   UtilitiesOverview,
@@ -109,7 +109,7 @@ describe("utilityByMunicipalityTileId", () => {
     const map = utilityByMunicipalityTileId();
     for (const utility of registry) {
       for (const pcode of utility.municipalities) {
-        expect(map.has(psgcToTileId(pcode))).toBe(true);
+        expect(map.has(psgcToTileId(tilePsgcFor(pcode)))).toBe(true);
       }
     }
   });
@@ -183,6 +183,26 @@ describe("utilitiesByProvinceTileId", () => {
     expect(map.get(psgcToTileId(pcode))).toEqual(utilities);
     expect(utilities.length).toBeGreaterThan(1);
   });
+
+  it("maps NCR districts to Meralco at province level", () => {
+    const map = utilitiesByProvinceTileId();
+    for (const district of [
+      "1303900000",
+      "1307400000",
+      "1307500000",
+      "1307600000",
+    ]) {
+      expect(map.get(psgcToTileId(district))).toEqual(["meralco"]);
+    }
+  });
+
+  it("maps Sulu province to Suleco and Siaselco using the tile PSGC", () => {
+    const map = utilitiesByProvinceTileId();
+    const serving = map.get(psgcToTileId("0906600000"));
+    expect(serving).toEqual(expect.arrayContaining(["suleco", "siaselco"]));
+    expect(serving).toHaveLength(2);
+    expect(map.has(psgcToTileId("1906600000"))).toBe(false);
+  });
 });
 
 describe("utilitiesByMunicipalityTileId", () => {
@@ -207,6 +227,20 @@ describe("utilitiesByMunicipalityTileId", () => {
     const map = utilitiesByMunicipalityTileId();
     expect(map.get(psgcToTileId(pcode))).toEqual(utilities);
     expect(utilities.length).toBeGreaterThan(1);
+  });
+
+  it("normalizes Sulu municipalities to tile PSGCs", () => {
+    const byMunicipality = utilitiesByMunicipalityTileId();
+    expect(byMunicipality.get(psgcToTileId("0906601000"))).toEqual(["suleco"]);
+    expect(byMunicipality.get(psgcToTileId("0906612000"))).toEqual([
+      "siaselco",
+    ]);
+    const primary = utilityByMunicipalityTileId();
+    expect(primary.get(psgcToTileId("0906601000"))).toBe("suleco");
+    expect(primary.get(psgcToTileId("0906612000"))).toBe("siaselco");
+    const ids = allUtilityMunicipalityTileIds();
+    expect(ids).toContain(psgcToTileId("0906601000"));
+    expect(ids).not.toContain(psgcToTileId("1906601000"));
   });
 });
 
@@ -380,6 +414,46 @@ describe("resolveNationalUtilityIds", () => {
       resolveNationalUtilityIds({ adm3_psgc: 0 }, "barangay", undefined),
     ).toEqual([]);
   });
+
+  it("resolves NCR districts to Meralco at province level", () => {
+    for (const district of [
+      "1303900000",
+      "1307400000",
+      "1307500000",
+      "1307600000",
+    ]) {
+      expect(
+        resolveNationalUtilityIds(
+          { adm2_psgc: psgcToTileId(district) },
+          "province",
+          undefined,
+        ),
+      ).toEqual(["meralco"]);
+    }
+  });
+
+  it("resolves Sulu municipalities and province to Suleco and Siaselco", () => {
+    expect(
+      resolveNationalUtilityIds(
+        { adm3_psgc: psgcToTileId("0906601000") },
+        "city",
+        undefined,
+      ),
+    ).toEqual(["suleco"]);
+    expect(
+      resolveNationalUtilityIds(
+        { adm3_psgc: psgcToTileId("0906612000") },
+        "city",
+        undefined,
+      ),
+    ).toEqual(["siaselco"]);
+    const province = resolveNationalUtilityIds(
+      { adm2_psgc: psgcToTileId("0906600000") },
+      "province",
+      undefined,
+    );
+    expect(province).toEqual(expect.arrayContaining(["suleco", "siaselco"]));
+  });
 });
 
 describe("nationalFillColorExpression", () => {
@@ -484,6 +558,23 @@ describe("nationalFillColorExpression", () => {
     expect(
       countColor(expression, psgcToTileId(first.municipalities[0] ?? "")),
     ).toBe("#cbd5e1");
+  });
+
+  it("uses a quieter fallback for areas without a tracked utility", () => {
+    const uncovered = psgcToTileId("1130700000");
+    expect(
+      countColor(nationalFillColorExpression(undefined, false), uncovered),
+    ).toBe("#f1f5f9");
+    expect(
+      countColor(nationalFillColorExpression(undefined, true), uncovered),
+    ).toBe("#1e293b");
+    const tracked = psgcToTileId(first.municipalities[0] ?? "");
+    expect(
+      countColor(nationalFillColorExpression(undefined, false), tracked),
+    ).toBe("#cbd5e1");
+    expect(
+      countColor(nationalFillColorExpression(undefined, true), tracked),
+    ).toBe("#334155");
   });
 });
 

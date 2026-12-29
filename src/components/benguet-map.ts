@@ -1,6 +1,11 @@
 import type { FilterSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { env } from "../env";
-import { pcodeAtLevel, psgcToTileId } from "../lib/psgc.ts";
+import {
+  pcodeAtLevel,
+  provinceTilePcodes,
+  psgcToTileId,
+  tilePsgcFor,
+} from "../lib/psgc.ts";
 import { getUtility } from "../outages/utilities.ts";
 import { pmtilesUrl, registerPmtilesProtocol } from "./pmtiles-protocol";
 
@@ -73,7 +78,7 @@ export function boundsForUtility(
 ): [[number, number], [number, number]] {
   let box: [number, number, number, number] | null = null;
   for (const pcode of getUtility(utilityId)?.municipalities ?? []) {
-    const b = areaBounds?.[pcode];
+    const b = areaBounds?.[pcode] ?? areaBounds?.[tilePsgcFor(pcode)];
     if (!b || b.length < 4) continue;
     const [west, south, east, north] = b;
     box = box
@@ -101,23 +106,31 @@ export function utilityFilterForLevel(
   const municipalities = getUtility(utilityId)?.municipalities ?? [];
   if (level === "province") {
     const provinceTileIds = [
-      ...new Set(
-        municipalities
-          .map((pcode) => pcodeAtLevel(pcode, "province"))
-          .filter((pcode): pcode is string => pcode != null)
-          .map(psgcToTileId),
-      ),
+      ...new Set(municipalities.flatMap(provinceTilePcodes).map(psgcToTileId)),
     ];
     if (provinceTileIds.length === 0) {
       return ["==", ["get", "adm2_psgc"], -1];
     }
     return ["in", ["get", "adm2_psgc"], ["literal", provinceTileIds]];
   }
-  const muniTileIds = municipalities.map(psgcToTileId);
+  const muniTileIds = [
+    ...new Set(municipalities.map((p) => psgcToTileId(tilePsgcFor(p)))),
+  ];
   if (muniTileIds.length === 0) {
     return ["==", ["get", "adm3_psgc"], -1];
   }
-  return ["in", ["get", "adm3_psgc"], ["literal", muniTileIds]];
+  const byMuni: FilterSpecification = [
+    "in",
+    ["get", "adm3_psgc"],
+    ["literal", muniTileIds],
+  ];
+  // PH_Adm4_BgySubMuns also contains Manila's 14 SubMun district polygons
+  // overlapping its barangays; exclude them so barangay hover/click hits the
+  // barangay itself instead of the surrounding district (e.g. Sampaloc).
+  if (level === "barangay") {
+    return ["all", byMuni, ["!=", ["get", "geo_level"], "SubMun"]];
+  }
+  return byMuni;
 }
 
 export function addBenguetSource(map: MapLibreMap) {

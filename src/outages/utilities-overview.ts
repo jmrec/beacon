@@ -1,3 +1,4 @@
+import { tilePsgcFor } from "../lib/psgc.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
@@ -76,7 +77,7 @@ export function centerForUtility(
   let east = Number.NEGATIVE_INFINITY;
   let north = Number.NEGATIVE_INFINITY;
   for (const pcode of municipalities) {
-    const box = bounds[pcode];
+    const box = bounds[pcode] ?? bounds[tilePsgcFor(pcode)];
     if (!box) continue;
     west = Math.min(west, box[0]);
     south = Math.min(south, box[1]);

@@ -1,6 +1,6 @@
 import geoTestFixture from "../data/geo-test-fixture.json";
 import { env } from "../env.ts";
-import { pcodeAtLevel } from "../lib/psgc.ts";
+import { pcodeAtLevel, tilePsgcFor } from "../lib/psgc.ts";
 import { getUtility } from "./utilities.ts";
 
 export interface AreaCentroid {
@@ -381,8 +381,12 @@ export function getUtilityGeoData(utilityId: string): UtilityGeoData {
     ...provinceCodes,
   ]);
   for (const pcode of boundPcodes) {
-    const box = allBounds[pcode];
-    if (box) bounds[pcode] = box;
+    const tilePcode = tilePsgcFor(pcode);
+    const box = allBounds[pcode] ?? allBounds[tilePcode];
+    if (box) {
+      bounds[pcode] = box;
+      bounds[tilePcode] = box;
+    }
   }
 
   const cityNames: Record<string, string> = {};

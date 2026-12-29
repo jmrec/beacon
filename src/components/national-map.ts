@@ -1,6 +1,7 @@
 import type { Feature, FeatureCollection, Point } from "geojson";
 import type { DataDrivenPropertyValueSpecification } from "maplibre-gl";
-import { pcodeAtLevel, psgcToTileId } from "../lib/psgc.ts";
+import { provinceTilePcodes, psgcToTileId, tilePsgcFor } from "../lib/psgc.ts";
+
 import type { UtilityConfig } from "../outages/utilities.ts";
 import { listActiveUtilities } from "../outages/utilities.ts";
 import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
@@ -15,7 +16,7 @@ export function utilitiesByMunicipalityTileId(
   const byTile = new Map<number, string[]>();
   for (const utility of utilities) {
     for (const pcode of utility.municipalities) {
-      const tileId = psgcToTileId(pcode);
+      const tileId = psgcToTileId(tilePsgcFor(pcode));
       const serving = byTile.get(tileId);
       if (!serving) byTile.set(tileId, [utility.id]);
       else if (!serving.includes(utility.id)) serving.push(utility.id);
@@ -31,12 +32,12 @@ export function utilitiesByProvinceTileId(
   const byTile = new Map<number, string[]>();
   for (const utility of utilities) {
     for (const pcode of utility.municipalities) {
-      const province = pcodeAtLevel(pcode, "province");
-      if (!province) continue;
-      const tileId = psgcToTileId(province);
-      const serving = byTile.get(tileId);
-      if (!serving) byTile.set(tileId, [utility.id]);
-      else if (!serving.includes(utility.id)) serving.push(utility.id);
+      for (const province of provinceTilePcodes(pcode)) {
+        const tileId = psgcToTileId(province);
+        const serving = byTile.get(tileId);
+        if (!serving) byTile.set(tileId, [utility.id]);
+        else if (!serving.includes(utility.id)) serving.push(utility.id);
+      }
     }
   }
   return byTile;
@@ -49,7 +50,7 @@ export function utilityByMunicipalityTileId(
   const byTile = new Map<number, string>();
   for (const utility of utilities) {
     for (const pcode of utility.municipalities) {
-      const tileId = psgcToTileId(pcode);
+      const tileId = psgcToTileId(tilePsgcFor(pcode));
       if (!byTile.has(tileId)) byTile.set(tileId, utility.id);
     }
   }
@@ -91,7 +92,7 @@ export function allUtilityMunicipalityTileIds(
   const ids = new Set<number>();
   for (const utility of utilities) {
     for (const pcode of utility.municipalities) {
-      ids.add(psgcToTileId(pcode));
+      ids.add(psgcToTileId(tilePsgcFor(pcode)));
     }
   }
   return [...ids];
@@ -139,7 +140,7 @@ export function nationalFillColorExpression(
     "match",
     ["get", province ? "adm2_psgc" : "adm3_psgc"],
     ...pairs,
-    fillColor(0, dark),
+    dark ? "#1e293b" : "#f1f5f9",
   ] as unknown as DataDrivenPropertyValueSpecification<string>;
 }
 

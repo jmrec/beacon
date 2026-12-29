@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { tilePsgcFor } from "../lib/psgc.ts";
 import { getUtilityGeoData } from "../outages/geo-bundle.ts";
 import { getUtility } from "../outages/utilities.ts";
 import {
@@ -56,6 +57,15 @@ describe("benguet-map", () => {
     );
   });
 
+  it("looks up bounds for tile-normalized Sulu PSGCs", () => {
+    expect(
+      boundsForUtility("suleco", { "0906601000": [120, 5, 121, 6] }),
+    ).toEqual([
+      [120, 5],
+      [121, 6],
+    ]);
+  });
+
   it("unlocks the whole Philippines", () => {
     expect(PHILIPPINES_BOUNDS).toEqual([
       [116.5, 4.5],
@@ -69,13 +79,16 @@ describe("benguet-map", () => {
       1401108000, 1401109000, 1401110000, 1401111000, 1401112000, 1401113000,
       1401114000, 1430300000,
     ];
-    for (const level of ["barangay", "city"] as const) {
-      expect(utilityFilterForLevel("beneco", level)).toEqual([
-        "in",
-        ["get", "adm3_psgc"],
-        ["literal", expectedBeneco],
-      ]);
-    }
+    expect(utilityFilterForLevel("beneco", "city")).toEqual([
+      "in",
+      ["get", "adm3_psgc"],
+      ["literal", expectedBeneco],
+    ]);
+    expect(utilityFilterForLevel("beneco", "barangay")).toEqual([
+      "all",
+      ["in", ["get", "adm3_psgc"], ["literal", expectedBeneco]],
+      ["!=", ["get", "geo_level"], "SubMun"],
+    ]);
     const aleco = getUtility("aleco")?.municipalities ?? [];
     expect(utilityFilterForLevel("aleco", "city")).toEqual([
       "in",
@@ -88,12 +101,41 @@ describe("benguet-map", () => {
     expect(utilityFilterForLevel("beneco", "province")).toEqual([
       "in",
       ["get", "adm2_psgc"],
-      ["literal", [1401100000]],
+      ["literal", [1401100000, 1430300000]],
     ]);
     expect(utilityFilterForLevel("aleco", "province")).toEqual([
       "in",
       ["get", "adm2_psgc"],
       ["literal", [500500000]],
+    ]);
+  });
+
+  it("includes NCR districts for Meralco at province level", () => {
+    const filter = utilityFilterForLevel("meralco", "province");
+    const literal = (filter as unknown as unknown[])[2] as [string, number[]];
+    const ids = literal[1];
+    for (const district of [1303900000, 1307400000, 1307500000, 1307600000]) {
+      expect(ids).toContain(district);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("uses tile-normalized Sulu PSGCs for city and barangay filters", () => {
+    const suleco = getUtility("suleco")?.municipalities ?? [];
+    const expected = suleco.map((pcode) => Number(tilePsgcFor(pcode)));
+    expect(expected.length).toBeGreaterThan(0);
+    expect(
+      expected.every((id) => String(id).padStart(10, "0").startsWith("09066")),
+    ).toBe(true);
+    expect(utilityFilterForLevel("suleco", "city")).toEqual([
+      "in",
+      ["get", "adm3_psgc"],
+      ["literal", expected],
+    ]);
+    expect(utilityFilterForLevel("suleco", "barangay")).toEqual([
+      "all",
+      ["in", ["get", "adm3_psgc"], ["literal", expected]],
+      ["!=", ["get", "geo_level"], "SubMun"],
     ]);
   });
 

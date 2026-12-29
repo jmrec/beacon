@@ -66,6 +66,49 @@ export function pcodeAtLevel(
   );
 }
 
+const NCR_DISTRICTS: Record<string, string> = {
+  "13806": "1303900000", // Manila (and its SubMun districts)
+  "13805": "1307400000", // Mandaluyong
+  "13807": "1307400000", // Marikina
+  "13812": "1307400000", // Pasig
+  "13813": "1307400000", // Quezon City
+  "13814": "1307400000", // San Juan
+  "13801": "1307500000", // Caloocan
+  "13804": "1307500000", // Malabon
+  "13809": "1307500000", // Navotas
+  "13816": "1307500000", // Valenzuela
+  "13802": "1307600000", // Las Pinas
+  "13803": "1307600000", // Makati
+  "13808": "1307600000", // Muntinlupa
+  "13810": "1307600000", // Paranaque
+  "13811": "1307600000", // Pasay
+  "13815": "1307600000", // Taguig
+  "13817": "1307600000", // Pateros
+};
+
+export function tilePsgcFor(code: string): string {
+  if (/^19066\d{5}$/.test(code)) return `09066${code.slice(5)}`;
+  return code;
+}
+
+export function provinceTilePcodes(muniPcode: string): string[] {
+  const normalized = normalizeLegacyPcode(muniPcode);
+  if (!normalized || !isPsgc(normalized)) return [];
+  const district = NCR_DISTRICTS[normalized.slice(0, 5)];
+  if (district) return [district];
+  const province = pcodeAtLevel(normalized, "province");
+  if (!province) return [];
+  const cityPcode = pcodeAtLevel(normalized, "city") ?? normalized;
+  if (HUC_PROVINCE[normalized.slice(0, 5)]) {
+    const tileProvince = tilePsgcFor(province);
+    const tileCity = tilePsgcFor(cityPcode);
+    return tileProvince === tileCity
+      ? [tileProvince]
+      : [tileProvince, tileCity];
+  }
+  return [tilePsgcFor(province)];
+}
+
 export function psgcToTileId(code: string): number {
   return Number(code);
 }

@@ -4,8 +4,10 @@ import {
   isPsgc,
   normalizeLegacyPcode,
   pcodeAtLevel,
+  provinceTilePcodes,
   psgcToTileId,
   tileIdToPsgc,
+  tilePsgcFor,
 } from "./psgc.ts";
 
 describe("PSGC helpers", () => {
@@ -54,6 +56,63 @@ describe("PSGC helpers", () => {
     expect(pcodeAtLevel("0731300000", "city")).toBe("0731300000");
     expect(pcodeAtLevel("0731300000", "province")).toBe("0702200000");
     expect(pcodeAtLevel("bad", "barangay")).toBeUndefined();
+  });
+
+  it("normalizes Sulu codes to the Region IX tile prefix", () => {
+    expect(tilePsgcFor("1906600000")).toBe("0906600000");
+    expect(tilePsgcFor("1906612000")).toBe("0906612000");
+    expect(tilePsgcFor("1401100000")).toBe("1401100000");
+    expect(tilePsgcFor("not-a-pcode")).toBe("not-a-pcode");
+  });
+
+  it("maps NCR cities and Pateros to their district adm2 codes", () => {
+    expect(provinceTilePcodes("1380600000")).toEqual(["1303900000"]);
+    for (const code of [
+      "1380500000",
+      "1380700000",
+      "1381200000",
+      "1381300000",
+      "1381400000",
+    ]) {
+      expect(provinceTilePcodes(code)).toEqual(["1307400000"]);
+    }
+    for (const code of [
+      "1380100000",
+      "1380400000",
+      "1380900000",
+      "1381600000",
+    ]) {
+      expect(provinceTilePcodes(code)).toEqual(["1307500000"]);
+    }
+    for (const code of [
+      "1380200000",
+      "1380300000",
+      "1380800000",
+      "1381000000",
+      "1381100000",
+      "1381500000",
+      "1381701000",
+    ]) {
+      expect(provinceTilePcodes(code)).toEqual(["1307600000"]);
+    }
+  });
+
+  it("returns parent and HUC polygons for highly urbanized cities", () => {
+    expect(provinceTilePcodes("1430300000")).toEqual([
+      "1401100000",
+      "1430300000",
+    ]);
+    expect(provinceTilePcodes("0730600000")).toEqual([
+      "0702200000",
+      "0730600000",
+    ]);
+  });
+
+  it("returns tile province codes for Sulu and regular municipalities", () => {
+    expect(provinceTilePcodes("1906601000")).toEqual(["0906600000"]);
+    expect(provinceTilePcodes("1401103000")).toEqual(["1401100000"]);
+    expect(provinceTilePcodes("1401101001")).toEqual(["1401100000"]);
+    expect(provinceTilePcodes("bad")).toEqual([]);
   });
 
   it("converts between PSGC strings and numeric tile ids", () => {
