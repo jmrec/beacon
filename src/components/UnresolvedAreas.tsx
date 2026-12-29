@@ -10,7 +10,7 @@ interface UnresolvedEntry {
   areas: string[];
 }
 
-function collect(
+export function collect(
   overlay: readonly AreaOverlayOutage[],
   feed: OutageFeed,
 ): UnresolvedEntry[] {
@@ -22,12 +22,25 @@ function collect(
   );
   return overlay
     .filter((o) => o.unresolved.length > 0)
-    .map((o) => ({
-      key: o.key,
-      feeder: byKey.get(o.key)?.feeder ?? "Unknown feeder",
-      state: o.ongoing ? "Ongoing" : "Restored",
-      areas: o.unresolved,
-    }));
+    .map((o) => {
+      // Overlay keys are utility-prefixed for non-BENECO utilities; feed keys
+      // are kind:id, so look up by the outage's kind and id instead.
+      const outage = byKey.get(`${o.kind}:${o.outageId}`);
+      const feeder = outage
+        ? outage.feeder.trim() || "Advisory"
+        : "Unknown feeder";
+      const state = o.ongoing
+        ? "Ongoing"
+        : o.scheduled
+          ? "Scheduled"
+          : "Restored";
+      return {
+        key: o.key,
+        feeder,
+        state,
+        areas: o.unresolved,
+      };
+    });
 }
 
 export default function UnresolvedAreas({

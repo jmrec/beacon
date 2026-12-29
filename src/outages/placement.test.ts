@@ -7,7 +7,7 @@ import type {
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { FeederBarangayPair } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
-import { buildReference } from "./areas/reach.ts";
+import { buildReference, buildUtilityReference } from "./areas/reach.ts";
 import { gateAiResolution, placeAdvisories } from "./placement.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 
@@ -368,6 +368,64 @@ describe("placeAdvisories with gated AI answers", () => {
       { name: "Irisan", confidence: "medium" },
     ]);
     expect(outage.unresolved).toEqual(["Qqq Heights", "Maybe Town"]);
+  });
+
+  it("keeps partial rules matches for a feederless utility", async () => {
+    const utilityReference = buildUtilityReference("aleco");
+    const area = "Camalig: Anoling, Zzyzx Heights";
+    const adv = advisory({
+      utilityId: "aleco",
+      feeder: null,
+      feederRaw: "",
+      area,
+    });
+    await store.upsertAdvisories([adv]);
+
+    const [outage] = await placeAdvisories(
+      store,
+      utilityReference,
+      [],
+      [{ advisory: adv, flags }],
+    );
+
+    expect(outage.placedBy).toBe("rules");
+    expect(outage.unresolved).toEqual(["Zzyzx Heights"]);
+    const placed = outage.municipalities.flatMap((m) =>
+      m.scope.kind === "included" ? m.scope.barangays : [],
+    );
+    expect(placed.map((b) => b.pcode)).toEqual(["0500502001"]);
+  });
+
+  it("places a bare municipality advisory for a feederless utility", async () => {
+    const utilityReference = buildUtilityReference("aleco");
+    const adv = advisory({
+      utilityId: "aleco",
+      feeder: null,
+      feederRaw: "",
+      area: "Camalig",
+    });
+    await store.upsertAdvisories([adv]);
+
+    const [outage] = await placeAdvisories(
+      store,
+      utilityReference,
+      [],
+      [{ advisory: adv, flags }],
+    );
+
+    expect(outage).toMatchObject({
+      placedBy: "rules",
+      unresolved: [],
+      municipalities: [
+        {
+          id: 500502000,
+          name: "Camalig",
+          pcode: "0500502000",
+          confidence: "high",
+          scope: { kind: "partial" },
+        },
+      ],
+    });
   });
 
   it("still places rules-matched barangays when the AI answer is low confidence", async () => {

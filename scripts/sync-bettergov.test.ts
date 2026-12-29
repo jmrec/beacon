@@ -103,6 +103,31 @@ describe("buildGazetteer", () => {
     });
   });
 
+  it("repairs mojibake area names in provinces, cities, and barangays", () => {
+    expect(
+      buildProvinces([
+        { code: "0500500000", area_name: "PeÃ±afrancia" },
+      ]),
+    ).toEqual({ "0500500000": "Peñafrancia" });
+
+    const gg = buildGazetteer({
+      municipalities: [{ code: "0500503000", area_name: "City of BiÃ±an" }],
+      barangays: [{ code: "0500503002", area_name: "BaÃ±ag" }],
+      provinces: [{ code: "0500500000", area_name: "Laguna" }],
+      syncedAt: "2026-12-28T00:00:00.000Z",
+      tileCities: [],
+    });
+    expect(gg.cities).toEqual({ "0500503000": "City of Biñan" });
+    expect(gg.barangays).toEqual([
+      {
+        pcode: "0500503002",
+        barangay: "Bañag",
+        cityPcode: "0500503000",
+        city: "City of Biñan",
+      },
+    ]);
+  });
+
   it("includes provinces and matched municipalities/HUCs in the gazetteer", () => {
     const gg = buildGazetteer({
       barangays,

@@ -166,6 +166,44 @@ describe("loadPsgcGazetteer", () => {
     ).toBeNull();
   });
 
+  it("repairs mojibake in province, city, and barangay names", async () => {
+    const payload = {
+      psgcVersion: "Q2_2024",
+      provinces: { "0500500000": "PeÃ±afrancia" },
+      cities: { "0500503000": "City of BiÃ±an" },
+      barangays: [
+        {
+          pcode: "0500503002",
+          barangay: "BaÃ±ag",
+          cityPcode: "0500503000",
+          city: "City of BiÃ±an",
+        },
+        ["0500503003", "Santo NiÃ±o"],
+      ],
+    };
+    await loadPsgcGazetteer(
+      "https://example.test/mojibake",
+      vi.fn(async () => Response.json(payload)) as never,
+    );
+    const gazetteer = getPsgcGazetteer();
+    expect(gazetteer.provinces).toEqual({ "0500500000": "Peñafrancia" });
+    expect(gazetteer.cities).toEqual({ "0500503000": "City of Biñan" });
+    expect(gazetteer.barangays).toEqual([
+      {
+        pcode: "0500503002",
+        barangay: "Bañag",
+        cityPcode: "0500503000",
+        city: "City of Biñan",
+      },
+      {
+        pcode: "0500503003",
+        barangay: "Santo Niño",
+        cityPcode: "0500503000",
+        city: "City of Biñan",
+      },
+    ]);
+  });
+
   it("falls back to the offline fixture in tests", async () => {
     const fixture = await loadPsgcGazetteer("https://example.test/bundle");
     expect(fixture?.psgcVersion).toBe("Q2_2024");

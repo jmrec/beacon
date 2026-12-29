@@ -162,9 +162,31 @@ export async function placeAdvisories(
       }
       fallbackUnresolved = [...new Set([...merged.unresolved, ...held])];
     }
+    const feederPairs = pairsByFeeder.get(advisory.feeder ?? "") ?? [];
+    if (
+      reference.mappedFeeders.size === 0 &&
+      match &&
+      match.resolution.municipalities.length > 0
+    ) {
+      return fromResolution(
+        advisory,
+        {
+          municipalities: match.resolution.municipalities,
+          unresolved: [
+            ...new Set([
+              ...match.resolution.unresolved,
+              ...match.unexplained,
+              ...fallbackUnresolved,
+            ]),
+          ],
+        },
+        flags,
+        "rules",
+      );
+    }
     return toOutcome(
       advisory,
-      pairsByFeeder.get(advisory.feeder ?? "") ?? [],
+      feederPairs,
       reference.crosswalk,
       flags,
       fallbackUnresolved,

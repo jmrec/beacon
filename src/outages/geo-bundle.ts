@@ -1,5 +1,6 @@
 import geoTestFixture from "../data/geo-test-fixture.json";
 import { env } from "../env.ts";
+import { repairMojibake } from "../lib/mojibake.ts";
 import { pcodeAtLevel, tilePsgcFor } from "../lib/psgc.ts";
 import { getUtility } from "./utilities.ts";
 
@@ -111,7 +112,7 @@ function parseStringRecord(value: unknown): Record<string, string> | null {
   const result: Record<string, string> = {};
   for (const [key, entry] of Object.entries(value)) {
     if (typeof entry !== "string") return null;
-    result[key] = entry;
+    result[key] = repairMojibake(entry);
   }
   return result;
 }
@@ -142,7 +143,12 @@ function parseGazetteer(raw: unknown): PsgcGazetteer | null {
       const cityPcode = pcodeAtLevel(pcode, "city");
       const city = cityPcode ? cities?.[cityPcode] : undefined;
       if (!cityPcode || !city) return null;
-      barangays.push({ pcode, barangay: item[1], cityPcode, city });
+      barangays.push({
+        pcode,
+        barangay: repairMojibake(item[1]),
+        cityPcode,
+        city,
+      });
       continue;
     }
     if (!isRecord(item)) return null;
@@ -156,9 +162,9 @@ function parseGazetteer(raw: unknown): PsgcGazetteer | null {
     }
     barangays.push({
       pcode: item.pcode,
-      barangay: item.barangay,
+      barangay: repairMojibake(item.barangay),
       cityPcode: item.cityPcode,
-      city: item.city,
+      city: repairMojibake(item.city),
     });
   }
   return {

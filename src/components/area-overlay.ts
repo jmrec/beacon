@@ -119,6 +119,13 @@ export function tallyColor(tally: PcodeTally): string | null {
   return null;
 }
 
+export function tallyStrokeColor(tally: PcodeTally): string | null {
+  if (tally.ongoing > 0) return "#991b1b";
+  if (tally.scheduled > 0) return "#1d4ed8";
+  if (tally.resolvedRecently > 0) return "#15803d";
+  return null;
+}
+
 const GREEN = "#22c55e";
 
 const BLUE_SHADES = ["#60a5fa", "#3b82f6", "#2563eb", "#0b4fd9"];

@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { Map as MapIcon, Scan } from "lucide-react";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { repairMojibake } from "#/lib/mojibake.ts";
 import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { AreaStat, OutageAnalytics } from "#/outages/analytics.ts";
 import { getUtility } from "#/outages/utilities.ts";
@@ -70,20 +71,22 @@ function pickOf(
     return {
       level,
       pcode: pcodeOf(props, "adm4_psgc") ?? "",
-      name: props.adm4_en != null ? String(props.adm4_en) : "",
-      place:
+      name: repairMojibake(props.adm4_en != null ? String(props.adm4_en) : ""),
+      place: repairMojibake(
         cityNameFor(cityPcode, cityNames) ??
-        (props.adm3_en != null ? String(props.adm3_en) : ""),
+          (props.adm3_en != null ? String(props.adm3_en) : ""),
+      ),
     };
   }
   const provincePcode = pcodeOf(props, "adm2_psgc");
   return {
     level,
     pcode: pcodeOf(props, "adm3_psgc") ?? "",
-    name: props.adm3_en != null ? String(props.adm3_en) : "",
-    place:
+    name: repairMojibake(props.adm3_en != null ? String(props.adm3_en) : ""),
+    place: repairMojibake(
       provinceNameFor(provincePcode, provinceNames) ??
-      (props.adm2_en != null ? String(props.adm2_en) : ""),
+        (props.adm2_en != null ? String(props.adm2_en) : ""),
+    ),
   };
 }
 

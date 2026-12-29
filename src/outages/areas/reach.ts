@@ -1,3 +1,4 @@
+import { pcodeAtLevel } from "../../lib/psgc.ts";
 import type { BarangayScope } from "../../resolver/area-types.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
@@ -10,6 +11,7 @@ import { getGeoBundleVersion, getPsgcGazetteer } from "../geo-bundle.ts";
 import type { PairSet } from "../store/types.ts";
 import { DEFAULT_UTILITY_ID, getUtility } from "../utilities.ts";
 import { AreaMatcher, type MatchResult } from "./matcher.ts";
+import { normalizePlace } from "./text.ts";
 
 export interface ServedBarangay {
   id: number;
@@ -198,11 +200,31 @@ export function reachOf(
   const match = matchAdvisory(reference, advisory);
   if (!match?.complete) return { kind: "unclear" };
   for (const municipality of match.resolution.municipalities) {
-    if (municipality.scope.kind !== "included") continue;
-    const hit = municipality.scope.barangays.find(
-      (b) => b.pcode !== undefined && b.pcode === barangay.pcode,
-    );
-    if (hit) return { kind: "named", scope: hit.scope };
+    const scope = municipality.scope;
+    if (scope.kind === "included") {
+      const hit = scope.barangays.find(
+        (b) => b.pcode !== undefined && b.pcode === barangay.pcode,
+      );
+      if (hit) return { kind: "named", scope: hit.scope };
+      continue;
+    }
+    const inMunicipality =
+      municipality.pcode && barangay.pcode
+        ? municipality.pcode === pcodeAtLevel(barangay.pcode, "city")
+        : normalizePlace(municipality.name) ===
+          normalizePlace(barangay.municipality);
+    if (!inMunicipality) continue;
+    if ("barangays" in scope) {
+      const excluded = scope.barangays.some(
+        (b) => b.pcode !== undefined && b.pcode === barangay.pcode,
+      );
+      return excluded
+        ? { kind: "elsewhere" }
+        : { kind: "named", scope: { kind: "whole" } };
+    }
+    return scope.kind === "whole"
+      ? { kind: "named", scope: { kind: "whole" } }
+      : { kind: "unclear" };
   }
   return { kind: "elsewhere" };
 }

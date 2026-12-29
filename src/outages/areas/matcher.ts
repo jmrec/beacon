@@ -270,6 +270,8 @@ export class AreaMatcher {
       .replace(/;\s*,/g, ";")
       .replace(/,\s*\(/g, " (")
       .trim();
+    const bare = this.matchBareMunicipality(text);
+    if (bare) return bare;
     const unexplained: string[] = [];
     const outside: string[] = [];
     const hits: Hit[] = [];
@@ -283,6 +285,33 @@ export class AreaMatcher {
       this.matchStructured(text, input.feeder, hits, unexplained, outside);
     }
     return this.assemble(hits, unexplained, outside);
+  }
+
+  private matchBareMunicipality(text: string): MatchResult | null {
+    if (
+      /[:;,]/.test(text) ||
+      /\s+-\s+/.test(text) ||
+      /\s+and\s+/i.test(text) ||
+      /[()]/.test(text)
+    ) {
+      return null;
+    }
+    const item = parseItem(text);
+    const key = normalizePlace(item.name);
+    if (!this.byMunicipality.has(key)) return null;
+    const cityPcode = this.cityPcodes.get(key);
+    const municipality: MunicipalityAffect = {
+      id: cityPcode ? numericId(cityPcode) : 0,
+      name: this.municipalityNames.get(key) ?? key,
+      pcode: cityPcode,
+      confidence: "high",
+      scope: { kind: item.modifier === "whole" ? "whole" : "partial" },
+    };
+    return {
+      resolution: { municipalities: [municipality], unresolved: [] },
+      unexplained: [],
+      complete: true,
+    };
   }
 
   private splitDash(text: string) {

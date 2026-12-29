@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import utilitiesJson from "../src/data/utilities.json" with { type: "json" };
 import tiles from "../src/outages/crosswalk/tile-barangays.json" with { type: "json" };
+import { repairMojibake } from "../src/lib/mojibake.ts";
 import { areaLevelOfPsgc, pcodeAtLevel } from "../src/lib/psgc.ts";
 
 const PAGE_SIZE = 1000;
@@ -70,11 +71,11 @@ export function withProvinceCityNames(
 ): BetterGovArea[] {
   const knownCodes = new Set(municipalities.map((item) => item.code));
   const cityNames = new Map<string, string>(
-    tileCities.map((tile) => [tile.cityPcode, tile.city]),
+    tileCities.map((tile) => [tile.cityPcode, repairMojibake(tile.city)]),
   );
   for (const item of provinces) {
     if (areaLevelOfPsgc(item.code) === "city" && !cityNames.has(item.code)) {
-      cityNames.set(item.code, item.area_name.trim());
+      cityNames.set(item.code, repairMojibake(item.area_name).trim());
     }
   }
   return [
@@ -91,10 +92,14 @@ export function buildCityNames(
 ): Record<string, string> {
   const byPcode = new Map<string, string>();
   for (const row of tileCities) {
-    if (!byPcode.has(row.cityPcode)) byPcode.set(row.cityPcode, row.city);
+    if (!byPcode.has(row.cityPcode)) {
+      byPcode.set(row.cityPcode, repairMojibake(row.city));
+    }
   }
   for (const row of barangays) {
-    if (!byPcode.has(row.cityPcode)) byPcode.set(row.cityPcode, row.city);
+    if (!byPcode.has(row.cityPcode)) {
+      byPcode.set(row.cityPcode, repairMojibake(row.city));
+    }
   }
   return Object.fromEntries(
     [...byPcode.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -107,7 +112,7 @@ export function buildProvinces(
   const byCode = new Map<string, string>();
   for (const item of areas) {
     if (areaLevelOfPsgc(item.code) !== "province") continue;
-    const name = item.area_name.trim();
+    const name = repairMojibake(item.area_name).trim();
     if (name) byCode.set(item.code, name);
   }
   return Object.fromEntries(
@@ -136,7 +141,7 @@ export function buildGazetteer({
   const cityByPcode = new Map(
     municipalities.map((municipality) => [
       municipality.code,
-      municipality.area_name.trim(),
+      repairMojibake(municipality.area_name).trim(),
     ]),
   );
   const byPcode = new Map<string, GazetteerEntry>();
@@ -145,7 +150,7 @@ export function buildGazetteer({
     if (!cityPcode) continue;
     if (allowed && !allowed.has(cityPcode)) continue;
     const city = cityByPcode.get(cityPcode);
-    const barangay = area.area_name.trim();
+    const barangay = repairMojibake(area.area_name).trim();
     if (!city || !barangay) continue;
     byPcode.set(area.code, {
       pcode: area.code,
@@ -161,7 +166,9 @@ export function buildGazetteer({
   for (const municipality of municipalities) {
     if (allowed && !allowed.has(municipality.code)) continue;
     if (!(municipality.code in cityMap)) {
-      cityMap[municipality.code] = municipality.area_name.trim();
+      cityMap[municipality.code] = repairMojibake(
+        municipality.area_name,
+      ).trim();
     }
   }
   const cities = Object.fromEntries(

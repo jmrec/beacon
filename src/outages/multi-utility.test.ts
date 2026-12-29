@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseBrownoutbaHtml } from "../providers/brownoutba/parser.ts";
 import type { Advisory } from "./advisory/types.ts";
-import { buildUtilityReference, matchAdvisory } from "./areas/reach.ts";
+import {
+  buildUtilityReference,
+  matchAdvisory,
+  reachOf,
+} from "./areas/reach.ts";
 import { OverlayService } from "./overlay.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
@@ -63,6 +67,49 @@ describe("ALECO gazetteer-backed reference", () => {
         : [],
     );
     expect(pcodes.sort()).toEqual(["0500503002", "0500503003"]);
+  });
+
+  it("treats bare municipality advisories as unclear and whole as named", async () => {
+    const reference = buildUtilityReference("aleco");
+    const camalig = reference.barangays.find((b) => b.pcode === "0500502001");
+    const daraga = reference.barangays.find((b) => b.pcode === "0500503002");
+    if (!camalig || !daraga) throw new Error("fixture barangays missing");
+
+    const bare = alecoAdvisory({ area: "Camalig" });
+    expect(reachOf(reference, bare, camalig)).toEqual({ kind: "unclear" });
+    expect(reachOf(reference, bare, daraga)).toEqual({ kind: "elsewhere" });
+
+    const whole = alecoAdvisory({ area: "Whole of Camalig" });
+    expect(reachOf(reference, whole, camalig)).toEqual({
+      kind: "named",
+      scope: { kind: "whole" },
+    });
+    expect(reachOf(reference, whole, daraga)).toEqual({ kind: "elsewhere" });
+
+    const store = new InMemoryOutageStore();
+    const ongoing = alecoAdvisory({
+      kind: "unscheduled",
+      state: "ongoing",
+      area: "Camalig",
+      endsAt: null,
+    });
+    await store.upsertAdvisories([ongoing]);
+    const uptime = new UptimeService({ store, clock });
+
+    const camaligUptime = await uptime.getBarangayUptime(
+      "24h",
+      "0500502001",
+      "aleco",
+    );
+    expect(camaligUptime?.notices).toHaveLength(1);
+    expect(camaligUptime?.notices[0].reach).toEqual({ kind: "unclear" });
+
+    const daragaUptime = await uptime.getBarangayUptime(
+      "24h",
+      "0500503002",
+      "aleco",
+    );
+    expect(daragaUptime?.notices).toEqual([]);
   });
 
   it("serves ALECO barangays and an empty feeder report", async () => {

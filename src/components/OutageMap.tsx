@@ -19,6 +19,7 @@ import type {
   Map as MapLibreMap,
 } from "maplibre-gl";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { repairMojibake } from "#/lib/mojibake.ts";
 import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
@@ -33,6 +34,7 @@ import {
   aggregateOverlay,
   type CountMap,
   tallyColor,
+  tallyStrokeColor,
 } from "./area-overlay";
 import {
   type AdminLevel,
@@ -112,6 +114,8 @@ const MAP_ID = {
   boundaryFill: (level: AdminLevel) => `${level}-boundary-fill`,
   boundaryOutline: (level: AdminLevel) => `${level}-boundary-outline`,
   outageFill: (level: AdminLevel) => `${level}-area-fill`,
+  outageHalo: (level: AdminLevel) => `${level}-area-halo`,
+  outageOutline: (level: AdminLevel) => `${level}-area-outline`,
   selectOutline: (level: AdminLevel) => `${level}-select-outline`,
   selectHalo: (level: AdminLevel) => `${level}-select-halo`,
   selectShadow: (level: AdminLevel) => `${level}-select-shadow`,
@@ -133,6 +137,8 @@ const CUSTOM_LAYER_IDS = new Set([
     MAP_ID.boundaryFill(level.id),
     MAP_ID.boundaryOutline(level.id),
     MAP_ID.outageFill(level.id),
+    MAP_ID.outageHalo(level.id),
+    MAP_ID.outageOutline(level.id),
     MAP_ID.selectOutline(level.id),
     MAP_ID.selectHalo(level.id),
     MAP_ID.selectShadow(level.id),
@@ -150,9 +156,9 @@ const CUSTOM_LAYER_IDS = new Set([
 ]);
 
 const OVERLAY_OPACITY: Record<AdminLevel, number> = {
-  province: 0.35,
-  city: 0.45,
-  barangay: 0.4,
+  province: 0.45,
+  city: 0.55,
+  barangay: 0.52,
 };
 
 const INITIAL_ZOOM = 12;
@@ -500,23 +506,23 @@ function cityLabel(
   props: Record<string, unknown>,
   cityNames?: Record<string, string>,
 ) {
-  return (
+  const label =
     cityNameFor(pcodeOf(props, "adm3_psgc"), cityNames) ??
-    (props.adm3_en != null ? String(props.adm3_en) : undefined)
-  );
+    (props.adm3_en != null ? String(props.adm3_en) : undefined);
+  return label == null ? undefined : repairMojibake(label);
 }
 
 function provinceLabel(
   props: Record<string, unknown>,
   provinceNames?: Record<string, string>,
 ) {
-  return (
+  const label =
     provinceNameFor(pcodeOf(props, "adm2_psgc"), provinceNames) ??
-    (props.adm2_en != null ? String(props.adm2_en) : undefined)
-  );
+    (props.adm2_en != null ? String(props.adm2_en) : undefined);
+  return label == null ? undefined : repairMojibake(label);
 }
 
-function tooltipLabels(
+export function tooltipLabels(
   props: Record<string, unknown>,
   cityNames?: Record<string, string>,
   provinceNames?: Record<string, string>,
@@ -525,20 +531,27 @@ function tooltipLabels(
     const city = cityLabel(props, cityNames);
     const province = provinceLabel(props, provinceNames);
     return {
-      primary: props.adm4_en != null ? String(props.adm4_en) : "",
+      primary: repairMojibake(
+        props.adm4_en != null ? String(props.adm4_en) : "",
+      ),
       secondary: [city, province].filter(Boolean).join(", "),
       tertiary: "",
     };
   }
   if ("adm3_en" in props || "adm3_psgc" in props) {
     return {
-      primary: props.adm3_en != null ? String(props.adm3_en) : "",
+      primary: repairMojibake(
+        props.adm3_en != null ? String(props.adm3_en) : "",
+      ),
       secondary: provinceLabel(props, provinceNames) ?? "",
       tertiary: "",
     };
   }
   return {
-    primary: String(props.adm2_en ?? provinceLabel(props, provinceNames) ?? ""),
+    primary:
+      props.adm2_en != null
+        ? repairMojibake(String(props.adm2_en))
+        : (provinceLabel(props, provinceNames) ?? ""),
     secondary: "",
     tertiary: "",
   };
@@ -627,6 +640,22 @@ function buildColorExpression(
   return expression as FillColorSpec;
 }
 
+function buildStrokeColorExpression(
+  counts: CountMap,
+  pcodeKey: PcodeKey,
+): FillColorSpec {
+  const pairs: (number | string)[] = [];
+
+  for (const [pcode, tally] of counts) {
+    const color = tallyStrokeColor(tally);
+    if (color) pairs.push(psgcToTileId(pcode), color);
+  }
+  if (pairs.length === 0) return "rgba(0,0,0,0)";
+
+  const expression = ["match", ["get", pcodeKey], ...pairs, "rgba(0,0,0,0)"];
+  return expression as FillColorSpec;
+}
+
 const solidImageCache = new Map<string, string>();
 function solidImageFor(map: MapLibreMap, color: string): string {
   const id = `solid-${color.replace("#", "")}`;
@@ -700,7 +729,7 @@ function buildOpacityExpression(
   const selected = new Set(selectedPcodes ?? []);
   const dim = selected.size > 0 ? SPOTLIGHT_DIM : 1;
   const solid = OVERLAY_OPACITY[level] * dim;
-  const striped = solid * 0.5;
+  const striped = solid * 0.75;
   const pairs: (number | string)[] = [];
   for (const pcode of counts.keys()) {
     if (selected.has(pcode)) {
@@ -761,6 +790,160 @@ function applyOverlayLayer(
   );
 }
 
+function layerAfter(map: MapLibreMap, id: string): string | undefined {
+  const layers = map.getStyle().layers ?? [];
+  const index = layers.findIndex((layer) => layer.id === id);
+  return index >= 0 ? layers[index + 1]?.id : undefined;
+}
+
+// Outage lines sit above the gray boundaries and fill layers, and below
+// selection and "mine" outlines so those interactive states stay on top.
+function outageLineAnchor(
+  map: MapLibreMap,
+  level: AdminLevel,
+): string | undefined {
+  for (const id of [
+    MAP_ID.selectShadow(level),
+    MAP_ID.selectHalo(level),
+    MAP_ID.selectOutline(level),
+    MAP_ID.mineHalo(level),
+    MAP_ID.mineOutline(level),
+  ]) {
+    if (map.getLayer(id)) return id;
+  }
+  const layers = map.getStyle().layers ?? [];
+  const boundary = layers.findIndex(
+    (layer) => layer.id === MAP_ID.boundaryOutline(level),
+  );
+  if (boundary < 0) return undefined;
+  for (let i = boundary + 1; i < layers.length; i++) {
+    const id = layers[i]?.id;
+    if (id === MAP_ID.outageHalo(level) || id === MAP_ID.outageOutline(level)) {
+      continue;
+    }
+    return id;
+  }
+  return undefined;
+}
+
+function applyOutageLineLayers(
+  map: MapLibreMap,
+  level: AdminLevel,
+  sourceLayer: string,
+  pcodeKey: PcodeKey,
+  counts: CountMap,
+  visible: boolean,
+) {
+  const haloId = MAP_ID.outageHalo(level);
+  const outlineId = MAP_ID.outageOutline(level);
+  const anchor = outageLineAnchor(map, level);
+  const tileIds = [...counts.keys()].map(psgcToTileId);
+  const filter: FilterSpecification = [
+    "in",
+    ["get", pcodeKey],
+    ["literal", tileIds],
+  ];
+  const on = visible && counts.size > 0;
+  const layout = {
+    visibility: on ? "visible" : "none",
+    "line-join": "round",
+    "line-cap": "round",
+  } as const;
+
+  if (!map.getLayer(haloId)) {
+    map.addLayer(
+      {
+        id: haloId,
+        type: "line",
+        source: MAP_ID.source,
+        "source-layer": sourceLayer,
+        filter,
+        layout,
+        paint: {
+          "line-color": buildColorExpression(counts, pcodeKey),
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            6,
+            6,
+            10,
+            4,
+            14,
+            2,
+          ],
+          "line-blur": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            6,
+            4,
+            10,
+            2.5,
+            14,
+            1,
+          ],
+          "line-opacity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            6,
+            0.55,
+            11,
+            0.35,
+            14,
+            0.2,
+          ],
+        },
+      },
+      map.getLayer(outlineId) ? outlineId : anchor,
+    );
+  }
+  if (!map.getLayer(outlineId)) {
+    map.addLayer(
+      {
+        id: outlineId,
+        type: "line",
+        source: MAP_ID.source,
+        "source-layer": sourceLayer,
+        filter,
+        layout,
+        paint: {
+          "line-color": buildStrokeColorExpression(counts, pcodeKey),
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            6,
+            1.5,
+            10,
+            2,
+            14,
+            2.5,
+          ],
+          "line-opacity": 0.9,
+        },
+      },
+      anchor,
+    );
+  }
+
+  for (const id of [haloId, outlineId]) {
+    map.setFilter(id, filter);
+    map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  }
+  map.setPaintProperty(
+    haloId,
+    "line-color",
+    buildColorExpression(counts, pcodeKey),
+  );
+  map.setPaintProperty(
+    outlineId,
+    "line-color",
+    buildStrokeColorExpression(counts, pcodeKey),
+  );
+}
+
 function updateAreaOverlays(
   map: MapLibreMap,
   counts: AreaOverlayCounts,
@@ -769,6 +952,8 @@ function updateAreaOverlays(
   partial: AreaOverlayPartial,
 ) {
   for (const level of LEVELS) {
+    const visible =
+      show && activeLevel === level.id && counts[level.id].size > 0;
     applyOverlayLayer(
       map,
       MAP_ID.outageFill(level.id),
@@ -777,8 +962,16 @@ function updateAreaOverlays(
       level.pcodeKey,
       level.id,
       counts[level.id],
-      show && activeLevel === level.id && counts[level.id].size > 0,
+      visible,
       partial[level.id],
+    );
+    applyOutageLineLayers(
+      map,
+      level.id,
+      level.sourceLayer,
+      level.pcodeKey,
+      counts[level.id],
+      show && activeLevel === level.id,
     );
   }
 }
@@ -850,9 +1043,13 @@ function ensureSelectLayers(map: MapLibreMap, level: AdminLevel) {
           "line-translate": [4, 6],
         },
       },
-      map.getLayer(MAP_ID.outageFill(level))
-        ? MAP_ID.outageFill(level)
-        : MAP_ID.boundaryOutline(level),
+      map.getLayer(MAP_ID.outageOutline(level))
+        ? layerAfter(map, MAP_ID.outageOutline(level))
+        : map.getLayer(MAP_ID.outageHalo(level))
+          ? layerAfter(map, MAP_ID.outageHalo(level))
+          : map.getLayer(MAP_ID.outageFill(level))
+            ? MAP_ID.outageFill(level)
+            : MAP_ID.boundaryOutline(level),
     );
   }
   if (!map.getLayer(MAP_ID.selectHalo(level))) {
@@ -1127,6 +1324,8 @@ function removeBoundaryLayers(map: MapLibreMap) {
       MAP_ID.boundaryFill(level.id),
       MAP_ID.boundaryOutline(level.id),
       MAP_ID.outageFill(level.id),
+      MAP_ID.outageHalo(level.id),
+      MAP_ID.outageOutline(level.id),
       MAP_ID.selectOutline(level.id),
       MAP_ID.selectHalo(level.id),
       MAP_ID.selectShadow(level.id),
@@ -1817,7 +2016,7 @@ export default function OutageMap({
     () =>
       (showResolvedOutages
         ? resolvedAreas
-        : resolvedAreas?.filter((o) => o.ongoing)) ?? [],
+        : resolvedAreas?.filter((o) => o.ongoing || o.scheduled)) ?? [],
     [resolvedAreas, showResolvedOutages],
   );
   const overlay = useMemo(() => aggregateOverlay(overlayAreas), [overlayAreas]);

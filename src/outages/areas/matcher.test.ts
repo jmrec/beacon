@@ -13,6 +13,29 @@ function matcher(municipalities: readonly string[]) {
   });
 }
 
+function bareMunicipalityMatcher() {
+  const bareTiles: TileBarangay[] = [
+    {
+      pcode: "0500502001",
+      barangay: "Anoling",
+      cityPcode: "0500502000",
+      city: "Camalig",
+    },
+    {
+      pcode: "0500516001",
+      barangay: "Alimsog",
+      cityPcode: "0500516000",
+      city: "Santo Domingo",
+    },
+  ];
+  return new AreaMatcher({
+    pairs: [],
+    crosswalk: buildCrosswalk([], bareTiles),
+    tiles: bareTiles,
+    municipalities: ["0500502000", "0500516000"],
+  });
+}
+
 function syntheticMatcher(barangays: readonly string[]) {
   const syntheticTiles: TileBarangay[] = barangays.map((barangay, index) => ({
     pcode: `1401101${String(index + 1).padStart(3, "0")}`,
@@ -238,9 +261,17 @@ describe("AreaMatcher fuzzy fallback", () => {
     });
 
     const alone = all.match({ feeder: null, text: "Baguio City" });
-    expect(alone.complete).toBe(false);
-    expect(alone.unexplained).toEqual(["Baguio City"]);
-    expect(alone.resolution.municipalities).toEqual([]);
+    expect(alone.complete).toBe(true);
+    expect(alone.unexplained).toEqual([]);
+    expect(alone.resolution.municipalities).toEqual([
+      {
+        id: 1430300000,
+        name: "Baguio City",
+        pcode: "1430300000",
+        confidence: "high",
+        scope: { kind: "partial" },
+      },
+    ]);
 
     const combined = all.match({
       feeder: null,
@@ -255,6 +286,56 @@ describe("AreaMatcher fuzzy fallback", () => {
     );
     expect(names).not.toContain("Bagu");
     expect(names).toContain("Irisan");
+  });
+
+  it("resolves bare municipality names as partial municipalities", () => {
+    const matcher = bareMunicipalityMatcher();
+    const camalig = matcher.match({ feeder: null, text: "Camalig" });
+    expect(camalig).toEqual({
+      resolution: {
+        municipalities: [
+          {
+            id: 500502000,
+            name: "Camalig",
+            pcode: "0500502000",
+            confidence: "high",
+            scope: { kind: "partial" },
+          },
+        ],
+        unresolved: [],
+      },
+      unexplained: [],
+      complete: true,
+    });
+
+    const whole = matcher.match({ feeder: null, text: "Whole of Camalig" });
+    expect(whole.complete).toBe(true);
+    expect(whole.unexplained).toEqual([]);
+    expect(whole.resolution.municipalities).toEqual([
+      {
+        id: 500502000,
+        name: "Camalig",
+        pcode: "0500502000",
+        confidence: "high",
+        scope: { kind: "whole" },
+      },
+    ]);
+
+    const parts = matcher.match({
+      feeder: null,
+      text: "Parts of Santo Domingo",
+    });
+    expect(parts.complete).toBe(true);
+    expect(parts.unexplained).toEqual([]);
+    expect(parts.resolution.municipalities).toEqual([
+      {
+        id: 500516000,
+        name: "Santo Domingo",
+        pcode: "0500516000",
+        confidence: "high",
+        scope: { kind: "partial" },
+      },
+    ]);
   });
 
   it("never fuzzy-matches bare Bataan to Batan", () => {
