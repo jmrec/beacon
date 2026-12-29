@@ -1,11 +1,13 @@
 import type { Advisory } from "../advisory/types.ts";
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
+import { placementKey } from "./codec.ts";
 import { advisoryKey, isOpen, overlaps } from "./rules.ts";
 import type {
   Gap,
   OutageStore,
   PairSet,
   SavedCause,
+  SavedPlacement,
   SavedResolution,
   TimeRange,
 } from "./types.ts";
@@ -17,6 +19,7 @@ export class InMemoryOutageStore implements OutageStore {
   private readonly coverageStarts = new Map<string, number>();
   private readonly resolutions = new Map<string, SavedResolution>();
   private readonly causes = new Map<string, SavedCause>();
+  private readonly placements = new Map<string, SavedPlacement>();
 
   async upsertAdvisories(advisories: readonly Advisory[]): Promise<void> {
     for (const advisory of advisories) {
@@ -120,5 +123,26 @@ export class InMemoryOutageStore implements OutageStore {
 
   async loadCauses(): Promise<Map<string, SavedCause>> {
     return structuredClone(this.causes);
+  }
+
+  async savePlacements(placements: readonly SavedPlacement[]): Promise<void> {
+    for (const placement of placements) {
+      this.placements.set(
+        placementKey(placement.utilityId, placement.kind, placement.id),
+        structuredClone(placement),
+      );
+    }
+  }
+
+  async loadPlacements(
+    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+  ): Promise<Map<string, SavedPlacement>> {
+    const found = new Map<string, SavedPlacement>();
+    for (const { utilityId, kind, id } of keys) {
+      const key = placementKey(utilityId, kind, id);
+      const placement = this.placements.get(key);
+      if (placement) found.set(key, structuredClone(placement));
+    }
+    return found;
   }
 }

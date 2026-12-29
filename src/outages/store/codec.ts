@@ -1,6 +1,6 @@
 import type { Advisory } from "../advisory/types.ts";
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
-import type { SavedResolution } from "./types.ts";
+import type { SavedPlacement, SavedResolution } from "./types.ts";
 
 const toDate = (value: string | null): Date | null =>
   value === null ? null : new Date(value);
@@ -36,4 +36,20 @@ export const encodeResolution = (saved: SavedResolution) =>
 export function decodeResolution(json: string): SavedResolution {
   const raw = JSON.parse(json) as SavedResolution & { resolvedAt: string };
   return { ...raw, resolvedAt: new Date(raw.resolvedAt) };
+}
+
+export function placementKey(
+  utilityId: string,
+  kind: Advisory["kind"],
+  id: number,
+): string {
+  return `${utilityId}:${kind}:${id}`;
+}
+
+export const encodePlacement = (placement: SavedPlacement) =>
+  JSON.stringify(placement);
+
+export function decodePlacement(json: string): SavedPlacement {
+  const raw = JSON.parse(json) as SavedPlacement & { updatedAt: string };
+  return { ...raw, updatedAt: new Date(raw.updatedAt) };
 }

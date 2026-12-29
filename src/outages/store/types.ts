@@ -1,4 +1,8 @@
-import type { AreaResolution } from "../../resolver/area-types.ts";
+import type { PlacedBy } from "../../components/area-overlay.ts";
+import type {
+  AreaResolution,
+  BarangayScope,
+} from "../../resolver/area-types.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 
@@ -78,8 +82,29 @@ export interface CauseStore {
   loadCauses(): Promise<Map<string, SavedCause>>;
 }
 
+export interface SavedPlacement {
+  utilityId: string;
+  kind: Advisory["kind"];
+  id: number;
+  areaKey: string;
+  gazetteerVersion: string;
+  placedBy: PlacedBy;
+  affected: Record<string, BarangayScope>;
+  aiPcodes?: string[];
+  unresolved: string[];
+  updatedAt: Date;
+}
+
+export interface PlacementStore {
+  savePlacements(placements: readonly SavedPlacement[]): Promise<void>;
+  loadPlacements(
+    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+  ): Promise<Map<string, SavedPlacement>>;
+}
+
 export type OutageStore = AdvisoryStore &
   ReferenceStore &
   GapStore &
   ResolutionStore &
-  CauseStore;
+  CauseStore &
+  PlacementStore;
