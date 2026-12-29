@@ -43,10 +43,7 @@ export class OverlayService {
 
     const active = linkTwins(advisories, now).flatMap((advisory) => {
       const ongoing = isDowntimeAt(advisory, now);
-      const resolvedRecently =
-        !ongoing &&
-        advisory.kind === "unscheduled" &&
-        wasDowntime(advisory, now);
+      const resolvedRecently = !ongoing && wasDowntime(advisory, now);
       const scheduled =
         !ongoing && !resolvedRecently && isUpcomingScheduled(advisory, now);
       if (!ongoing && !resolvedRecently && !scheduled) return [];
