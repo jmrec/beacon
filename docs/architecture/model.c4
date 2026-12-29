@@ -183,7 +183,7 @@ model {
         description '''
           Provider adapters for other electric cooperatives. The
           brownoutba.com adapter backs the active brownoutba utilities
-          (currently 17 across Luzon and Visayas, sharing a single-flight +
+          (currently 132 nationwide, sharing a single-flight +
           2-minute TTL HTML cache so all pollers share one fetch per cycle).
           The legacy BENECO provider is unused since the poller's advisory
           client and mapping client replaced it.
@@ -481,7 +481,7 @@ model {
       Public advisories page at brownoutba.com/advisories grouped by
       electric cooperative (`section#provider-<slug>`), with municipality,
       barangays, PHT time window and reason per card. Used by all active
-      brownoutba utilities (currently 17) through the brownoutba.com adapter's
+      brownoutba utilities (currently 132) through the brownoutba.com adapter's
       shared single-flight + 2-minute TTL HTML cache.
     '''
   }

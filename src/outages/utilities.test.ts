@@ -36,7 +36,9 @@ describe("utility franchise registry", () => {
     expect(getUtility("missing")).toBeUndefined();
   });
 
-  it("loads all active utilities with expected capabilities and municipality counts", () => {
+  it("loads all 133 active utilities with expected core capabilities and municipality counts", () => {
+    const active = listActiveUtilities();
+    expect(active).toHaveLength(133);
     const expected = [
       {
         id: "beneco",
@@ -129,9 +131,6 @@ describe("utility franchise registry", () => {
         municipalities: 7,
       },
     ];
-    expect(listActiveUtilities().map((utility) => utility.id)).toEqual(
-      expected.map((utility) => utility.id),
-    );
     for (const item of expected) {
       const utility = getUtility(item.id);
       expect(utility).toMatchObject({
