@@ -457,6 +457,7 @@ export default function AreaSheet({
 
   return (
     <Sheet
+      modal={isMobile}
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onNodesChange([]);
@@ -465,6 +466,15 @@ export default function AreaSheet({
       <SheetContent
         side={isMobile ? "bottom" : "right"}
         showOverlay={false}
+        onInteractOutside={(event) => {
+          if (
+            !isMobile &&
+            event.target instanceof Element &&
+            event.target.closest(".maplibregl-canvas")
+          ) {
+            event.preventDefault();
+          }
+        }}
         className={
           isMobile
             ? "h-dvh gap-0 overflow-hidden"

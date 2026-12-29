@@ -20,7 +20,7 @@ import type {
 } from "maplibre-gl";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { repairMojibake } from "#/lib/mojibake.ts";
-import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
+import { psgcToTileId, tileIdToPsgc, tilePsgcFor } from "#/lib/psgc.ts";
 import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { getUtility } from "../outages/utilities";
@@ -71,7 +71,6 @@ import { setSetting, useSettings } from "./settings.ts";
 import {
   affectedPcodesOf,
   areaLevelOf,
-  currentAreaNode,
   isAreaNode,
   pcodeAtLevel,
   pushNode,
@@ -170,13 +169,13 @@ const FOCUS_MAX_ZOOM = 14;
 
 type Bounds = [[number, number], [number, number]];
 
-function highlightBounds(
+export function highlightBounds(
   highlight: MapHighlight,
   areaBounds?: Record<string, number[]>,
 ): Bounds | null {
   let out: Bounds | null = null;
   for (const pcode of highlight.pcodes) {
-    const b = areaBounds?.[pcode];
+    const b = areaBounds?.[pcode] ?? areaBounds?.[tilePsgcFor(pcode)];
     if (!b) continue;
     out = out
       ? [
@@ -191,6 +190,75 @@ function highlightBounds(
   return out;
 }
 
+function extendBoundsFromCoords(
+  coords: unknown,
+  acc: [number, number, number, number],
+) {
+  if (!Array.isArray(coords) || coords.length === 0) return;
+  if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+    const lng = coords[0];
+    const lat = coords[1];
+    if (lng < acc[0]) acc[0] = lng;
+    if (lat < acc[1]) acc[1] = lat;
+    if (lng > acc[2]) acc[2] = lng;
+    if (lat > acc[3]) acc[3] = lat;
+    return;
+  }
+  for (const child of coords) {
+    extendBoundsFromCoords(child, acc);
+  }
+}
+
+export function boundsFromFeatures(
+  features: ReadonlyArray<{ geometry?: { coordinates?: unknown } | null }>,
+): Bounds | null {
+  const acc: [number, number, number, number] = [
+    Number.POSITIVE_INFINITY,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ];
+  for (const feature of features) {
+    if (feature.geometry && "coordinates" in feature.geometry) {
+      extendBoundsFromCoords(feature.geometry.coordinates, acc);
+    }
+  }
+  if (!Number.isFinite(acc[0])) return null;
+  return [
+    [acc[0], acc[1]],
+    [acc[2], acc[3]],
+  ];
+}
+
+function resolveAreaBounds(
+  map: MapLibreMap,
+  highlight: MapHighlight,
+  areaBounds?: Record<string, number[]>,
+): Bounds | null {
+  const fromGeo = highlightBounds(highlight, areaBounds);
+  if (fromGeo) return fromGeo;
+  if (!map.getSource(MAP_ID.source) || highlight.pcodes.length === 0) {
+    return null;
+  }
+  const cfg = LEVELS.find((l) => l.id === highlight.level);
+  if (!cfg) return null;
+  const tileIds = [
+    ...new Set(
+      highlight.pcodes.flatMap((p) => [
+        psgcToTileId(p),
+        psgcToTileId(tilePsgcFor(p)),
+      ]),
+    ),
+  ];
+  const features = map.querySourceFeatures(MAP_ID.source, {
+    sourceLayer: cfg.sourceLayer,
+    filter: ["in", ["get", cfg.pcodeKey], ["literal", tileIds]],
+  });
+  return boundsFromFeatures(
+    features as ReadonlyArray<{ geometry?: { coordinates?: unknown } | null }>,
+  );
+}
+
 function sheetPadding(map: MapLibreMap) {
   const pad = {
     top: FOCUS_PADDING,
@@ -198,15 +266,23 @@ function sheetPadding(map: MapLibreMap) {
     left: FOCUS_PADDING,
     right: FOCUS_PADDING,
   };
-  const sheet = document.querySelector('[data-slot="sheet-content"]');
+  const sheet =
+    document.querySelector<HTMLElement>(
+      '[data-slot="sheet-content"][data-state="open"]',
+    ) ?? document.querySelector<HTMLElement>('[data-slot="area-peek"]');
   if (!sheet) return pad;
   const box = map.getContainer().getBoundingClientRect();
-  const cover = sheet.getBoundingClientRect();
-  if (cover.top > box.top + 1) {
-    pad.bottom += Math.min(box.bottom - cover.top, box.height / 2);
-  } else {
-    pad.right += Math.min(box.right - cover.left, box.width / 2);
+  // Use offsetWidth/offsetHeight so padding is exact immediately even while
+  // the sheet is still sliding in via CSS transform.
+  if (sheet.dataset.slot === "area-peek") {
+    pad.bottom += Math.min(sheet.offsetHeight + 12, box.height / 2);
+    return pad;
   }
+  // Full-screen mobile sheets (h-dvh) cover the entire map; leave default padding.
+  if (sheet.offsetWidth >= box.width - 16) {
+    return pad;
+  }
+  pad.right += Math.min(sheet.offsetWidth, box.width / 2);
   return pad;
 }
 
@@ -264,6 +340,17 @@ export interface FitArea {
   key: number;
 }
 
+export function resolveClickFit(
+  seen: string | null | undefined,
+  topAreaPcode: string | null,
+): { seen: string | null | undefined; fit: string | null } {
+  if (seen === undefined) return { seen: topAreaPcode, fit: null };
+  if (!topAreaPcode || topAreaPcode === seen) {
+    return { seen: topAreaPcode, fit: null };
+  }
+  return { seen: topAreaPcode, fit: topAreaPcode };
+}
+
 function FitToArea({
   area,
   areaBounds,
@@ -278,7 +365,8 @@ function FitToArea({
   useEffect(() => {
     if (!map || !isLoaded || !area || paused) return;
     if (lastFittedKey.current === area.key) return;
-    const bounds = highlightBounds(
+    const bounds = resolveAreaBounds(
+      map,
       {
         level: areaLevelOf(area.pcode) ?? "barangay",
         pcodes: [area.pcode],
@@ -286,22 +374,25 @@ function FitToArea({
       areaBounds,
     );
     if (!bounds) return;
-    lastFittedKey.current = area.key;
-    return fitAfterSheet(map, bounds);
+    return fitAfterSheet(map, bounds, () => {
+      lastFittedKey.current = area.key;
+    });
   }, [map, isLoaded, area, areaBounds, paused]);
   return null;
 }
 
-// An opening sheet is measured once it has slid in, so the fit leaves room for it.
-function fitAfterSheet(map: MapLibreMap, bounds: Bounds) {
+// Wait at most one frame so a newly opened sheet/peek is in the DOM before
+// reading its offset dimensions, then zoom immediately in parallel with slide-in.
+function fitAfterSheet(map: MapLibreMap, bounds: Bounds, onFit?: () => void) {
   let cancelled = false;
-  const sheet = document.querySelector('[data-slot="sheet-content"]');
-  const sliding = sheet?.getAnimations() ?? [];
-  void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
-    if (!cancelled) fitHighlight(map, bounds);
+  const raf = requestAnimationFrame(() => {
+    if (cancelled) return;
+    onFit?.();
+    fitHighlight(map, bounds);
   });
   return () => {
     cancelled = true;
+    cancelAnimationFrame(raf);
   };
 }
 
@@ -317,7 +408,7 @@ function FitOnce({
   const done = useRef(false);
   useEffect(() => {
     if (done.current || !map || !isLoaded || !selection) return;
-    const bounds = highlightBounds(selection, areaBounds);
+    const bounds = resolveAreaBounds(map, selection, areaBounds);
     if (!bounds) return;
     done.current = true;
     return fitAfterSheet(map, bounds);
@@ -379,7 +470,8 @@ function FitToFeeder({
   // biome-ignore lint/correctness/useExhaustiveDependencies: refit only when the feeder or its geo bounds change
   useEffect(() => {
     if (!map || !isLoaded || !feeder || pausedRef.current) return;
-    const bounds = highlightBounds(
+    const bounds = resolveAreaBounds(
+      map,
       {
         level: "barangay",
         pcodes: feeder.pcodes,
@@ -592,6 +684,9 @@ function updateBoundaryVisibility(
     for (const id of [
       MAP_ID.boundaryFill(level.id),
       MAP_ID.boundaryOutline(level.id),
+      MAP_ID.selectShadow(level.id),
+      MAP_ID.selectHalo(level.id),
+      MAP_ID.selectOutline(level.id),
     ]) {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
     }
@@ -611,6 +706,9 @@ function updateBoundaryFilters(map: MapLibreMap, utilityId: string) {
     for (const id of [
       MAP_ID.boundaryFill(level.id),
       MAP_ID.boundaryOutline(level.id),
+      MAP_ID.selectShadow(level.id),
+      MAP_ID.selectHalo(level.id),
+      MAP_ID.selectOutline(level.id),
     ]) {
       if (map.getLayer(id)) map.setFilter(id, filter);
     }
@@ -718,31 +816,52 @@ function buildPatternExpression(
   return expression as FillColorSpec;
 }
 
-function buildOpacityExpression(
+export function buildOpacityExpression(
   counts: CountMap,
   partial: Set<string>,
   pcodeKey: PcodeKey,
   level: AdminLevel,
-  hoveredPcode?: string | null,
-  selectedPcodes?: readonly string[] | null,
+  hasSelection: boolean,
 ): DataDrivenPropertyValueSpecification<number> {
-  const selected = new Set(selectedPcodes ?? []);
-  const dim = selected.size > 0 ? SPOTLIGHT_DIM : 1;
+  const dim = hasSelection ? SPOTLIGHT_DIM : 1;
   const solid = OVERLAY_OPACITY[level] * dim;
   const striped = solid * 0.75;
   const pairs: (number | string)[] = [];
   for (const pcode of counts.keys()) {
-    if (selected.has(pcode)) {
-      pairs.push(psgcToTileId(pcode), SELECTED_OPACITY);
-    } else if (hoveredPcode && pcode === hoveredPcode) {
-      pairs.push(psgcToTileId(pcode), 0.9);
-    } else if (partial.has(pcode)) {
+    if (partial.has(pcode)) {
       pairs.push(psgcToTileId(pcode), striped);
     }
   }
-  if (pairs.length === 0) return solid;
-  const expression = ["match", ["get", pcodeKey], ...pairs, solid];
-  return expression as DataDrivenPropertyValueSpecification<number>;
+  const base =
+    pairs.length === 0
+      ? solid
+      : ([
+          "match",
+          ["get", pcodeKey],
+          ...pairs,
+          solid,
+        ] as unknown as DataDrivenPropertyValueSpecification<number>);
+  return [
+    "case",
+    ["boolean", ["feature-state", "selected"], false],
+    SELECTED_OPACITY,
+    ["boolean", ["feature-state", "hover"], false],
+    0.9,
+    base,
+  ] as DataDrivenPropertyValueSpecification<number>;
+}
+
+export function buildBoundaryFillOpacityExpression(
+  hasSelection: boolean,
+): DataDrivenPropertyValueSpecification<number> {
+  return [
+    "case",
+    ["boolean", ["feature-state", "selected"], false],
+    SELECTED_TINT_OPACITY,
+    hasSelection
+      ? BOUNDARY_FILL_OPACITY * SPOTLIGHT_DIM
+      : BOUNDARY_FILL_OPACITY,
+  ] as DataDrivenPropertyValueSpecification<number>;
 }
 
 function applyOverlayLayer(
@@ -755,6 +874,7 @@ function applyOverlayLayer(
   counts: CountMap,
   visible: boolean,
   partial: Set<string>,
+  hasSelection: boolean,
 ) {
   if (!map.getLayer(id)) {
     map.addLayer(
@@ -786,7 +906,7 @@ function applyOverlayLayer(
   map.setPaintProperty(
     id,
     "fill-opacity",
-    buildOpacityExpression(counts, partial, pcodeKey, level),
+    buildOpacityExpression(counts, partial, pcodeKey, level, hasSelection),
   );
 }
 
@@ -950,6 +1070,7 @@ function updateAreaOverlays(
   activeLevel: AdminLevel,
   show: boolean,
   partial: AreaOverlayPartial,
+  hasSelection: boolean,
 ) {
   for (const level of LEVELS) {
     const visible =
@@ -964,6 +1085,7 @@ function updateAreaOverlays(
       counts[level.id],
       visible,
       partial[level.id],
+      hasSelection,
     );
     applyOutageLineLayers(
       map,
@@ -976,16 +1098,15 @@ function updateAreaOverlays(
   }
 }
 
-function setAreaOpacity(
+function updateOverlayOpacity(
   map: MapLibreMap,
   level: AdminLevel,
-  hoveredPcode: string | null,
-  selectedPcodes: readonly string[] | null,
   counts: AreaOverlayCounts,
   partial: AreaOverlayPartial,
+  hasSelection: boolean,
 ) {
-  const layerId = MAP_ID.outageFill(level);
   const cfg = LEVELS.find((l) => l.id === level);
+  const layerId = MAP_ID.outageFill(level);
   if (!cfg || !map.getLayer(layerId)) return;
   map.setPaintProperty(
     layerId,
@@ -995,8 +1116,7 @@ function setAreaOpacity(
       partial[level],
       cfg.pcodeKey,
       level,
-      hoveredPcode,
-      selectedPcodes,
+      hasSelection,
     ),
   );
 }
@@ -1022,96 +1142,102 @@ function onlySelected(
   ] as unknown as FillColorSpec;
 }
 
-function ensureSelectLayers(map: MapLibreMap, level: AdminLevel) {
-  const cfg = LEVELS.find((l) => l.id === level);
-  if (!cfg) return;
-  const base = {
-    source: MAP_ID.source,
-    "source-layer": cfg.sourceLayer,
-    layout: { visibility: "none" as const },
-  };
-  if (!map.getLayer(MAP_ID.selectShadow(level))) {
-    map.addLayer(
-      {
-        ...base,
-        id: MAP_ID.selectShadow(level),
-        type: "line",
-        paint: {
-          "line-color": "rgba(0,0,0,0)",
-          "line-width": 12,
-          "line-blur": 10,
-          "line-translate": [4, 6],
-        },
-      },
-      map.getLayer(MAP_ID.outageOutline(level))
-        ? layerAfter(map, MAP_ID.outageOutline(level))
-        : map.getLayer(MAP_ID.outageHalo(level))
-          ? layerAfter(map, MAP_ID.outageHalo(level))
-          : map.getLayer(MAP_ID.outageFill(level))
-            ? MAP_ID.outageFill(level)
-            : MAP_ID.boundaryOutline(level),
-    );
-  }
-  if (!map.getLayer(MAP_ID.selectHalo(level))) {
-    map.addLayer({
-      ...base,
-      id: MAP_ID.selectHalo(level),
-      type: "line",
-      paint: { "line-color": "rgba(0,0,0,0)", "line-width": 6 },
-    });
-  }
-  if (!map.getLayer(MAP_ID.selectOutline(level))) {
-    map.addLayer({
-      ...base,
-      id: MAP_ID.selectOutline(level),
-      type: "line",
-      paint: { "line-color": "rgba(0,0,0,0)", "line-width": 2.5 },
-    });
-  }
-}
+const SELECT_LINE_OPACITY = [
+  "case",
+  ["boolean", ["feature-state", "selected"], false],
+  1,
+  0,
+] as DataDrivenPropertyValueSpecification<number>;
 
-function setSelectOutline(
-  map: MapLibreMap,
+function selectLineColors(
   level: AdminLevel,
-  selectedPcodes: readonly Pcode[] | null,
-) {
-  const cfg = LEVELS.find((l) => l.id === level);
-  if (!cfg) return;
-  ensureSelectLayers(map, level);
-  const ids = [
-    MAP_ID.selectShadow(level),
-    MAP_ID.selectHalo(level),
-    MAP_ID.selectOutline(level),
-  ];
-  const fill = MAP_ID.boundaryFill(level);
-  if (!selectedPcodes?.length) {
-    for (const id of ids) map.setLayoutProperty(id, "visibility", "none");
-    map.setPaintProperty(fill, "fill-opacity", BOUNDARY_FILL_OPACITY);
-    return;
-  }
-  const dark = isDark();
-  const colors: Record<string, string> = {
+  dark: boolean,
+): Record<string, string> {
+  return {
     [MAP_ID.selectShadow(level)]: dark
       ? "rgba(0,0,0,0.7)"
       : "rgba(15,23,42,0.4)",
     [MAP_ID.selectHalo(level)]: dark ? "#0f172a" : "#ffffff",
     [MAP_ID.selectOutline(level)]: dark ? "#f8fafc" : "#0f172a",
   };
-  for (const id of ids) {
-    map.setLayoutProperty(id, "visibility", "visible");
-    map.setPaintProperty(
-      id,
-      "line-color",
-      onlySelected(cfg.pcodeKey, selectedPcodes, colors[id]),
-    );
+}
+
+function ensureSelectLayers(map: MapLibreMap, utilityId: string) {
+  const dark = isDark();
+  for (const level of LEVELS) {
+    const cfg = LEVELS.find((l) => l.id === level.id);
+    if (!cfg) continue;
+    const filter = utilityFilterForLevel(utilityId, level.id);
+    const colors = selectLineColors(level.id, dark);
+    const base = {
+      source: MAP_ID.source,
+      "source-layer": cfg.sourceLayer,
+      filter,
+      layout: { visibility: "none" as const },
+    };
+    if (!map.getLayer(MAP_ID.selectShadow(level.id))) {
+      map.addLayer(
+        {
+          ...base,
+          id: MAP_ID.selectShadow(level.id),
+          type: "line",
+          paint: {
+            "line-color": colors[MAP_ID.selectShadow(level.id)],
+            "line-width": 12,
+            "line-blur": 10,
+            "line-translate": [4, 6],
+            "line-opacity": SELECT_LINE_OPACITY,
+          },
+        },
+        map.getLayer(MAP_ID.outageOutline(level.id))
+          ? layerAfter(map, MAP_ID.outageOutline(level.id))
+          : map.getLayer(MAP_ID.outageHalo(level.id))
+            ? layerAfter(map, MAP_ID.outageHalo(level.id))
+            : map.getLayer(MAP_ID.outageFill(level.id))
+              ? MAP_ID.outageFill(level.id)
+              : MAP_ID.boundaryOutline(level.id),
+      );
+    }
+    if (!map.getLayer(MAP_ID.selectHalo(level.id))) {
+      map.addLayer({
+        ...base,
+        id: MAP_ID.selectHalo(level.id),
+        type: "line",
+        paint: {
+          "line-color": colors[MAP_ID.selectHalo(level.id)],
+          "line-width": 6,
+          "line-opacity": SELECT_LINE_OPACITY,
+        },
+      });
+    }
+    if (!map.getLayer(MAP_ID.selectOutline(level.id))) {
+      map.addLayer({
+        ...base,
+        id: MAP_ID.selectOutline(level.id),
+        type: "line",
+        paint: {
+          "line-color": colors[MAP_ID.selectOutline(level.id)],
+          "line-width": 2.5,
+          "line-opacity": SELECT_LINE_OPACITY,
+        },
+      });
+    }
   }
-  map.setPaintProperty(fill, "fill-opacity", [
-    "match",
-    ["get", cfg.pcodeKey],
-    [...selectedPcodes.map(psgcToTileId)],
-    SELECTED_TINT_OPACITY,
-    BOUNDARY_FILL_OPACITY * SPOTLIGHT_DIM,
-  ]);
+}
+
+function updateSelectTheme(map: MapLibreMap, dark: boolean) {
+  for (const level of LEVELS) {
+    const colors = selectLineColors(level.id, dark);
+    for (const id of [
+      MAP_ID.selectShadow(level.id),
+      MAP_ID.selectHalo(level.id),
+      MAP_ID.selectOutline(level.id),
+    ]) {
+      if (map.getLayer(id)) {
+        map.setPaintProperty(id, "line-color", colors[id]);
+      }
+    }
+  }
 }
 
 const HIGHLIGHT_COLOR = "#38bdf8";
@@ -1432,51 +1558,6 @@ function removeNationalLayers(map: MapLibreMap) {
   }
 }
 
-type RefreshArgs = {
-  activeLevel: AdminLevel;
-  showBaseMap: boolean;
-  showBoundaries: boolean;
-  national: boolean;
-  counts: AreaOverlayCounts;
-  partial: AreaOverlayPartial;
-  hoveredPcode: Pcode | null;
-  selectedPcodes: readonly Pcode[] | null;
-};
-
-function refreshBoundaries(map: MapLibreMap, args: RefreshArgs) {
-  const single = !args.national;
-  updateBaseMapVisibility(map, args.showBaseMap);
-  updateBoundaryVisibility(
-    map,
-    args.activeLevel,
-    single && args.showBoundaries,
-  );
-  updateAreaOverlays(
-    map,
-    args.counts,
-    args.activeLevel,
-    single && args.showBoundaries,
-    args.partial,
-  );
-  setAreaOpacity(
-    map,
-    args.activeLevel,
-    args.hoveredPcode,
-    args.selectedPcodes,
-    args.counts,
-    args.partial,
-  );
-  for (const level of LEVELS) {
-    setSelectOutline(
-      map,
-      level.id,
-      single && args.showBoundaries && level.id === args.activeLevel
-        ? args.selectedPcodes
-        : null,
-    );
-  }
-}
-
 type SelectedArea = {
   level: AdminLevel;
   pcode: Pcode;
@@ -1484,10 +1565,54 @@ type SelectedArea = {
 };
 
 // Every area the open sheet is about: one clicked area, or all an outage reaches.
-type MapSelection = {
+export type MapSelection = {
   level: AdminLevel;
   pcodes: Pcode[];
 };
+
+export type SelectedFeatureSet = {
+  sourceLayer: string;
+  ids: Set<number>;
+};
+
+export function selectedFeatureSet(
+  selection: MapSelection | null,
+  activeLevel: AdminLevel,
+  enabled: boolean,
+): SelectedFeatureSet {
+  const sourceLayer =
+    LEVELS.find((level) => level.id === activeLevel)?.sourceLayer ?? "";
+  if (!enabled || !selection || selection.level !== activeLevel) {
+    return { sourceLayer, ids: new Set() };
+  }
+  return {
+    sourceLayer,
+    ids: new Set(selection.pcodes.map(psgcToTileId)),
+  };
+}
+
+export function diffFeatureIds(
+  prev: SelectedFeatureSet,
+  next: SelectedFeatureSet,
+): {
+  clear: { sourceLayer: string; id: number }[];
+  set: { sourceLayer: string; id: number }[];
+} {
+  const sameLayer = prev.sourceLayer === next.sourceLayer;
+  const clear: { sourceLayer: string; id: number }[] = [];
+  const set: { sourceLayer: string; id: number }[] = [];
+  for (const id of prev.ids) {
+    if (!sameLayer || !next.ids.has(id)) {
+      clear.push({ sourceLayer: prev.sourceLayer, id });
+    }
+  }
+  for (const id of next.ids) {
+    if (!sameLayer || !prev.ids.has(id)) {
+      set.push({ sourceLayer: next.sourceLayer, id });
+    }
+  }
+  return { clear, set };
+}
 
 type BoundaryLayersProps = {
   utilityId: string;
@@ -1550,9 +1675,20 @@ function BoundaryLayers({
   countsRef.current = counts;
   const partialRef = useRef(partial);
   partialRef.current = partial;
-  const hoveredRef = useRef<string | null>(null);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const hoveredFeatureRef = useRef<{
+    sourceLayer: string;
+    id: number;
+  } | null>(null);
+  const appliedSelectionRef = useRef<SelectedFeatureSet>({
+    sourceLayer: "",
+    ids: new Set<number>(),
+  });
+  const appliedPaintRef = useRef<{
+    hasSelection: boolean;
+    level: AdminLevel | null;
+  }>({ hasSelection: false, level: null });
   const onHoverRef = useRef(onHover);
   onHoverRef.current = onHover;
   const onSelectRef = useRef(onSelect);
@@ -1577,21 +1713,28 @@ function BoundaryLayers({
     addBenguetSource(m);
     addBoundaryLevels(m);
     addNationalLayers(m);
-    updateBoundaryFilters(m, utilityIdRef.current);
     const national = scopeRef.current === "national";
-    refreshBoundaries(m, {
-      activeLevel: activeLevelRef.current,
-      showBaseMap: showBaseMapRef.current,
-      showBoundaries: showBoundariesRef.current,
-      national,
-      counts: countsRef.current,
-      partial: partialRef.current,
-      hoveredPcode: hoveredRef.current,
-      selectedPcodes:
-        selectedRef.current?.level === activeLevelRef.current
-          ? selectedRef.current.pcodes
-          : null,
-    });
+    const initialSelection = selectedFeatureSet(
+      selectedRef.current,
+      activeLevelRef.current,
+      !national && showBoundariesRef.current,
+    );
+    updateAreaOverlays(
+      m,
+      countsRef.current,
+      activeLevelRef.current,
+      !national && showBoundariesRef.current,
+      partialRef.current,
+      initialSelection.ids.size > 0,
+    );
+    ensureSelectLayers(m, utilityIdRef.current);
+    updateBoundaryFilters(m, utilityIdRef.current);
+    updateBoundaryVisibility(
+      m,
+      activeLevelRef.current,
+      !national && showBoundariesRef.current,
+    );
+    updateBaseMapVisibility(m, showBaseMapRef.current);
     ensureHighlightLayers(m);
     updateHighlightLayers(m, national ? null : highlightRef.current);
     setMineOutline(m, national ? null : mineRef.current);
@@ -1613,19 +1756,36 @@ function BoundaryLayers({
           });
           const raw = feature.properties?.[level.pcodeKey];
           if (raw != null) {
-            hoveredRef.current = tileIdToPsgc(raw);
-            const sel =
-              selectedRef.current?.level === level.id
-                ? selectedRef.current.pcodes
-                : null;
-            setAreaOpacity(
-              m,
-              level.id,
-              hoveredRef.current,
-              sel,
-              countsRef.current,
-              partialRef.current,
-            );
+            const next = {
+              sourceLayer: level.sourceLayer,
+              id: psgcToTileId(tileIdToPsgc(raw)),
+            };
+            const prev = hoveredFeatureRef.current;
+            if (
+              !prev ||
+              prev.sourceLayer !== next.sourceLayer ||
+              prev.id !== next.id
+            ) {
+              if (prev) {
+                m.setFeatureState(
+                  {
+                    source: MAP_ID.source,
+                    sourceLayer: prev.sourceLayer,
+                    id: prev.id,
+                  },
+                  { hover: false },
+                );
+              }
+              m.setFeatureState(
+                {
+                  source: MAP_ID.source,
+                  sourceLayer: next.sourceLayer,
+                  id: next.id,
+                },
+                { hover: true },
+              );
+              hoveredFeatureRef.current = next;
+            }
           }
         }
       };
@@ -1633,19 +1793,18 @@ function BoundaryLayers({
         if (scopeRef.current === "national") return;
         m.getCanvas().style.cursor = "";
         onHoverRef.current(null);
-        hoveredRef.current = null;
-        const sel =
-          selectedRef.current?.level === level.id
-            ? selectedRef.current.pcodes
-            : null;
-        setAreaOpacity(
-          m,
-          level.id,
-          null,
-          sel,
-          countsRef.current,
-          partialRef.current,
-        );
+        const prev = hoveredFeatureRef.current;
+        if (prev && prev.sourceLayer === level.sourceLayer) {
+          m.setFeatureState(
+            {
+              source: MAP_ID.source,
+              sourceLayer: prev.sourceLayer,
+              id: prev.id,
+            },
+            { hover: false },
+          );
+          hoveredFeatureRef.current = null;
+        }
       };
       const click = (e: MapLayerMouseEvent) => {
         if (scopeRef.current === "national") return;
@@ -1769,6 +1928,25 @@ function BoundaryLayers({
       for (const [id, move] of moves) m.off("mousemove", id, move);
       for (const [id, leave] of leaves) m.off("mouseleave", id, leave);
       for (const [id, click] of clicks) m.off("click", id, click);
+      const hovered = hoveredFeatureRef.current;
+      if (hovered) {
+        if (m.getSource(MAP_ID.source)) {
+          m.setFeatureState(
+            {
+              source: MAP_ID.source,
+              sourceLayer: hovered.sourceLayer,
+              id: hovered.id,
+            },
+            { hover: false },
+          );
+        }
+        hoveredFeatureRef.current = null;
+      }
+      appliedSelectionRef.current = {
+        sourceLayer: "",
+        ids: new Set<number>(),
+      };
+      appliedPaintRef.current = { hasSelection: false, level: null };
       removeNationalLayers(m);
       removeBoundaryLayers(m);
     };
@@ -1780,30 +1958,92 @@ function BoundaryLayers({
   }, [map, isLoaded, utilityId]);
 
   useEffect(() => {
+    if (!map || !isLoaded) return;
+    updateBaseMapVisibility(map, showBaseMap);
+  }, [map, isLoaded, showBaseMap]);
+
+  useEffect(() => {
     if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
-    const sel =
-      selected && selected.level === activeLevel ? selected.pcodes : null;
-    refreshBoundaries(map, {
+    updateBoundaryVisibility(map, activeLevel, !isNational && showBoundaries);
+  }, [map, isLoaded, activeLevel, showBoundaries, isNational]);
+
+  useEffect(() => {
+    if (!map || !isLoaded || !map.getSource(MAP_ID.source)) return;
+    const selection = selectedFeatureSet(
+      selectedRef.current,
       activeLevel,
-      showBaseMap,
-      showBoundaries,
-      national: isNational,
+      !isNational && showBoundaries,
+    );
+    updateAreaOverlays(
+      map,
       counts,
+      activeLevel,
+      !isNational && showBoundaries,
       partial,
-      hoveredPcode: hoveredRef.current,
-      selectedPcodes: sel,
-    });
-  }, [
-    map,
-    isLoaded,
-    activeLevel,
-    showBaseMap,
-    showBoundaries,
-    isNational,
-    counts,
-    partial,
-    selected,
-  ]);
+      selection.ids.size > 0,
+    );
+  }, [map, isLoaded, counts, partial, activeLevel, showBoundaries, isNational]);
+
+  useEffect(() => {
+    const m = map;
+    if (!m || !isLoaded || !m.getSource(MAP_ID.source)) return;
+    const next = selectedFeatureSet(
+      selected,
+      activeLevel,
+      !isNational && showBoundaries,
+    );
+    const { clear, set } = diffFeatureIds(appliedSelectionRef.current, next);
+    for (const item of clear) {
+      m.setFeatureState(
+        {
+          source: MAP_ID.source,
+          sourceLayer: item.sourceLayer,
+          id: item.id,
+        },
+        { selected: false },
+      );
+    }
+    for (const item of set) {
+      m.setFeatureState(
+        {
+          source: MAP_ID.source,
+          sourceLayer: item.sourceLayer,
+          id: item.id,
+        },
+        { selected: true },
+      );
+    }
+    appliedSelectionRef.current = next;
+    const hasSelection = next.ids.size > 0;
+    const applied = appliedPaintRef.current;
+    if (
+      hasSelection !== applied.hasSelection ||
+      activeLevel !== applied.level
+    ) {
+      appliedPaintRef.current = { hasSelection, level: activeLevel };
+      const fillId = MAP_ID.boundaryFill(activeLevel);
+      if (m.getLayer(fillId)) {
+        m.setPaintProperty(
+          fillId,
+          "fill-opacity",
+          buildBoundaryFillOpacityExpression(hasSelection),
+        );
+      }
+      updateOverlayOpacity(
+        m,
+        activeLevel,
+        countsRef.current,
+        partialRef.current,
+        hasSelection,
+      );
+    }
+  }, [map, isLoaded, selected, activeLevel, showBoundaries, isNational]);
+
+  useEffect(() => {
+    const m = map;
+    if (!m || !isLoaded || !m.getSource(MAP_ID.source)) return;
+    updateSelectTheme(m, resolvedTheme === "dark");
+  }, [map, isLoaded, resolvedTheme]);
 
   useEffect(() => {
     const m = map;
@@ -1876,7 +2116,7 @@ function BoundaryLayers({
   useEffect(() => {
     const m = map;
     if (!m || !isLoaded || !highlight?.focus) return;
-    const bounds = highlightBounds(highlight, areaBounds);
+    const bounds = resolveAreaBounds(m, highlight, areaBounds);
     if (!bounds) return;
     const timer = setTimeout(() => fitHighlight(m, bounds), FOCUS_DELAY_MS);
     return () => clearTimeout(timer);
@@ -2142,18 +2382,18 @@ export default function OutageMap({
   // The page fits the area a link opens with, so only later picks refit here.
   const [clickFit, setClickFit] = useState<FitArea | null>(null);
   const seenAreaRef = useRef<string | null | undefined>(undefined);
-  const areaNode = currentAreaNode(nodes);
-  const selectedPcode = areaNode?.kind === "area" ? areaNode.pcode : null;
+  const lastNode = nodes[nodes.length - 1];
+  const topAreaPcode = lastNode?.kind === "area" ? lastNode.pcode : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: fit only when the picked area changes
   useEffect(() => {
-    const first = seenAreaRef.current === undefined;
-    seenAreaRef.current = selectedPcode;
-    if (first || !selectedPcode || !fitOnAreaClick) return;
+    const { seen, fit } = resolveClickFit(seenAreaRef.current, topAreaPcode);
+    seenAreaRef.current = seen;
+    if (!fit || !fitOnAreaClick) return;
     setClickFit((prev) => ({
-      pcode: selectedPcode,
+      pcode: fit,
       key: (prev?.key ?? 0) + 1,
     }));
-  }, [selectedPcode]);
+  }, [topAreaPcode]);
 
   const feedersOpen =
     feedersEnabled && nodes[nodes.length - 1]?.kind === "feeders";
@@ -2162,6 +2402,12 @@ export default function OutageMap({
       feedersOpen ? nodes.slice(0, -1) : pushNode(nodes, { kind: "feeders" }),
     );
   const feedersLabel = feedersOpen ? "Close feeders" : "Show a feeder";
+
+  const triggerClickFit = (pcode: string, markSeen = true) => {
+    if (!fitOnAreaClick) return;
+    if (markSeen) seenAreaRef.current = pcode;
+    setClickFit((prev) => ({ pcode, key: (prev?.key ?? 0) + 1 }));
+  };
 
   // Desktop: hovering already shows the status, so a click opens the sheet.
   // Phones have no hover, so a tap shows the quick look first.
@@ -2172,7 +2418,9 @@ export default function OutageMap({
       labels: labelsFromProps(sel.props, geo?.cityNames, geo?.provinceNames),
     };
     if (isMobile) {
-      setPeeked((prev) => (prev?.pcode === area.pcode ? null : area));
+      const opening = peeked?.pcode !== area.pcode;
+      setPeeked(opening ? area : null);
+      if (opening) triggerClickFit(area.pcode, false);
       return;
     }
     const open =
@@ -2180,7 +2428,12 @@ export default function OutageMap({
       nodes[0] !== undefined &&
       isAreaNode(nodes[0]) &&
       nodes[0].pcode === area.pcode;
-    openDetails(open ? null : area);
+    if (open) {
+      openDetails(null);
+      return;
+    }
+    openDetails(area);
+    triggerClickFit(area.pcode);
   };
 
   const openDetails = (area: PeekedArea | null) => {

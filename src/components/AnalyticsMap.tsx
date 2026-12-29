@@ -1,7 +1,11 @@
 import { cn } from "cn";
 import { Map as MapIcon, Scan } from "lucide-react";
-import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import type {
+  DataDrivenPropertyValueSpecification,
+  GeoJSONSource,
+  MapLayerMouseEvent,
+} from "maplibre-gl";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { repairMojibake } from "#/lib/mojibake.ts";
 import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { AreaStat, OutageAnalytics } from "#/outages/analytics.ts";
@@ -45,6 +49,12 @@ const HEAT = "analytics-heat";
 const fillId = (level: string) => `analytics-fill-${level}`;
 const lineId = (level: string) => `analytics-line-${level}`;
 const pickId = (level: string) => `analytics-pick-${level}`;
+const HOVER_LINE_OPACITY = [
+  "case",
+  ["boolean", ["feature-state", "hover"], false],
+  1,
+  0,
+] as DataDrivenPropertyValueSpecification<number>;
 
 /** Areas with no recorded outage stay faintly filled so they can still be inspected. */
 const NO_OUTAGE = { light: "#e4e7e5", dark: "#243234" };
@@ -126,6 +136,27 @@ function Layers({
   onHoverRef.current = onHover;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const hoveredRef = useRef<{
+    sourceLayer: string;
+    id: number;
+    pcode: string;
+  } | null>(null);
+  const clearHover = useCallback(() => {
+    if (!map) return;
+    const prev = hoveredRef.current;
+    if (!prev) return;
+    if (map.getSource(BENGUET_SOURCE)) {
+      map.setFeatureState(
+        {
+          source: BENGUET_SOURCE,
+          sourceLayer: prev.sourceLayer,
+          id: prev.id,
+        },
+        { hover: false },
+      );
+    }
+    hoveredRef.current = null;
+  }, [map]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -158,8 +189,8 @@ function Layers({
         ...base,
         id: pickId(level.id),
         type: "line",
-        filter: ["==", ["get", level.pcodeKey], 0],
-        paint: { "line-width": 3 },
+        filter,
+        paint: { "line-width": 3, "line-opacity": HOVER_LINE_OPACITY },
       });
     }
     map.addLayer({ id: HEAT, type: "heatmap", source: POINTS });
@@ -180,18 +211,32 @@ function Layers({
       const move = (e: MapLayerMouseEvent) => {
         const pick = pickAt(e);
         if (!pick) return;
+        const sourceLayer = level.sourceLayer;
+        const id = psgcToTileId(pick.pcode);
+        const prev = hoveredRef.current;
+        if (prev && prev.id === id && prev.sourceLayer === sourceLayer) return;
         map.getCanvas().style.cursor = "pointer";
+        if (prev) {
+          map.setFeatureState(
+            {
+              source: BENGUET_SOURCE,
+              sourceLayer: prev.sourceLayer,
+              id: prev.id,
+            },
+            { hover: false },
+          );
+        }
+        map.setFeatureState(
+          { source: BENGUET_SOURCE, sourceLayer, id },
+          { hover: true },
+        );
+        hoveredRef.current = { sourceLayer, id, pcode: pick.pcode };
         onHoverRef.current(pick);
-        map.setFilter(pickId(level.id), [
-          "==",
-          ["get", level.pcodeKey],
-          psgcToTileId(pick.pcode),
-        ]);
       };
       const leave = () => {
         map.getCanvas().style.cursor = "";
+        clearHover();
         onHoverRef.current(null);
-        map.setFilter(pickId(level.id), ["==", ["get", level.pcodeKey], 0]);
       };
       const click = (e: MapLayerMouseEvent) => {
         const pick = pickAt(e);
@@ -209,6 +254,7 @@ function Layers({
 
     return () => {
       for (const off of handlers) off();
+      clearHover();
       for (const level of AREA_LEVELS) {
         for (const id of [
           pickId(level.id),
@@ -221,7 +267,12 @@ function Layers({
       if (map.getLayer(HEAT)) map.removeLayer(HEAT);
       if (map.getSource(POINTS)) map.removeSource(POINTS);
     };
-  }, [map, isLoaded]);
+  }, [map, isLoaded, clearHover]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear hover state when switching views
+  useEffect(() => {
+    clearHover();
+  }, [view, clearHover]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -231,6 +282,8 @@ function Layers({
         map.setFilter(fillId(level.id), filter);
       if (map.getLayer(lineId(level.id)))
         map.setFilter(lineId(level.id), filter);
+      if (map.getLayer(pickId(level.id)))
+        map.setFilter(pickId(level.id), filter);
     }
   }, [map, isLoaded, utilityId]);
 

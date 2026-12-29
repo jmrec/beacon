@@ -66,6 +66,7 @@ export default function AreaPeek({
 
   return (
     <section
+      data-slot="area-peek"
       aria-label={`${area.labels.primary} details`}
       className="absolute inset-x-3 bottom-3 z-40 flex flex-col gap-3 rounded-none border border-[var(--input)] bg-popover p-4 text-popover-foreground shadow-none"
     >
