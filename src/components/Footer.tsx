@@ -51,7 +51,7 @@ export default function Footer() {
 
   if (isMap) {
     return (
-      <footer className="flex-none border-t border-white/10 bg-[var(--ed-navy-ink)] px-4 py-1.5 text-white">
+      <footer className="flex-none border-t border-white/10 bg-[var(--ed-navy-2)] px-4 py-1.5 text-white">
         <p className="font-mono text-[9px] leading-4 font-medium tracking-[0.14em] text-white/85 uppercase sm:text-[10px]">
           {disclaimer}
         </p>
@@ -60,7 +60,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="border-t border-white/10 bg-[var(--ed-navy-ink)] text-white">
+    <footer className="border-t border-white/10 bg-[var(--ed-navy-2)] text-white">
       <div className="page-wrap flex flex-col gap-5 px-4 py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-1.5">
