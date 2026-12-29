@@ -3,6 +3,7 @@ import {
   Cable,
   Layers,
   Map as MapIcon,
+  Scan,
   Settings2,
   X,
   ZapOff,
@@ -270,17 +271,25 @@ function FitOnce({ selection }: { selection: MapHighlight | null }) {
   return null;
 }
 
-function FitToUtility({ utilityId }: { utilityId: string }) {
+function FitToUtility({
+  utilityId,
+  fitKey,
+}: {
+  utilityId: string;
+  fitKey: number;
+}) {
   const { map, isLoaded } = useMap();
-  // Fit on first load and whenever the utility changes. A matching home or
-  // sheet area fits after this, so an explicit selection still wins.
+  // Fit on first load, whenever the utility changes, or when requested by
+  // the fit-to-utility button. A matching home or sheet area fits after this,
+  // so an explicit selection still wins on initial load.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fitKey triggers an explicit refit
   useEffect(() => {
     if (!map || !isLoaded) return;
     map.fitBounds(boundsForUtility(utilityId), {
-      padding: FOCUS_PADDING,
+      padding: sheetPadding(map),
       duration: 600,
     });
-  }, [map, isLoaded, utilityId]);
+  }, [map, isLoaded, utilityId, fitKey]);
   return null;
 }
 
@@ -1258,11 +1267,13 @@ export default function OutageMap({
     setMapSetting("legendOpen", v);
   const setActiveLevel = (v: AdminLevel) => setMapSetting("activeLevel", v);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [fitUtilityKey, setFitUtilityKey] = useState(0);
   const utility = getUtility(utilityId);
   const capabilities = utility?.capabilities;
   const feedersEnabled = capabilities?.feeders !== false;
   const unscheduledEnabled = capabilities?.unscheduled !== false;
   const utilityName = utility?.shortName ?? utilityId;
+  const fitUtilityLabel = `Fit ${utilityName} in view`;
 
   useEffect(() => {
     hydrateMapSettings();
@@ -1470,7 +1481,7 @@ export default function OutageMap({
           onHover={setHoveredInfo}
           onSelect={handleSelect}
         />
-        <FitToUtility utilityId={utilityId} />
+        <FitToUtility utilityId={utilityId} fitKey={fitUtilityKey} />
         <FitToArea area={fitArea} />
         <FitToArea area={clickFit} />
         <FitOnce selection={openedOnOutage ? mapSelected : null} />
@@ -1578,6 +1589,18 @@ export default function OutageMap({
               <TooltipContent side="left">{feedersLabel}</TooltipContent>
             </Tooltip>
           )}
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <MapButton
+                aria-label={fitUtilityLabel}
+                onClick={() => setFitUtilityKey((k) => k + 1)}
+              >
+                <Scan />
+              </MapButton>
+            </TooltipTrigger>
+            <TooltipContent side="left">{fitUtilityLabel}</TooltipContent>
+          </Tooltip>
 
           <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <DropdownMenuTrigger asChild>
@@ -1741,6 +1764,13 @@ export default function OutageMap({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        <MapButton
+          aria-label={fitUtilityLabel}
+          onClick={() => setFitUtilityKey((k) => k + 1)}
+          className={MAP_BUTTON_FRAME}
+        >
+          <Scan />
+        </MapButton>
       </div>
 
       <div className="absolute bottom-3 left-3 z-10 flex flex-col-reverse items-start gap-1.5">

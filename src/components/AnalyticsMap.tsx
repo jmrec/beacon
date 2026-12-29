@@ -1,9 +1,10 @@
 import { cn } from "cn";
-import { Map as MapIcon } from "lucide-react";
+import { Map as MapIcon, Scan } from "lucide-react";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { psgcToTileId, tileIdToPsgc } from "#/lib/psgc.ts";
 import type { AreaStat, OutageAnalytics } from "#/outages/analytics.ts";
+import { getUtility } from "#/outages/utilities.ts";
 import {
   choroplethExpression,
   classBreaks,
@@ -458,6 +459,30 @@ function Details({
   );
 }
 
+function FitUtilityButton({ utilityId }: { utilityId: string }) {
+  const { map, isLoaded } = useMap();
+  const utilityName = getUtility(utilityId)?.shortName ?? utilityId;
+  const label = `Fit ${utilityName} in view`;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={!map || !isLoaded}
+      onClick={() => {
+        if (!map || !isLoaded) return;
+        map.fitBounds(boundsForUtility(utilityId), {
+          padding: 24,
+          duration: 600,
+        });
+      }}
+      className="absolute right-2 top-2 z-10 flex size-8 cursor-pointer items-center justify-center rounded-md border bg-background shadow-sm transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-accent/40 [&_svg]:size-4"
+    >
+      <Scan />
+    </button>
+  );
+}
+
 function MapSkeleton() {
   return (
     <output aria-live="polite" className="absolute inset-0 z-10 bg-background">
@@ -549,6 +574,7 @@ export default function AnalyticsMap({
           blank
         >
           <MapControls position="bottom-right" showZoom />
+          <FitUtilityButton utilityId={utilityId} />
           <Layers
             data={data}
             view={view}
