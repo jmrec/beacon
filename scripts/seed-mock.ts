@@ -108,6 +108,11 @@ const now = new Date();
 const coverageFrom = new Date(now.getTime() - days * 24 * 3_600_000);
 const sqlOut = pathFlag("sql-out");
 
+if (sqlOut && basename(sqlOut) === "beacon.db") {
+  console.error("Refusing to write SQL output to beacon.db. Choose another path.");
+  process.exit(1);
+}
+
 if (sqlOut) {
   const pairSet = await fixturePairSet(now);
   const advisories = generateMockAdvisories({

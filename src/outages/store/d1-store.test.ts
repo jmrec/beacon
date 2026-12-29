@@ -239,6 +239,32 @@ describe("D1OutageStore parameter chunking", () => {
     expect(found).toHaveLength(30);
   });
 
+  it("chunks composite-key advisory lookups below the parameter limit", async () => {
+    const advisories = Array.from({ length: 31 }, (_, index) =>
+      advisory({ id: 4000 + index }),
+    );
+    await store.upsertAdvisories(advisories);
+    fake.statements.length = 0;
+    const keys = [
+      ...advisories.map((item) => ({
+        utilityId: item.utilityId ?? "beneco",
+        kind: item.kind,
+        id: item.id,
+      })),
+      ...Array.from({ length: 5 }, (_, index) => ({
+        utilityId: "beneco" as const,
+        kind: "unscheduled" as const,
+        id: 9500 + index,
+      })),
+    ];
+    const loaded = await store.loadAdvisoriesByKeys(keys);
+    expect(loaded).toHaveLength(31);
+    expect(fake.statements).toHaveLength(2);
+    expect(
+      Math.max(...fake.statements.map((s) => s.params?.length ?? 0)),
+    ).toBeLessThanOrEqual(90);
+  });
+
   it("chunks batch writes at 50 statements per batch", async () => {
     const advisories = Array.from({ length: 120 }, (_, index) =>
       advisory({ id: 2000 + index }),

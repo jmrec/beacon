@@ -199,6 +199,35 @@ export class D1OutageStore implements OutageStore {
     return rows.map((row) => decodeAdvisory(row.data));
   }
 
+  async loadAdvisoriesByKeys(
+    keys: readonly {
+      utilityId: string;
+      kind: Advisory["kind"];
+      id: number;
+    }[],
+  ): Promise<Advisory[]> {
+    const found: Advisory[] = [];
+    const maxKeys = Math.min(MAX_IN_KEYS, Math.floor(MAX_BOUND_PARAMS / 3));
+    for (const part of chunk(keys, maxKeys)) {
+      const conditions = part
+        .map(() => "(utility_id = ? AND kind = ? AND id = ?)")
+        .join(" OR ");
+      const params = part.flatMap(({ utilityId, kind, id }) => [
+        utilityId,
+        kind,
+        id,
+      ]);
+      const rows = await this.d1.query<{ data: string }>({
+        sql: `SELECT data FROM advisories WHERE ${conditions}`,
+        params,
+      });
+      for (const row of rows) {
+        found.push(decodeAdvisory(row.data));
+      }
+    }
+    return found;
+  }
+
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
     const rows = await this.d1.query<{ data: string }>({
       sql: `SELECT data FROM advisories

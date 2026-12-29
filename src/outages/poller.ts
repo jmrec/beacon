@@ -4,7 +4,7 @@ import type { Clock, PairMappingSource } from "./adms/types.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
 import type { FallbackResult } from "./area-fallback.ts";
 import type { CauseResult } from "./cause-classifier.ts";
-import { periodRange, periodSpan } from "./periods.ts";
+import { periodRange } from "./periods.ts";
 import { diffAdvisories } from "./store/diff.ts";
 import type { OutageStore, PairSet } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
@@ -253,24 +253,13 @@ export class OutagePoller {
     }
     const now = this.clock.now();
     const incoming = [...byKey.values()];
-    const spans = this.periods.map((period) => periodSpan(period, now));
-    const existing =
-      spans.length === 0
-        ? []
-        : await this.store.listAdvisories(
-            {
-              from: new Date(
-                Math.min(...spans.map((span) => span.from.getTime())),
-              ),
-              to: new Date(
-                Math.max(
-                  now.getTime(),
-                  ...spans.map((span) => span.to.getTime()),
-                ),
-              ),
-            },
-            this.utilityId,
-          );
+    const existing = await this.store.loadAdvisoriesByKeys(
+      incoming.map((advisory) => ({
+        utilityId: this.utilityId,
+        kind: advisory.kind,
+        id: advisory.id,
+      })),
+    );
     const changed = diffAdvisories(incoming, existing);
     if (changed.length > 0) {
       await this.store.upsertAdvisories(changed);

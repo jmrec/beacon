@@ -130,7 +130,6 @@ interface PollOutcome {
   fetched: Advisory[];
   changed: Advisory[];
   gaps: number;
-  failed: boolean;
 }
 
 async function savePlacementsFor(
@@ -182,7 +181,7 @@ async function savePlacementsFor(
       saved.areaKey !== areaKey ||
       saved.gazetteerVersion !== version ||
       (resolution !== undefined &&
-        saved.updatedAt.getTime() <= resolution.resolvedAt.getTime());
+        saved.updatedAt.getTime() < resolution.resolvedAt.getTime());
     if (stale) toCompute.push(advisory);
   }
   if (toCompute.length === 0) return 0;
@@ -240,7 +239,6 @@ export async function runPollOnce(options: {
           fetched: [...result.fetched],
           changed: [...result.changed],
           gaps: result.gaps,
-          failed: false,
         };
       } catch (error) {
         const reason = describe(error);
@@ -256,7 +254,6 @@ export async function runPollOnce(options: {
           fetched: [],
           changed: [],
           gaps: 1,
-          failed: true,
         };
       }
     }),

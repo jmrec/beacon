@@ -142,6 +142,26 @@ export class SqliteOutageStore implements OutageStore {
     return rows.map((row) => decodeAdvisory(row.data));
   }
 
+  async loadAdvisoriesByKeys(
+    keys: readonly {
+      utilityId: string;
+      kind: Advisory["kind"];
+      id: number;
+    }[],
+  ): Promise<Advisory[]> {
+    const select = this.db.prepare(
+      "SELECT data FROM advisories WHERE utility_id = ? AND kind = ? AND id = ?",
+    );
+    const found: Advisory[] = [];
+    for (const { utilityId, kind, id } of keys) {
+      const row = select.get(utilityId, kind, id) as
+        | { data: string }
+        | undefined;
+      if (row) found.push(decodeAdvisory(row.data));
+    }
+    return found;
+  }
+
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
     const rows = this.db
       .prepare(

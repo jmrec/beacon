@@ -45,6 +45,21 @@ export class InMemoryOutageStore implements OutageStore {
       .map((a) => structuredClone(a));
   }
 
+  async loadAdvisoriesByKeys(
+    keys: readonly {
+      utilityId: string;
+      kind: Advisory["kind"];
+      id: number;
+    }[],
+  ): Promise<Advisory[]> {
+    const found: Advisory[] = [];
+    for (const key of keys) {
+      const advisory = this.advisories.get(advisoryKey(key));
+      if (advisory) found.push(structuredClone(advisory));
+    }
+    return found;
+  }
+
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
     return [...this.advisories.values()]
       .filter(isOpen)

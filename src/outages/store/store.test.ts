@@ -101,6 +101,37 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(found.map((a) => a.id).sort()).toEqual([1, 3, 6, 7]);
   });
 
+  it("loads advisories by exact keys, including undated ones", async () => {
+    await store.upsertAdvisories([
+      advisory({ id: 1 }),
+      advisory({ id: 1, kind: "scheduled", state: "scheduled" }),
+      advisory({
+        id: 5,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: null,
+        endsAt: null,
+      }),
+      advisory({ id: 2, utilityId: "aleco" }),
+    ]);
+    const found = await store.loadAdvisoriesByKeys([
+      { utilityId: DEFAULT_UTILITY_ID, kind: "unscheduled", id: 1 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 1 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 5 },
+      { utilityId: "aleco", kind: "unscheduled", id: 2 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "unscheduled", id: 2 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 99 },
+    ]);
+    expect(
+      found.map((a) => `${a.utilityId}:${a.kind}:${a.id}:${a.state}`).sort(),
+    ).toEqual([
+      "aleco:unscheduled:2:restored",
+      "beneco:scheduled:1:scheduled",
+      "beneco:scheduled:5:scheduled",
+      "beneco:unscheduled:1:restored",
+    ]);
+  });
+
   it("keeps unscheduled and scheduled ids apart", async () => {
     await store.upsertAdvisories([
       advisory({ id: 7 }),

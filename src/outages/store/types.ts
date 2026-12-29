@@ -28,6 +28,13 @@ export interface TimeRange {
 export interface AdvisoryStore {
   upsertAdvisories(advisories: readonly Advisory[]): Promise<void>;
   listAdvisories(range: TimeRange, utilityId?: string): Promise<Advisory[]>;
+  loadAdvisoriesByKeys(
+    keys: readonly {
+      utilityId: string;
+      kind: Advisory["kind"];
+      id: number;
+    }[],
+  ): Promise<Advisory[]>;
   listOpenAdvisories(utilityId?: string): Promise<Advisory[]>;
 }
 
