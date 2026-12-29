@@ -11,6 +11,8 @@
     "generate-routes": "tsr generate",
     "build": "vite build",
     "preview": "vite preview --host",
+    "deploy": "wrangler deploy",
+    "cf-typegen": "wrangler types",
     "format": "biome format",
     "lint": "biome lint",
     "check": "biome check",
@@ -62,7 +64,6 @@
     "lucide-react": "^0.577.0",
     "maplibre-gl": "^6.6.0",
     "minisearch": "^7.3.0",
-    "nitro": "3.0.260610-beta",
     "pmtiles": "^4.5.0",
     "radix-ui": "^1.6.7",
     "react": "^19.2.0",
@@ -78,6 +79,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@faker-js/faker": "^10.6.0",
     "@maplibre/mlt": "1.2.0",
     "@rolldown/plugin-babel": "^0.2.3",
@@ -99,6 +101,7 @@
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "wrangler": "^4.177.0"
   }
 }

@@ -1,0 +1,40 @@
+// @cloudflare/vite-plugin 2.x reads cloudflare.config.ts, while `wrangler` CLI
+// commands (`wrangler types`, `wrangler deploy`, D1 migrations) read
+// wrangler.jsonc. Keep the two configurations in sync.
+const text = (value: string) => ({ type: "text" as const, value });
+
+// workerd rejects compatibility dates later than today's UTC date. Keep the
+// target date from wrangler.jsonc, but clamp during local dev if the machine's
+// clock is still before it. Deployment uses wrangler.jsonc directly.
+const targetCompatibilityDate = "2026-12-30";
+const today = new Date().toISOString().slice(0, 10);
+const compatibilityDate =
+  targetCompatibilityDate > today ? today : targetCompatibilityDate;
+
+export default {
+  worker: {
+    name: "beacon",
+    compatibilityDate,
+    compatibilityFlags: ["nodejs_compat"],
+    entrypoint: "./src/server.ts",
+    domains: ["beacon.jmrecondo.com"],
+    triggers: [{ type: "scheduled" as const, schedule: "*/5 * * * *" }],
+    observability: {
+      enabled: true,
+      traces: { enabled: true },
+    },
+    env: {
+      DB: {
+        type: "d1" as const,
+        name: "beacon-db",
+        id: "PLACEHOLDER_D1_DATABASE_ID",
+      },
+      GEO_BUNDLE_BASE_URL: text(
+        "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024",
+      ),
+      GITHUB_REPO: text("jmrec/beacon"),
+      GITHUB_WORKFLOW_ID: text("poll.yml"),
+      GITHUB_REF: text("main"),
+    },
+  },
+};
