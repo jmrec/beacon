@@ -292,8 +292,7 @@ function UtilitySelect({
   portalContainer?: HTMLElement | null;
   onSelect?: () => void;
 }) {
-  const { u } = useSearch({ from: "__root__" });
-  const scope = (useSearch({ strict: false }) as { scope?: string }).scope;
+  const { u, scope } = useSearch({ from: "__root__" });
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -312,7 +311,7 @@ function UtilitySelect({
             scope: _scope,
             ...rest
           } = prev as Record<string, unknown>;
-          return { ...rest, u: next };
+          return { ...rest, u: next, scope: undefined };
         },
       });
     }

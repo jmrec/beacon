@@ -26,7 +26,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   validateSearch: periodSearchSchema,
   search: {
     middlewares: [
-      retainSearchParams(["period", "u"]),
+      retainSearchParams(["period", "u", "scope"]),
       stripSearchParams({ period: "today", u: DEFAULT_UTILITY_ID }),
     ],
   },

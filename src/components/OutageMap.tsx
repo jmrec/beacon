@@ -1,12 +1,14 @@
 import { cn } from "cn";
 import {
   Cable,
+  CircleCheck,
   Globe,
   Layers,
   Map as MapIcon,
   Scan,
   Settings2,
   X,
+  Zap,
   ZapOff,
 } from "lucide-react";
 import type {
@@ -63,7 +65,7 @@ import {
   allUtilityProvinceTileIds,
   nationalCountGeoJson,
   nationalFillColorExpression,
-  resolveNationalUtilityId,
+  resolveNationalUtilityIds,
 } from "./national-map.ts";
 import { setSetting, useSettings } from "./settings.ts";
 import {
@@ -395,6 +397,12 @@ type HoverInfo = {
   props: Record<string, unknown>;
 } | null;
 
+type UtilityChooser = {
+  primary: string;
+  secondary: string;
+  utilities: NationalUtilityRow[];
+} | null;
+
 type NationalHover =
   | {
       x: number;
@@ -422,6 +430,35 @@ function noticeText(total: number, ongoing: number): string {
   return ongoing > 0 ? `${count} · ${ongoing} ongoing` : count;
 }
 
+type NationalUtilityRow = {
+  id: string;
+  shortName: string;
+  name: string;
+  total: number;
+  ongoing: number;
+  notice: string | null;
+};
+
+function nationalUtilityRows(
+  utilityIds: readonly string[],
+  overview: UtilitiesOverview | undefined,
+): NationalUtilityRow[] {
+  return utilityIds.map((id) => {
+    const overviewItem = overview?.utilities.find((u) => u.id === id);
+    const registry = getUtility(id);
+    const total = overviewItem?.counts.total ?? 0;
+    const ongoing = overviewItem?.counts.ongoing ?? 0;
+    return {
+      id,
+      shortName: overviewItem?.shortName ?? registry?.shortName ?? id,
+      name: overviewItem?.name ?? registry?.name ?? id,
+      total,
+      ongoing,
+      notice: overview ? noticeText(total, ongoing) : null,
+    };
+  });
+}
+
 function nationalAreaHover(
   props: Record<string, unknown>,
   level: AdminLevel,
@@ -430,22 +467,33 @@ function nationalAreaHover(
   provinceNames?: Record<string, string>,
 ) {
   const labels = tooltipLabels(props, cityNames, provinceNames);
-  const utilityId = resolveNationalUtilityId(props, level, overview);
-  if (!utilityId) return { labels, utility: null };
-  const overviewItem = overview?.utilities.find((u) => u.id === utilityId);
-  const registry = getUtility(utilityId);
+  const utilityIds = resolveNationalUtilityIds(props, level, overview);
   return {
     labels,
-    utility: {
-      shortName: overviewItem?.shortName ?? registry?.shortName ?? utilityId,
-      notice: overview
-        ? noticeText(
-            overviewItem?.counts.total ?? 0,
-            overviewItem?.counts.ongoing ?? 0,
-          )
-        : null,
-    },
+    utilities: nationalUtilityRows(utilityIds, overview),
   };
+}
+
+function UtilityStatusIcon({
+  total,
+  ongoing,
+}: {
+  total: number;
+  ongoing: number;
+}) {
+  if (total > 0) {
+    const tone =
+      ongoing > 0
+        ? "text-rose-600 dark:text-rose-400"
+        : "text-amber-600 dark:text-amber-400";
+    return <Zap aria-hidden="true" className={`size-3.5 shrink-0 ${tone}`} />;
+  }
+  return (
+    <CircleCheck
+      aria-hidden="true"
+      className="size-3.5 shrink-0 text-muted-foreground"
+    />
+  );
 }
 
 function pcodeOf(props: Record<string, unknown>, key: string) {
@@ -1269,6 +1317,10 @@ type BoundaryLayersProps = {
   onHover: (info: HoverInfo) => void;
   onSelect: (sel: SelectedArea) => void;
   onNationalHover: (info: NationalHover) => void;
+  onNationalAreaClick: (
+    props: Record<string, unknown>,
+    level: AdminLevel,
+  ) => void;
   onSelectUtility?: (utilityId: string) => void;
 };
 
@@ -1289,6 +1341,7 @@ function BoundaryLayers({
   onHover,
   onSelect,
   onNationalHover,
+  onNationalAreaClick,
   onSelectUtility,
 }: BoundaryLayersProps) {
   const { map, isLoaded, resolvedTheme } = useMap();
@@ -1321,10 +1374,10 @@ function BoundaryLayers({
   mineRef.current = mine;
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
-  const nationalOverviewRef = useRef(nationalOverview);
-  nationalOverviewRef.current = nationalOverview;
   const onNationalHoverRef = useRef(onNationalHover);
   onNationalHoverRef.current = onNationalHover;
+  const onNationalAreaClickRef = useRef(onNationalAreaClick);
+  onNationalAreaClickRef.current = onNationalAreaClick;
   const onSelectUtilityRef = useRef(onSelectUtility);
   onSelectUtilityRef.current = onSelectUtility;
 
@@ -1462,12 +1515,7 @@ function BoundaryLayers({
           string,
           unknown
         >;
-        const utilityId = resolveNationalUtilityId(
-          props,
-          level.id,
-          nationalOverviewRef.current,
-        );
-        if (utilityId) onSelectUtilityRef.current?.(utilityId);
+        onNationalAreaClickRef.current(props, level.id);
       };
       m.on("mousemove", id, move);
       m.on("mouseleave", id, leave);
@@ -1699,6 +1747,7 @@ export default function OutageMap({
     showBoundaries,
     showResolvedOutages,
     activeLevel,
+    nationalLevel,
     legendOpen,
   } = useMapSettings();
   const { fitOnOutageHover, fitOnAreaHover, fitOnAreaClick, fitOnMapOpen } =
@@ -1712,7 +1761,7 @@ export default function OutageMap({
   const setLegendOpen = (v: boolean | ((p: boolean) => boolean)) =>
     setMapSetting("legendOpen", v);
   const setActiveLevel = (v: AdminLevel) => setMapSetting("activeLevel", v);
-  const [nationalLevel, setNationalLevel] = useState<AdminLevel>("city");
+  const setNationalLevel = (v: AdminLevel) => setMapSetting("nationalLevel", v);
   const shownLevel = isNational ? nationalLevel : activeLevel;
   const handleLevelChange = (value: string) => {
     if (isNational) {
@@ -1747,6 +1796,7 @@ export default function OutageMap({
   }, [fitArea]);
   const [hoveredInfo, setHoveredInfo] = useState<HoverInfo>(null);
   const [nationalHover, setNationalHover] = useState<NationalHover>(null);
+  const [utilityChooser, setUtilityChooser] = useState<UtilityChooser>(null);
   const [highlight, setHighlight] = useState<MapHighlight | null>(null);
 
   const mappedBarangays = useMappedBarangays(utilityId);
@@ -1811,14 +1861,17 @@ export default function OutageMap({
     hoveredInfo.props[hoveredKey] != null
       ? tileIdToPsgc(hoveredInfo.props[hoveredKey])
       : null;
+  const nationalCityNames = nationalOverview?.cityNames ?? geo?.cityNames;
+  const nationalProvinceNames =
+    nationalOverview?.provinceNames ?? geo?.provinceNames;
   const nationalArea =
     isNational && nationalHover?.type === "area"
       ? nationalAreaHover(
           nationalHover.props,
           nationalLevel,
           nationalOverview,
-          geo?.cityNames,
-          geo?.provinceNames,
+          nationalCityNames,
+          nationalProvinceNames,
         )
       : null;
 
@@ -1829,9 +1882,20 @@ export default function OutageMap({
   useEffect(() => {
     setHoveredInfo(null);
     setNationalHover(null);
-    setNationalLevel("city");
     if (isNational) setPeeked(null);
   }, [isNational]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close when the scope or level changes
+  useEffect(() => setUtilityChooser(null), [isNational, nationalLevel]);
+
+  useEffect(() => {
+    if (!utilityChooser) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUtilityChooser(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [utilityChooser]);
 
   // The map outlines what the sheet is about (the deepest area or outage
   // crumb), or else the area being looked at.
@@ -1931,6 +1995,33 @@ export default function OutageMap({
     );
   };
 
+  const handleNationalAreaClick = (
+    props: Record<string, unknown>,
+    level: AdminLevel,
+  ) => {
+    const utilityIds = resolveNationalUtilityIds(
+      props,
+      level,
+      nationalOverview,
+    );
+    if (utilityIds.length === 0) return;
+    if (utilityIds.length === 1) {
+      onSelectUtility?.(utilityIds[0]);
+      setUtilityChooser(null);
+      return;
+    }
+    const areaLabels = tooltipLabels(
+      props,
+      nationalCityNames,
+      nationalProvinceNames,
+    );
+    setUtilityChooser({
+      primary: areaLabels.primary,
+      secondary: areaLabels.secondary,
+      utilities: nationalUtilityRows(utilityIds, nationalOverview),
+    });
+  };
+
   return (
     <div
       ref={containerRef}
@@ -1973,6 +2064,7 @@ export default function OutageMap({
           onHover={setHoveredInfo}
           onSelect={handleSelect}
           onNationalHover={setNationalHover}
+          onNationalAreaClick={handleNationalAreaClick}
           onSelectUtility={onSelectUtility}
         />
         <FitToUtility
@@ -2481,17 +2573,106 @@ export default function OutageMap({
                     {nationalArea.labels.tertiary}
                   </p>
                 )}
-                {nationalArea.utility && (
-                  <p className="mt-0.5 border-t pt-1">
-                    {nationalArea.utility.shortName}
-                    {nationalArea.utility.notice &&
-                      ` · ${nationalArea.utility.notice}`}
-                  </p>
+                {nationalArea.utilities.length > 0 && (
+                  <div className="mt-0.5 flex flex-col gap-0.5 border-t pt-1">
+                    {nationalArea.utilities.slice(0, 4).map((utility) => (
+                      <div
+                        key={utility.id}
+                        className="flex items-start gap-1.5"
+                      >
+                        {utility.notice !== null && (
+                          <span className="mt-px">
+                            <UtilityStatusIcon
+                              total={utility.total}
+                              ongoing={utility.ongoing}
+                            />
+                          </span>
+                        )}
+                        <p className="min-w-0">
+                          <span className="font-medium">
+                            {utility.shortName}
+                          </span>
+                          {utility.notice !== null && (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · {utility.notice}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                    {nationalArea.utilities.length > 4 && (
+                      <p className="text-muted-foreground">
+                        +{nationalArea.utilities.length - 4} more
+                      </p>
+                    )}
+                  </div>
                 )}
               </>
             )
           )}
         </div>
+      )}
+
+      {isNational && utilityChooser && (
+        <section
+          role="dialog"
+          aria-label="Choose utility"
+          className="absolute inset-x-3 bottom-16 z-40 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+              <h2 className="truncate text-sm font-semibold">
+                {utilityChooser.primary || "Area"} ·{" "}
+                {utilityChooser.utilities.length} utilities
+              </h2>
+              {utilityChooser.secondary && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {utilityChooser.secondary}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setUtilityChooser(null)}
+              aria-label="Close"
+              className="-m-1 cursor-pointer rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {utilityChooser.utilities.map((utility) => (
+              <button
+                key={utility.id}
+                type="button"
+                onClick={() => {
+                  onSelectUtility?.(utility.id);
+                  setUtilityChooser(null);
+                }}
+                className="flex w-full cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center">
+                  {utility.notice !== null && (
+                    <UtilityStatusIcon
+                      total={utility.total}
+                      ongoing={utility.ongoing}
+                    />
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-semibold">{utility.shortName}</span>
+                  <span className="truncate text-muted-foreground">
+                    {utility.name}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {utility.notice ?? "Loading notices…"}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {isNational && nationalError && (

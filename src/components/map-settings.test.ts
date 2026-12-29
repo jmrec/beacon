@@ -14,6 +14,7 @@ describe("parseMapSettings", () => {
         JSON.stringify({
           showBaseMap: false,
           activeLevel: "city",
+          nationalLevel: "province",
           legendOpen: "yes",
           retired: 1,
         }),
@@ -22,12 +23,15 @@ describe("parseMapSettings", () => {
       ...DEFAULT_MAP_SETTINGS,
       showBaseMap: false,
       activeLevel: "city",
+      nationalLevel: "province",
     });
   });
 
-  it("falls back to default activeLevel for unknown level values", () => {
-    expect(
-      parseMapSettings(JSON.stringify({ activeLevel: "region" })).activeLevel,
-    ).toBe("barangay");
+  it("falls back to default levels for unknown level values", () => {
+    const parsed = parseMapSettings(
+      JSON.stringify({ activeLevel: "region", nationalLevel: "island" }),
+    );
+    expect(parsed.activeLevel).toBe("barangay");
+    expect(parsed.nationalLevel).toBe("city");
   });
 });

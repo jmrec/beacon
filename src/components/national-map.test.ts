@@ -11,6 +11,7 @@ import {
   nationalCountGeoJson,
   nationalFillColorExpression,
   resolveNationalUtilityId,
+  resolveNationalUtilityIds,
   resolveTileUtilityId,
   utilitiesByMunicipalityTileId,
   utilitiesByProvinceTileId,
@@ -319,6 +320,65 @@ describe("resolveNationalUtilityId", () => {
         : { adm3_psgc: tileId };
     expect(resolveNationalUtilityId(props, level, data)).toBe(secondary);
     expect(resolveNationalUtilityId(props, level, undefined)).toBe(primary);
+  });
+});
+
+describe("resolveNationalUtilityIds", () => {
+  const counts = (total: number, ongoing = 0) => ({
+    total,
+    ongoing,
+    scheduled: total - ongoing,
+    unscheduled: ongoing,
+  });
+
+  it("returns every serving utility for Quezon, sorted by notices", () => {
+    const props = { adm2_psgc: psgcToTileId("0405600000") };
+    const active = overview([
+      item({ id: "meralco", counts: counts(1, 1) }),
+      item({ id: "quezelco-i", counts: counts(0) }),
+      item({ id: "quezelco-ii", counts: counts(3) }),
+    ]);
+    expect(resolveNationalUtilityIds(props, "province", active)).toEqual([
+      "quezelco-ii",
+      "meralco",
+      "quezelco-i",
+    ]);
+    expect(resolveNationalUtilityIds(props, "province", undefined)).toEqual([
+      "meralco",
+      "quezelco-i",
+      "quezelco-ii",
+    ]);
+    const tied = overview([
+      item({ id: "meralco", counts: counts(2, 0) }),
+      item({ id: "quezelco-i", counts: counts(2, 2) }),
+      item({ id: "quezelco-ii", counts: counts(2, 1) }),
+    ]);
+    expect(resolveNationalUtilityIds(props, "province", tied)).toEqual([
+      "quezelco-i",
+      "quezelco-ii",
+      "meralco",
+    ]);
+  });
+
+  it("returns every serving utility for a shared municipality, sorted by notices", () => {
+    const { pcode, utilities } = overlappingMunicipality();
+    const tileId = psgcToTileId(pcode);
+    const data = overview(
+      utilities.map((id, index) => item({ id, counts: counts(index + 1) })),
+    );
+    expect(
+      resolveNationalUtilityIds({ adm3_psgc: tileId }, "city", data),
+    ).toEqual([...utilities].reverse());
+    expect(
+      resolveNationalUtilityIds({ adm3_psgc: tileId }, "city", undefined),
+    ).toEqual(utilities);
+  });
+
+  it("returns no utilities for a missing tile", () => {
+    expect(resolveNationalUtilityIds({}, "city", undefined)).toEqual([]);
+    expect(
+      resolveNationalUtilityIds({ adm3_psgc: 0 }, "barangay", undefined),
+    ).toEqual([]);
   });
 });
 

@@ -3,7 +3,6 @@ import { parseMarkdown } from "@tanstack/markdown/parser";
 import { Markdown } from "@tanstack/markdown/react";
 import { createFileRoute } from "@tanstack/react-router";
 import aboutMarkdown from "#/data/about.md?raw";
-import { LlmProcessDemo } from "../components/LlmProcessDemo";
 
 export const Route = createFileRoute("/about")({
   component: About,
@@ -26,7 +25,6 @@ function About() {
         <div className="prose max-w-3xl dark:prose-invert">
           <Markdown>{parsed}</Markdown>
         </div>
-        <LlmProcessDemo />
       </section>
     </main>
   );

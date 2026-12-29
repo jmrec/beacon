@@ -7,6 +7,7 @@ export interface MapSettings {
   showBoundaries: boolean;
   showResolvedOutages: boolean;
   activeLevel: AdminLevel;
+  nationalLevel: AdminLevel;
   legendOpen: boolean;
 }
 
@@ -18,6 +19,7 @@ export const DEFAULT_MAP_SETTINGS: MapSettings = {
   showBoundaries: true,
   showResolvedOutages: true,
   activeLevel: "barangay",
+  nationalLevel: "city",
   legendOpen: false,
 };
 
@@ -41,6 +43,12 @@ export function parseMapSettings(raw: string | null): MapSettings {
       ADMIN_LEVELS.has(parsed.activeLevel as AdminLevel)
     ) {
       out.activeLevel = parsed.activeLevel as AdminLevel;
+    }
+    if (
+      typeof parsed.nationalLevel === "string" &&
+      ADMIN_LEVELS.has(parsed.nationalLevel as AdminLevel)
+    ) {
+      out.nationalLevel = parsed.nationalLevel as AdminLevel;
     }
     return out;
   } catch {

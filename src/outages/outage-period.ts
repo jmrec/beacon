@@ -25,4 +25,5 @@ export const periodSearchSchema = z.object({
       listActiveUtilities().some((x) => x.id === v) ? v : DEFAULT_UTILITY_ID,
     )
     .catch(DEFAULT_UTILITY_ID),
+  scope: z.enum(["national"]).optional().catch(undefined),
 });

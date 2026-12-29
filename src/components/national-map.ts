@@ -143,20 +143,43 @@ export function nationalFillColorExpression(
   ] as unknown as DataDrivenPropertyValueSpecification<string>;
 }
 
+export function resolveNationalUtilityIds(
+  props: Record<string, unknown>,
+  level: AdminLevel,
+  overview: UtilitiesOverview | undefined,
+): string[] {
+  const raw = level === "province" ? props.adm2_psgc : props.adm3_psgc;
+  if (raw == null || raw === "") return [];
+  const tileId = Number(raw);
+  if (!Number.isFinite(tileId)) return [];
+  const map =
+    level === "province"
+      ? utilitiesByProvinceTileId()
+      : utilitiesByMunicipalityTileId();
+  const serving = map.get(tileId);
+  if (!serving || serving.length === 0) return [];
+  const counts = new Map(
+    (overview?.utilities ?? []).map((utility) => [utility.id, utility.counts]),
+  );
+  return serving
+    .map((id, order) => ({
+      id,
+      order,
+      total: counts.get(id)?.total ?? 0,
+      ongoing: counts.get(id)?.ongoing ?? 0,
+    }))
+    .sort(
+      (a, b) => b.total - a.total || b.ongoing - a.ongoing || a.order - b.order,
+    )
+    .map((entry) => entry.id);
+}
+
 export function resolveNationalUtilityId(
   props: Record<string, unknown>,
   level: AdminLevel,
   overview: UtilitiesOverview | undefined,
 ): string | undefined {
-  const raw = level === "province" ? props.adm2_psgc : props.adm3_psgc;
-  if (raw == null || raw === "") return undefined;
-  const tileId = Number(raw);
-  if (!Number.isFinite(tileId)) return undefined;
-  const map =
-    level === "province"
-      ? utilitiesByProvinceTileId()
-      : utilitiesByMunicipalityTileId();
-  return resolveTileUtilityId(tileId, overview, map);
+  return resolveNationalUtilityIds(props, level, overview)[0];
 }
 
 export function nationalCountGeoJson(

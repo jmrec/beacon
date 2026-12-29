@@ -282,7 +282,7 @@ function UtilityCard({
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-(--line) pt-3 text-xs font-semibold">
         <Link
           to="/outages"
-          search={{ u: item.id, period }}
+          search={{ u: item.id, period, scope: undefined }}
           aria-label={`${item.shortName} outages`}
           className="inline-flex min-h-9 items-center rounded-md px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -290,7 +290,7 @@ function UtilityCard({
         </Link>
         <Link
           to="/uptime"
-          search={{ u: item.id }}
+          search={{ u: item.id, scope: undefined }}
           aria-label={`${item.shortName} uptime`}
           className="inline-flex min-h-9 items-center rounded-md px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >

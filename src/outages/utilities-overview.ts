@@ -3,7 +3,11 @@ import type { Clock } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { toOutage } from "./feed-service.ts";
-import { type AreaBoundsMap, getAreaBounds } from "./geo-bundle.ts";
+import {
+  type AreaBoundsMap,
+  getAreaBounds,
+  getPsgcGazetteer,
+} from "./geo-bundle.ts";
 import { periodSpan } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
@@ -37,6 +41,8 @@ export interface UtilitiesOverview {
   period: OutagePeriod;
   generatedAt: string;
   utilities: UtilityOverviewItem[];
+  cityNames?: Record<string, string>;
+  provinceNames?: Record<string, string>;
   totals: {
     utilities: number;
     utilitiesWithNotices: number;
@@ -94,6 +100,7 @@ export class UtilitiesOverviewService {
     const now = this.clock.now();
     const advisories = await this.store.listAdvisories(periodSpan(period, now));
     const bounds = getAreaBounds();
+    const gazetteer = getPsgcGazetteer();
 
     const byUtility = new Map<string, Advisory[]>();
     for (const advisory of advisories) {
@@ -146,6 +153,8 @@ export class UtilitiesOverviewService {
       period,
       generatedAt: now.toISOString(),
       utilities,
+      cityNames: gazetteer.cities ?? {},
+      provinceNames: gazetteer.provinces ?? {},
       totals: {
         utilities: utilities.length,
         utilitiesWithNotices: utilities.filter((u) => u.counts.total > 0)
