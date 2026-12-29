@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildUtilityGeoSlice,
   clearGeoBundleCache,
   ensureGeoBundleLoaded,
   getAreaBounds,
@@ -13,6 +14,7 @@ import {
   loadPsgcGazetteer,
   loadUtilityGeoSlice,
 } from "./geo-bundle.ts";
+import { getUtility } from "./utilities.ts";
 
 const payload = {
   censusVintage: 2024,
@@ -559,5 +561,48 @@ describe("loadNationalGeoIndex", () => {
     expect(index?.cities["1430300000"]).toBe("Baguio City");
     expect(index?.provinces["1401100000"]).toBe("Benguet");
     expect(index?.utilityCenters.beneco).toHaveLength(2);
+  });
+});
+
+describe("buildUtilityGeoSlice", () => {
+  it("includes province tile pcodes in bounds for NCR and HUC municipalities", () => {
+    const base = getUtility("meralco");
+    if (!base) throw new Error("expected meralco utility");
+    const utility = {
+      ...base,
+      id: "test-ncr",
+      municipalities: ["1380600000"],
+    };
+    const gazetteer = {
+      psgcVersion: "test",
+      provinces: {},
+      cities: {},
+      barangays: [],
+    };
+    const slice = buildUtilityGeoSlice(utility, gazetteer, {
+      "1303900000": [120.9, 14.5, 121, 14.7],
+    });
+    expect(slice.bounds["1303900000"]).toEqual([120.9, 14.5, 121, 14.7]);
+  });
+
+  it("stores Sulu bounds under both raw 19066 and tile-normalized 09066 pcodes", () => {
+    const base = getUtility("meralco");
+    if (!base) throw new Error("expected meralco utility");
+    const utility = {
+      ...base,
+      id: "test-sulu",
+      municipalities: ["1906612000"],
+    };
+    const gazetteer = {
+      psgcVersion: "test",
+      provinces: {},
+      cities: {},
+      barangays: [],
+    };
+    const slice = buildUtilityGeoSlice(utility, gazetteer, {
+      "1906612000": [120, 5, 121, 6],
+    });
+    expect(slice.bounds["1906612000"]).toEqual([120, 5, 121, 6]);
+    expect(slice.bounds["0906612000"]).toEqual([120, 5, 121, 6]);
   });
 });

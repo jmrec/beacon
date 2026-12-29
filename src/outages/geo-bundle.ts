@@ -1,7 +1,7 @@
 import geoTestFixture from "../data/geo-test-fixture.json";
 import { env } from "../env.ts";
 import { repairMojibake } from "../lib/mojibake.ts";
-import { pcodeAtLevel, tilePsgcFor } from "../lib/psgc.ts";
+import { pcodeAtLevel, provinceTilePcodes, tilePsgcFor } from "../lib/psgc.ts";
 import {
   getUtility,
   listActiveUtilities,
@@ -660,6 +660,9 @@ function utilityGeoSliceData(
   for (const pcode of municipalities) {
     const province = pcodeAtLevel(pcode, "province");
     if (province) provinceCodes.add(province);
+    for (const tilePcode of provinceTilePcodes(pcode)) {
+      provinceCodes.add(tilePcode);
+    }
   }
 
   const bounds: Record<string, number[]> = {};
