@@ -17,7 +17,7 @@ Every outage on the site goes through three steps:
 2. **Resolve** — each advisory's freeform area text is mapped to 10-digit PSGC barangays using a national gazetteer (PSA / BetterGov `Q2_2024` PSGC). Rules read it first; where AI fallback is enabled, names that rules can't read go to an AI model whose answers are verified in code (the barangay must exist, belong to the named municipality, match the feeder when known, and appear in the text). Anything that fails stays `unresolved`.
 3. **Display & Open Data** — Beacon shades affected barangays, municipalities, and provinces per utility or across the entire Philippines, tracks uptime and downtime analytics, and exposes read-only public JSON endpoints under `/api/v1` (`/api/v1/utilities`, `/api/v1/outages`, `/api/v1/uptime`).
 
-Not every utility publishes the same data. Where a utility provides live unscheduled feeds or feeder-to-barangay mappings (such as BENECO), Beacon surfaces those too; utilities with only planned maintenance notices are clearly labelled **Scheduled notices only** so the interface never implies power is up when live data isn't available. When a planned outage overlaps an unplanned one, Beacon shows it once rather than twice.
+Not every utility publishes the same data. Where a utility provides unscheduled outage feeds or feeder-to-barangay mappings (such as BENECO), Beacon surfaces those too; utilities with only planned maintenance notices are clearly labelled **Scheduled notices only** so the interface never implies power is up when unscheduled outage data isn't available. When a planned outage overlaps an unplanned one, Beacon shows it once rather than twice.
 
 ## Data sources
 

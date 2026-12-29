@@ -429,12 +429,6 @@ export default function OutageList() {
           <p className="text-sm text-[var(--sea-ink-soft)]">
             Power interruptions reported by {utilityName}.
           </p>
-          {capabilities?.unscheduled === false && (
-            <p className="text-xs text-[var(--sea-ink-soft)]">
-              Scheduled notices only — live unscheduled outages are not
-              published yet.
-            </p>
-          )}
         </div>
       </section>
 

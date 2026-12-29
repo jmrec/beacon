@@ -52,23 +52,12 @@ function SummaryPage() {
   const { period } = Route.useSearch();
   const { u } = useSearch({ from: "__root__" });
   const window = summaryWindow(period);
-  const utility = getUtility(u);
 
   return (
     <main id="main-content">
       <section className="border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="page-wrap px-4 py-7 sm:py-10">
           <div className="flex max-w-3xl flex-col gap-5">
-            {utility && !utility.capabilities.unscheduled && (
-              <p
-                role="note"
-                className="rounded-none border border-(--line) bg-(--surface-strong) px-4 py-3 text-sm text-(--sea-ink-soft)"
-              >
-                {utility.shortName} currently provides scheduled advisories only
-                — live unscheduled outages are not available yet. An empty
-                "Today" view does not mean there are no outages.
-              </p>
-            )}
             <HomeSection window={window} utilityId={u} />
           </div>
         </div>

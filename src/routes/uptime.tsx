@@ -441,13 +441,6 @@ function BarangayHistory({
         )}
       </div>
 
-      {capabilities?.unscheduled === false && (
-        <p className="rounded-none border border-(--line) bg-(--surface) px-3 py-2 text-xs text-(--sea-ink-soft)">
-          These figures reflect scheduled notices only — live unscheduled
-          outages are not included yet.
-        </p>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <fieldset className="flex rounded-none border border-(--line) bg-(--surface) p-0.5">
           <legend className="sr-only">Time window</legend>

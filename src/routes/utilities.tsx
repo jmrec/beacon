@@ -279,7 +279,7 @@ function UtilityCard({
         </span>
         <span className="rounded-none border border-(--line) px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase">
           {item.capabilities.unscheduled
-            ? "Live + Scheduled"
+            ? "Unscheduled + Scheduled"
             : "Scheduled only"}
         </span>
       </div>
