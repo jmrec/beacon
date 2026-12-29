@@ -29,18 +29,6 @@
       "recommended": true
     }
   },
-  "overrides": [
-    {
-      "includes": ["**/src/components/ui/map.tsx"],
-      "linter": {
-        "rules": {
-          "a11y": { "noSvgWithoutTitle": "off" },
-          "correctness": { "useExhaustiveDependencies": "off" },
-          "suspicious": { "noShadowRestrictedNames": "off" }
-        }
-      }
-    }
-  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double"

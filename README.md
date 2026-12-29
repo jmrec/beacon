@@ -202,16 +202,23 @@ If you have history in an old SQLite database, import the rows into the new D1
 schema (the migration creates `advisory_placements` and the other tables first):
 
 ```sh
+# 1. Open the old file with the current store so its tables match the D1 schema
+#    (older advisories/gaps tables gain utility_id: 7 and 4 columns).
+pnpm exec tsx -e 'import { SqliteOutageStore } from "./src/outages/store/sqlite-store.ts"; new SqliteOutageStore("beacon.db").close();'
+
+# 2. Dump data rows with all columns present, create the D1 schema, and load them.
 sqlite3 beacon.db ".dump" | grep '^INSERT INTO ' > beacon-data.sql
 pnpm exec wrangler d1 migrations apply beacon-db --remote
 pnpm exec wrangler d1 execute beacon-db --remote --file=beacon-data.sql
 ```
 
-The INSERT statements omit columns absent from the old schema (`utility_id`
-defaults to `beneco`). `advisory_placements` starts empty; the next polls fill
-placements for new or changed advisories, and the Worker falls back to live
-placement while a placement is missing or stale. `pnpm poll:once` then keeps D1
-updated every five minutes via `poll.yml`.
+The first command uses the app's own SQLite migration, so old 6-column
+`advisories` rows and 3-column `gaps` rows are rebuilt with `utility_id`
+before dumping; the resulting INSERT statements match D1's schema. Do not
+copy `beacon.db` into D1 directly. `advisory_placements` starts empty; the next
+polls fill placements for new or changed advisories, and the Worker falls back
+to live placement while a placement is missing or stale. `pnpm poll:once` then
+keeps D1 updated every five minutes via `poll.yml`.
 
 ### Backups
 

@@ -1,11 +1,11 @@
-// @cloudflare/vite-plugin 2.x reads cloudflare.config.ts, while `wrangler` CLI
-// commands (`wrangler types`, `wrangler deploy`, D1 migrations) read
+// @cloudflare/vite-plugin 2.x and `cf deploy` read cloudflare.config.ts, while
+// `wrangler` CLI commands (`wrangler types`, D1 migrations, D1 export) read
 // wrangler.jsonc. Keep the two configurations in sync.
 const text = (value: string) => ({ type: "text" as const, value });
 
 // workerd rejects compatibility dates later than today's UTC date. Keep the
 // target date from wrangler.jsonc, but clamp during local dev if the machine's
-// clock is still before it. Deployment uses wrangler.jsonc directly.
+// clock is still before it. Deployment uses cloudflare.config.ts via `cf deploy`.
 const targetCompatibilityDate = "2026-12-30";
 const today = new Date().toISOString().slice(0, 10);
 const compatibilityDate =

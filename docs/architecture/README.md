@@ -114,7 +114,7 @@ copy; the deployed Worker always uses the `DB` D1 binding.
 | BENECO public outage API | Advisories: feeder, times, status, area text | Empty days return `{"error": "No results available"}` instead of `[]` |
 | brownoutba.com | Advisories for other active utilities | HTML page parsed by the brownoutba adapter |
 | BENECO barangay mapping | Feeder to barangay pairs | 267 barangays, 431 pairs; CORS open |
-| LLM provider | Names the code matcher cannot read | OpenRouter by default; Gemini / OpenAI adapters |
+| LLM provider | Names the code matcher cannot read | OpenRouter (default), Gemini, DeepSeek, Together |
 | GitHub Actions | Poller, CI/CD deploy, nightly backup | `poll.yml`, `deploy.yml`, `backup.yml` |
 | Cloudflare R2 (geo) | Pre-sliced per-utility geo JSON and national geo bundle | `assets.jmrecondo.com/ph-administrative-boundaries/q2-2024`; built by `pnpm geo:slice` |
 | Backup bucket (R2) | Nightly D1 SQL export | `beacon-YYYY-MM-DD.sql.gz`; write-only key |
