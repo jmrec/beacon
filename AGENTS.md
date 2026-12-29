@@ -50,7 +50,7 @@ pushes) to the user.
 - **Executor:** `delegate-dsh`
 - **Routing & escalation:**
   - **Backend (`backend-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-low.yml` → escalate to `~/.dsh/models/deepseek-v4.1-flash-high.yml`
-  - **Frontend (`frontend-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-low.yml` → escalate to parent session
+  - **Frontend (`frontend-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-low.yml` + `--patch ~/.dsh/mcp/shadcn.yml` → escalate to parent session
   - **Code/QA review (`qa-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-high.yml` (verify high-risk diffs directly in the parent session)
   - **Testers (`mutation-tester`, `security-tester`, `accessibility-tester`):** `~/.dsh/models/deepseek-v4.1-flash-high.yml` (prepare a `mktemp -d` throwaway copy and launch `dsh --profile headless` with `cwd` inside that copy so `dsh`'s sandbox blocks writes to the repo; kill dev servers and remove `/tmp` dirs when done; parent verifies `git status` is clean)
 - **Escalation trigger:** escalate after 2 failed attempts (stop-loss) or upfront for complex cross-cutting state, concurrency, auth, or security changes.
