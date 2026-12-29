@@ -165,6 +165,50 @@ describe("AreaMatcher fuzzy fallback", () => {
     expect(result.resolution.municipalities).toEqual([]);
   });
 
+  it("rejects an isolated candidate just below the 0.92 threshold", () => {
+    const result = syntheticMatcher(["Bakakeng North"]).match({
+      feeder: null,
+      text: "Bakakeng",
+    });
+    expect(result.complete).toBe(false);
+    expect(result.unexplained).toEqual(["Bakakeng"]);
+    expect(result.resolution.municipalities).toEqual([]);
+  });
+
+  it("marks a municipality medium when exact and fuzzy barangays mix", () => {
+    const result = baguio.match({
+      feeder: null,
+      text: "Baguio City: Irisan, Bakakeng Northe",
+    });
+    expect(result.complete).toBe(true);
+    expect(result.resolution.municipalities[0]).toMatchObject({
+      name: "Baguio City",
+      confidence: "medium",
+      scope: {
+        kind: "included",
+        barangays: [
+          { name: "Irisan", confidence: "high" },
+          { name: "Bakakeng North", confidence: "medium" },
+        ],
+      },
+    });
+  });
+
+  it("marks a headerless exact match medium confidence", () => {
+    const result = baguio.match({ feeder: null, text: "Irisan" });
+    expect(result.complete).toBe(true);
+    expect(result.resolution.municipalities).toMatchObject([
+      {
+        name: "Baguio City",
+        confidence: "medium",
+        scope: {
+          kind: "included",
+          barangays: [{ name: "Irisan", confidence: "medium" }],
+        },
+      },
+    ]);
+  });
+
   it("rejects ambiguous near-ties", () => {
     const result = syntheticMatcher(["Irisan", "Irisang"]).match({
       feeder: null,
@@ -222,5 +266,104 @@ describe("AreaMatcher fuzzy fallback", () => {
     expect(result.complete).toBe(false);
     expect(result.unexplained).toEqual(["Bataan"]);
     expect(result.resolution.municipalities).toEqual([]);
+  });
+});
+
+describe("AreaMatcher feeders and aliases", () => {
+  it("disambiguates duplicate barangay names by feeder", () => {
+    const pairs = [
+      {
+        feeder: "FEEDER_01",
+        barangayId: 900001,
+        barangay: "Poblacion",
+        municipality: "Atok",
+      },
+      {
+        feeder: "FEEDER_02",
+        barangayId: 900002,
+        barangay: "Poblacion",
+        municipality: "Atok",
+      },
+    ];
+    const crosswalk = buildCrosswalk(
+      pairs.map(({ barangayId, barangay, municipality }) => ({
+        barangayId,
+        barangay,
+        municipality,
+      })),
+    );
+    const scoped = new AreaMatcher({
+      pairs,
+      crosswalk,
+      municipalities: ["1401101000"],
+    });
+    const result = scoped.match({
+      feeder: "FEEDER_02",
+      text: "Atok: Poblacion",
+    });
+    expect(result.complete).toBe(true);
+    expect(result.resolution.municipalities[0]).toMatchObject({
+      name: "Atok",
+      confidence: "high",
+      scope: {
+        kind: "included",
+        barangays: [{ id: 900002, name: "Poblacion" }],
+      },
+    });
+  });
+
+  it("resolves an alias to its barangay", () => {
+    const syntheticTiles: TileBarangay[] = [
+      {
+        pcode: "1401101001",
+        barangay: "Bakakeng North",
+        cityPcode: "1401101000",
+        city: "Atok",
+      },
+    ];
+    const aliased = new AreaMatcher({
+      pairs: [],
+      crosswalk: buildCrosswalk([], syntheticTiles),
+      tiles: syntheticTiles,
+      municipalities: ["1401101000"],
+      aliases: { "atok|old north": "1401101001" },
+    });
+    const result = aliased.match({ feeder: null, text: "Atok: Old North" });
+    expect(result.complete).toBe(true);
+    expect(result.resolution.municipalities[0]).toMatchObject({
+      name: "Atok",
+      scope: {
+        kind: "included",
+        barangays: [{ pcode: "1401101001", name: "Bakakeng North" }],
+      },
+    });
+  });
+
+  it("preserves multiple feeders for a pair in the gazetteer", () => {
+    const pairs = [
+      {
+        feeder: "FEEDER_01",
+        barangayId: 900001,
+        barangay: "Bagu",
+        municipality: "Bakun",
+      },
+      {
+        feeder: "FEEDER_02",
+        barangayId: 900001,
+        barangay: "Bagu",
+        municipality: "Bakun",
+      },
+    ];
+    const crosswalk = buildCrosswalk([
+      { barangayId: 900001, barangay: "Bagu", municipality: "Bakun" },
+    ]);
+    const multi = new AreaMatcher({ pairs, crosswalk });
+    const municipality = multi
+      .gazetteer()
+      .municipalities.find((entry) => entry.name === "Bakun");
+    expect(
+      municipality?.barangays.find((barangay) => barangay.id === 900001)
+        ?.feeders,
+    ).toEqual(["FEEDER_01", "FEEDER_02"]);
   });
 });

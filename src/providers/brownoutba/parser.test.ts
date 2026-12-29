@@ -139,4 +139,36 @@ describe("parseBrownoutbaHtml", () => {
   it("returns an empty array for an unknown provider slug", () => {
     expect(parse("unknown-provider")).toEqual([]);
   });
+
+  it("does not interpolate the provider slug into a CSS selector", () => {
+    expect(parse("aleco, #provider-veco")).toEqual([]);
+    expect(parse('aleco"')).toEqual([]);
+  });
+
+  it("truncates reason and area text to 4000 characters", () => {
+    const long = "x".repeat(10_000);
+    const html = fixture.replace(">maintenance<", `>${long}<`);
+    const [advisory] = parseBrownoutbaHtml(html, {
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      now: NOW,
+    });
+    expect(advisory.reason).toHaveLength(4000);
+    expect(advisory.reason).toBe(long.slice(0, 4000));
+  });
+
+  it("caps parsed cards at 200", () => {
+    const cards = Array.from(
+      { length: 250 },
+      () =>
+        `<div><p>Daraga</p><div class="mt-3 space-y-2"><span>Dec 29, 06:00 AM - Dec 29, 06:00 PM</span><span>maintenance</span></div></div>`,
+    ).join("");
+    const html = `<section id="provider-aleco"><div class="mt-3 space-y-3">${cards}</div></section>`;
+    const advisories = parseBrownoutbaHtml(html, {
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      now: NOW,
+    });
+    expect(advisories).toHaveLength(200);
+  });
 });

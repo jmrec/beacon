@@ -15,7 +15,7 @@ export default function Footer() {
               href="https://www.beneco.com.ph"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-beneco-yellow hover:underline"
+              className="text-beneco-yellow underline underline-offset-2"
             >
               {shortName}
             </a>

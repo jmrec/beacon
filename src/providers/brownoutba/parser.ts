@@ -29,6 +29,9 @@ const WINDOW_RE =
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
+const MAX_CARDS = 200;
+const MAX_TEXT_LENGTH = 4000;
+
 const phtMs = (
   year: number,
   month: number,
@@ -148,14 +151,18 @@ export function parseBrownoutbaHtml(
   options: BrownoutbaParseOptions,
 ): Advisory[] {
   const $ = load(html);
-  const section = $(`section#provider-${options.providerSlug}`);
+  const section = $("section").filter(
+    (_, element) =>
+      $(element).attr("id") === `provider-${options.providerSlug}`,
+  );
   if (section.length === 0) return [];
 
   let cards = section.find(".mt-3.space-y-3 > div");
   if (cards.length === 0) cards = section.find(".space-y-3 > div");
 
   const advisories: Advisory[] = [];
-  cards.each((_, element) => {
+  cards.each((index, element) => {
+    if (index >= MAX_CARDS) return false;
     const card = $(element);
     const municipality = normalize(card.find("p").first().text());
     if (!municipality) return;
@@ -203,8 +210,8 @@ export function parseBrownoutbaHtml(
       utilityId: options.utilityId,
       feederRaw: "",
       feeder: null,
-      area,
-      reason,
+      area: area.slice(0, MAX_TEXT_LENGTH),
+      reason: reason.slice(0, MAX_TEXT_LENGTH),
       consumers: null,
       startsAt: window.startsAt,
       endsAt: window.endsAt,

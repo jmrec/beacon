@@ -16,7 +16,10 @@ describe("BrownoutbaClient", () => {
       url: "https://example.test/advisories",
       fetchImpl: async (input) => {
         requestedUrl = String(input);
-        return new Response(fixture, { status: 200 });
+        return new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
       },
       clock: { now: () => new Date("2026-12-28T00:00:00Z") },
     });
@@ -35,5 +38,70 @@ describe("BrownoutbaClient", () => {
     await expect(client.fetchAdvisories("today")).rejects.toThrow(
       "brownoutba: HTTP 503",
     );
+  });
+
+  it("rejects a non-HTML content type", async () => {
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      fetchImpl: async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    });
+    await expect(client.fetchAdvisories("today")).rejects.toThrow(
+      /unexpected content type.*application\/json/i,
+    );
+  });
+
+  it("rejects an oversized response from content-length", async () => {
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      fetchImpl: async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: {
+            "content-type": "text/html",
+            "content-length": String(6 * 1024 * 1024),
+          },
+        }),
+    });
+    await expect(client.fetchAdvisories("today")).rejects.toThrow(/too large/i);
+  });
+
+  it("rejects an oversized buffered response", async () => {
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      fetchImpl: async () =>
+        new Response("x".repeat(5 * 1024 * 1024 + 1), {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+    });
+    await expect(client.fetchAdvisories("today")).rejects.toThrow(/too large/i);
+  });
+
+  it("combines the caller signal with the timeout signal", async () => {
+    const controller = new AbortController();
+    let seenSignal: AbortSignal | null | undefined;
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      fetchImpl: async (_input, init) => {
+        seenSignal = init?.signal;
+        return new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      },
+    });
+    await client.fetchAdvisories("today", controller.signal);
+    expect(seenSignal).toBeInstanceOf(AbortSignal);
+    expect(seenSignal?.aborted).toBe(false);
+    controller.abort();
+    expect(seenSignal?.aborted).toBe(true);
   });
 });

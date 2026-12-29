@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getUtility } from "../outages/utilities.ts";
 import {
+  addBenguetSource,
   BENGUET_BOUNDS,
   boundsForUtility,
   cityNameFor,
@@ -17,6 +18,7 @@ describe("benguet-map", () => {
       expect(cityNameFor(pcode)).toBeTruthy();
     }
     expect(provinceNameFor("0500501000")).toBe("Albay");
+    expect(provinceNameFor("1401101000")).toBe("Benguet");
   });
 
   it("resolves city names across utilities without the full gazetteer", () => {
@@ -76,6 +78,15 @@ describe("benguet-map", () => {
       ["get", "adm2_psgc"],
       ["literal", [500500000]],
     ]);
+  });
+
+  it("skips adding the source when it already exists", () => {
+    const map = {
+      getSource: vi.fn(() => ({ type: "vector" })),
+      addSource: vi.fn(),
+    };
+    addBenguetSource(map as never);
+    expect(map.addSource).not.toHaveBeenCalled();
   });
 
   it("matches nothing for an unknown utility", () => {

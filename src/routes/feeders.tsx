@@ -219,18 +219,22 @@ function FeederRow({
       open={open || undefined}
       className="group rounded-xl border border-(--line) bg-(--surface-strong)"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 shrink-0 text-(--sea-ink-soft) transition-transform group-open:rotate-90"
-        />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold text-(--sea-ink)">{feeder.label}</span>
-          <span className="truncate text-xs text-(--sea-ink-soft)">
-            {count} {count === 1 ? "barangay" : "barangays"} ·{" "}
-            {feeder.municipalities.join(", ")}
-          </span>
-        </div>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <summary className="flex min-w-0 flex-1 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-(--sea-ink-soft) transition-transform group-open:rotate-90"
+          />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold text-(--sea-ink)">
+              {feeder.label}
+            </span>
+            <span className="truncate text-xs text-(--sea-ink-soft)">
+              {count} {count === 1 ? "barangay" : "barangays"} ·{" "}
+              {feeder.municipalities.join(", ")}
+            </span>
+          </div>
+        </summary>
         {feeder.pcodes.length > 0 && (
           <Link
             to="/map"
@@ -241,7 +245,7 @@ function FeederRow({
             Show on map
           </Link>
         )}
-      </summary>
+      </div>
       <ul className="grid gap-x-4 gap-y-1 border-t border-(--line) px-4 py-3 text-sm sm:grid-cols-2">
         {feeder.barangays.map((barangay) => (
           <li
@@ -261,7 +265,7 @@ function FeederRow({
                   to="/map"
                   search={{ v: areaLink(barangay) }}
                   aria-label={`${barangay.name} on the map`}
-                  className="text-(--lagoon-deep) hover:underline"
+                  className="inline-flex min-h-6 min-w-6 items-center justify-center text-(--lagoon-deep) hover:underline"
                 >
                   <MapPin aria-hidden="true" className="inline size-3.5" />
                 </Link>

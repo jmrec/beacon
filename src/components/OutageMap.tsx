@@ -200,7 +200,7 @@ function MapButton({
       className={cn(
         MAP_BUTTON,
         pressed &&
-          "bg-(--lagoon-deep) text-white hover:bg-(--lagoon-deep)/85 dark:bg-(--lagoon) dark:text-slate-950 dark:hover:bg-(--lagoon)/85",
+          "bg-(--lagoon-deep) text-white hover:brightness-90 dark:bg-(--lagoon) dark:text-slate-950 dark:hover:bg-(--lagoon)/85",
         className,
       )}
       {...props}
@@ -1554,26 +1554,28 @@ export default function OutageMap({
             </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <MapButton
-                pressed={showResolvedOutages}
-                aria-label={
-                  showResolvedOutages
-                    ? "Hide resolved outages"
-                    : "Show resolved outages"
-                }
-                onClick={() => setShowResolvedOutages((v) => !v)}
-              >
-                <ZapOff />
-              </MapButton>
-            </TooltipTrigger>
-            <TooltipContent side="left">
-              {showResolvedOutages
-                ? "Hide resolved outages"
-                : "Show resolved outages"}
-            </TooltipContent>
-          </Tooltip>
+          {unscheduledEnabled && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <MapButton
+                  pressed={showResolvedOutages}
+                  aria-label={
+                    showResolvedOutages
+                      ? "Hide resolved outages"
+                      : "Show resolved outages"
+                  }
+                  onClick={() => setShowResolvedOutages((v) => !v)}
+                >
+                  <ZapOff />
+                </MapButton>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {showResolvedOutages
+                  ? "Hide resolved outages"
+                  : "Show resolved outages"}
+              </TooltipContent>
+            </Tooltip>
+          )}
 
           {feedersEnabled && (
             <Tooltip>
@@ -1682,16 +1684,6 @@ export default function OutageMap({
       </TooltipProvider>
 
       <div className="absolute right-2 top-3 z-10 flex flex-col gap-1.5 lg:hidden">
-        {feedersEnabled && (
-          <MapButton
-            pressed={feedersOpen || shownFeeder !== null}
-            aria-label={feedersLabel}
-            onClick={toggleFeeders}
-            className={cn(MAP_BUTTON_FRAME, "order-last")}
-          >
-            <Cable />
-          </MapButton>
-        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <MapButton
@@ -1771,6 +1763,16 @@ export default function OutageMap({
         >
           <Scan />
         </MapButton>
+        {feedersEnabled && (
+          <MapButton
+            pressed={feedersOpen || shownFeeder !== null}
+            aria-label={feedersLabel}
+            onClick={toggleFeeders}
+            className={MAP_BUTTON_FRAME}
+          >
+            <Cable />
+          </MapButton>
+        )}
       </div>
 
       <div className="absolute bottom-3 left-3 z-10 flex flex-col-reverse items-start gap-1.5">

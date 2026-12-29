@@ -93,12 +93,12 @@ export default function Header() {
           </Link>
         </div>
 
-        <div className="hidden items-center gap-x-4 text-sm font-semibold lg:flex">
+        <div className="hidden items-center gap-x-4 text-sm font-semibold xl:flex">
           {nav.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className="nav-link"
+              className="nav-link whitespace-nowrap"
               activeOptions={{ includeSearch: false }}
               activeProps={{ className: "is-active" }}
             >
@@ -110,18 +110,18 @@ export default function Header() {
         <div className="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
           <HomeAreaChip />
           {utilities.length >= 2 && (
-            <div className="hidden items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)] lg:flex">
-              <span>Utility</span>
+            <div className="hidden items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)] xl:flex">
+              <span className="whitespace-nowrap">Utility</span>
               <UtilitySelect utilities={utilities} />
             </div>
           )}
           {pathname !== "/uptime" && (
             <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
-              <span className="hidden lg:inline">Period</span>
+              <span className="hidden whitespace-nowrap xl:inline">Period</span>
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
-                className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-input/30"
+                className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring dark:border-input dark:bg-input/30"
                 aria-label="Outage period"
               >
                 {PERIOD_OPTIONS.map((p) => (
@@ -133,7 +133,7 @@ export default function Header() {
             </label>
           )}
 
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden items-center gap-2 xl:flex">
             <a
               href={GITHUB_URL}
               target="_blank"
@@ -192,7 +192,7 @@ function MobileMenu({
         <Button
           variant="ghost"
           size="icon"
-          className="lg:hidden"
+          className="xl:hidden"
           aria-label="Open menu"
         >
           <Menu aria-hidden="true" />
@@ -291,7 +291,7 @@ function UtilitySelect({
         });
         onSelect?.();
       }}
-      className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-input/30"
+      className="h-8 cursor-pointer rounded-md border bg-background px-2 text-xs font-medium shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring dark:border-input dark:bg-input/30"
       aria-label="Utility"
     >
       {utilities.map((utility) => (

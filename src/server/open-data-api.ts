@@ -73,6 +73,7 @@ export function jsonResponse(
 ): Response {
   const headers: Record<string, string> = {
     "Content-Type": "application/json; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
     ...CORS_HEADERS,
   };
   if (options.cacheControl) {
@@ -116,7 +117,13 @@ export function errorResponse(
 }
 
 export function optionsResponse(): Response {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...CORS_HEADERS,
+      "Access-Control-Max-Age": "86400",
+    },
+  });
 }
 
 export function handleOptionsRequest(): Response {
@@ -290,7 +297,7 @@ function validateUtility(url: URL): string | Response {
     return errorResponse(
       400,
       "INVALID_UTILITY",
-      `utility must be an active utility id (received "${utilityId}")`,
+      "utility must be an active utility id",
     );
   }
   return utilityId;
@@ -315,39 +322,44 @@ export async function handleOutagesRequest(
   }
   const period = rawPeriod;
 
-  const resolvedServices = services ?? (await getOutageServices());
-  const [feed, overlay] = await Promise.all([
-    resolvedServices.feed.getFeed(period, utilityId),
-    resolvedServices.overlay.getOverlay(period, utilityId),
-  ]);
+  try {
+    const resolvedServices = services ?? (await getOutageServices());
+    const [feed, overlay] = await Promise.all([
+      resolvedServices.feed.getFeed(period, utilityId),
+      resolvedServices.overlay.getOverlay(period, utilityId),
+    ]);
 
-  const range = periodRange(period, new Date());
-  const advisories = [...feed.unscheduled, ...feed.scheduled].map(
-    publicAdvisory,
-  );
-  const resolvedAreas = overlay.map(publicResolvedArea);
+    const range = periodRange(period, new Date());
+    const advisories = [...feed.unscheduled, ...feed.scheduled].map(
+      publicAdvisory,
+    );
+    const resolvedAreas = overlay.map(publicResolvedArea);
 
-  return envelopeResponse(
-    {
-      utilityId,
-      period,
-      range: {
-        from: range.from.toISOString(),
-        to: range.to.toISOString(),
+    return envelopeResponse(
+      {
+        utilityId,
+        period,
+        range: {
+          from: range.from.toISOString(),
+          to: range.to.toISOString(),
+        },
+        feedStatus: {
+          unscheduled: feed.unscheduled.length,
+          scheduled: feed.scheduled.length,
+        },
+        advisories,
+        resolvedAreas,
+        unresolvedCount: overlay.reduce(
+          (count, outage) => count + outage.unresolved.length,
+          0,
+        ),
       },
-      feedStatus: {
-        unscheduled: feed.unscheduled.length,
-        scheduled: feed.scheduled.length,
-      },
-      advisories,
-      resolvedAreas,
-      unresolvedCount: overlay.reduce(
-        (count, outage) => count + outage.unresolved.length,
-        0,
-      ),
-    },
-    { utilityId, period },
-  );
+      { utilityId, period },
+    );
+  } catch (error) {
+    console.error("open-data-api: outages request failed", error);
+    return errorResponse(500, "INTERNAL_ERROR", "Internal server error");
+  }
 }
 
 export async function handleUptimeRequest(
@@ -383,17 +395,47 @@ export async function handleUptimeRequest(
     pcode = normalized;
   }
 
-  const uptime = services?.uptime ?? (await getOutageServices()).uptime;
+  try {
+    const uptime = services?.uptime ?? (await getOutageServices()).uptime;
 
-  if (pcode) {
-    const report = await uptime.getBarangayUptime(window, pcode, utilityId);
-    if (!report) {
-      return errorResponse(
-        404,
-        "NOT_FOUND",
-        `no uptime for pcode ${pcode} in utility ${utilityId}`,
+    if (pcode) {
+      const report = await uptime.getBarangayUptime(window, pcode, utilityId);
+      if (!report) {
+        return errorResponse(
+          404,
+          "NOT_FOUND",
+          `no uptime for pcode ${pcode} in utility ${utilityId}`,
+        );
+      }
+      return envelopeResponse(
+        {
+          utilityId,
+          window: report.window,
+          from: report.from,
+          to: report.to,
+          bucketMs: report.bucketMs,
+          coverageStart: report.coverageStart,
+          barangay: {
+            pcode: report.barangay.pcode,
+            name: report.barangay.name,
+            municipality: report.barangay.municipality,
+            feeders: report.barangay.feeders,
+          },
+          bars: report.bars,
+          uptimePct: report.uptimePct,
+          downtimeMs: report.downtimeMs,
+          outages: report.outages,
+          possibleOutages: report.possibleOutages,
+          notices: report.notices.map(publicNotice),
+          planned: report.planned.map(publicBarangayPlanned),
+        },
+        { utilityId, window, mode: "barangay", pcode },
       );
     }
+
+    const report = await uptime.getUptime(window, utilityId);
+    const barangays = await uptime.listBarangays(utilityId);
+
     return envelopeResponse(
       {
         utilityId,
@@ -402,41 +444,16 @@ export async function handleUptimeRequest(
         to: report.to,
         bucketMs: report.bucketMs,
         coverageStart: report.coverageStart,
-        barangay: {
-          pcode: report.barangay.pcode,
-          name: report.barangay.name,
-          municipality: report.barangay.municipality,
-          feeders: report.barangay.feeders,
-        },
-        bars: report.bars,
-        uptimePct: report.uptimePct,
-        downtimeMs: report.downtimeMs,
-        outages: report.outages,
-        possibleOutages: report.possibleOutages,
-        notices: report.notices.map(publicNotice),
-        planned: report.planned.map(publicBarangayPlanned),
+        feeders: report.feeders,
+        planned: report.planned.map(publicPlanned),
+        unmapped: report.unmapped.map(publicUnmapped),
+        unmappedCount: report.unmapped.length,
+        barangayCount: barangays.length,
       },
-      { utilityId, window, mode: "barangay", pcode },
+      { utilityId, window, mode: "summary" },
     );
+  } catch (error) {
+    console.error("open-data-api: uptime request failed", error);
+    return errorResponse(500, "INTERNAL_ERROR", "Internal server error");
   }
-
-  const report = await uptime.getUptime(window, utilityId);
-  const barangays = await uptime.listBarangays(utilityId);
-
-  return envelopeResponse(
-    {
-      utilityId,
-      window: report.window,
-      from: report.from,
-      to: report.to,
-      bucketMs: report.bucketMs,
-      coverageStart: report.coverageStart,
-      feeders: report.feeders,
-      planned: report.planned.map(publicPlanned),
-      unmapped: report.unmapped.map(publicUnmapped),
-      unmappedCount: report.unmapped.length,
-      barangayCount: barangays.length,
-    },
-    { utilityId, window, mode: "summary" },
-  );
 }

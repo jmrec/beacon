@@ -124,6 +124,10 @@ function applyStatusFilter(api: GridApi, nextStatus: string) {
 
 const EMPTY_ROWS: OutageRow[] = [];
 
+function statusTone(status: StatusKey) {
+  return STATUS_TONE[status].replace("text-amber-700", "text-amber-800");
+}
+
 function TypeCell({ value }: { value?: string }) {
   const scheduled = value === "Scheduled";
   return (
@@ -132,7 +136,7 @@ function TypeCell({ value }: { value?: string }) {
       className={
         scheduled
           ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
       }
     >
       {value ?? ""}
@@ -145,7 +149,7 @@ function FlagBadge({ reason }: { reason: string }) {
     <Badge
       variant="outline"
       title={reason}
-      className="border-amber-500/50 text-amber-700 dark:text-amber-300"
+      className="border-amber-500/50 text-amber-800 dark:text-amber-300"
     >
       Flagged
     </Badge>
@@ -156,7 +160,7 @@ function StatusCell({ data }: { data?: OutageRow }) {
   if (!data) return null;
   return (
     <span className="inline-flex items-center gap-1">
-      <Badge variant="secondary" className={STATUS_TONE[data.status]}>
+      <Badge variant="secondary" className={statusTone(data.status)}>
         {STATUS_LABEL[data.status]}
       </Badge>
       {data.flag && <FlagBadge reason={data.flag} />}
@@ -455,14 +459,15 @@ export default function OutageList() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search outages…"
-                  className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] py-2 pl-9 pr-3 text-sm text-[var(--sea-ink)] outline-none transition placeholder:text-[var(--sea-ink-soft)] focus:border-[var(--lagoon)]"
+                  aria-label="Search outages"
+                  className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] py-2 pl-9 pr-3 text-sm text-[var(--sea-ink)] outline-none transition placeholder:text-[var(--sea-ink-soft)] focus:border-[var(--lagoon)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 aria-label="Filter by status"
-                className="rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] px-3 py-2 text-sm font-medium text-[var(--sea-ink)] outline-none"
+                className="rounded-xl border border-[var(--line)] bg-[var(--surface-strong)] px-3 py-2 text-sm font-medium text-[var(--sea-ink)] outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">All statuses</option>
                 {statusOptions.map((s) => (
@@ -520,7 +525,7 @@ function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <TypeCell value={row.type} />
-              <Badge variant="secondary" className={STATUS_TONE[row.status]}>
+              <Badge variant="secondary" className={statusTone(row.status)}>
                 {STATUS_LABEL[row.status]}
               </Badge>
               {row.flag && <FlagBadge reason={row.flag} />}
@@ -680,7 +685,7 @@ function Overview({
             label: "Unscheduled",
             value: String(data.unscheduled.length),
             icon: Zap,
-            iconClass: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+            iconClass: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
           },
         ]
       : []),

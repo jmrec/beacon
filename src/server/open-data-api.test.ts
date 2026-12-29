@@ -30,6 +30,7 @@ function expectOkHeaders(response: Response) {
   expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
     "GET, OPTIONS",
   );
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
 }
 
 function expectErrorHeaders(response: Response) {
@@ -40,6 +41,7 @@ function expectErrorHeaders(response: Response) {
   expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
     "GET, OPTIONS",
   );
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   expect(response.headers.get("Cache-Control")).toBe("no-store");
 }
 
@@ -54,6 +56,18 @@ const feed: OutageFeed = {
       consumers: null,
       purpose: "Repair",
       startsAt: "2026-11-28T08:00:00+08:00",
+      endsAt: null,
+      restoredAheadAt: "2026-11-28T10:00:00+08:00",
+    },
+    {
+      id: 102,
+      kind: "unscheduled",
+      feeder: "FEEDER_05",
+      area: "Baguio City: Irisan",
+      status: { kind: "unscheduled", state: "ongoing" },
+      consumers: null,
+      purpose: "Repair",
+      startsAt: "2026-11-28T09:00:00+08:00",
       endsAt: null,
     },
   ],
@@ -80,7 +94,7 @@ const overlay: AreaOverlayOutage[] = [
     ongoing: true,
     resolvedRecently: false,
     placedBy: "rules",
-    unresolved: ["Unread place"],
+    unresolved: ["Unread place", "Second unread place"],
     municipalities: [
       {
         id: 1401102,
@@ -159,6 +173,14 @@ const report: UptimeReport = {
       startsAt: new Date("2026-11-27T00:00:00Z"),
       endsAt: new Date("2026-11-27T04:00:00Z"),
     },
+    {
+      kind: "unscheduled",
+      id: 17,
+      feederRaw: "Feeder 17",
+      area: "Second unmapped place",
+      startsAt: new Date("2026-11-27T01:00:00Z"),
+      endsAt: new Date("2026-11-27T05:00:00Z"),
+    },
   ],
   planned: [
     {
@@ -191,8 +213,8 @@ const barangayReport: BarangayUptime = {
   bars: [],
   uptimePct: 100,
   downtimeMs: 0,
-  outages: 0,
-  possibleOutages: 0,
+  outages: 2,
+  possibleOutages: 5,
   notices: [
     {
       kind: "scheduled",
@@ -230,6 +252,7 @@ describe("Open Data API", () => {
       expect(response.headers.get("Access-Control-Allow-Methods")).toBe(
         "GET, OPTIONS",
       );
+      expect(response.headers.get("Access-Control-Max-Age")).toBe("86400");
       expect(response.body).toBeNull();
     });
   });
@@ -253,6 +276,7 @@ describe("Open Data API", () => {
       });
       expect(body.meta.generatedAt).toMatch(NOW_ISO);
       const active = listActiveUtilities();
+      expect(body.meta.count).toBe(active.length);
       expect(body.data).toHaveLength(active.length);
       expect(body.data[0]).toEqual({
         id: active[0].id,
@@ -286,8 +310,9 @@ describe("Open Data API", () => {
       );
       expect(response.status).toBe(400);
       expectErrorHeaders(response);
-      expect((await response.json()).error).toMatchObject({
+      expect((await response.json()).error).toEqual({
         code: "INVALID_UTILITY",
+        message: "utility must be an active utility id",
       });
       expect(services.feed.getFeed).not.toHaveBeenCalled();
     });
@@ -336,15 +361,18 @@ describe("Open Data API", () => {
         Date.parse(body.data.range.from),
       );
       expect(body.data.feedStatus).toEqual({
-        unscheduled: 1,
+        unscheduled: 2,
         scheduled: 1,
       });
-      expect(body.data.advisories).toHaveLength(2);
+      expect(body.data.advisories).toHaveLength(3);
       expect(body.data.advisories[0]).toMatchObject({
         id: 101,
         kind: "unscheduled",
         area: "Baguio City: Asin",
+        restoredAheadAt: "2026-11-28T10:00:00+08:00",
       });
+      expect(body.data.advisories[1]).not.toHaveProperty("restoredAheadAt");
+      expect(body.data.advisories[2]).not.toHaveProperty("restoredAheadAt");
       expect(body.data.resolvedAreas).toEqual([
         {
           outageId: 101,
@@ -367,7 +395,7 @@ describe("Open Data API", () => {
               ],
             },
           ],
-          unresolved: ["Unread place"],
+          unresolved: ["Unread place", "Second unread place"],
         },
         {
           outageId: 202,
@@ -393,7 +421,7 @@ describe("Open Data API", () => {
           unresolved: [],
         },
       ]);
-      expect(body.data.unresolvedCount).toBe(1);
+      expect(body.data.unresolvedCount).toBe(2);
       expect(body.data.resolvedAreas[0]).not.toHaveProperty("key");
       expect(body.data.resolvedAreas[0]).not.toHaveProperty("aiPcodes");
       const serialized = JSON.stringify(body.data);
@@ -489,6 +517,14 @@ describe("Open Data API", () => {
                     confidence: "high",
                     scope: { kind: "excluded", areas: ["Sitio X"] },
                   },
+                  {
+                    id: 237,
+                    name: "Bayan",
+                    mention: "Bayan",
+                    pcode: "1401105007",
+                    confidence: "high",
+                    scope: { kind: "included", areas: ["Purok 1"] },
+                  },
                 ],
               },
             },
@@ -523,15 +559,32 @@ describe("Open Data API", () => {
       );
       const body = await response.json();
       expect(body.data.resolvedAreas[0].pcodes).toEqual(
-        ["1401105006", ...bokodPcodes].sort(),
+        ["1401105006", "1401105007", ...bokodPcodes].sort(),
       );
-      expect(body.data.resolvedAreas[0].municipalities[0].barangays[0]).toEqual(
+      expect(body.data.resolvedAreas[0].municipalities[0].barangays).toEqual([
         {
           pcode: "1401105006",
           name: "Bangao",
           scope: { kind: "excluded", areas: ["Sitio X"] },
         },
-      );
+        {
+          pcode: "1401105007",
+          name: "Bayan",
+          scope: { kind: "included", areas: ["Purok 1"] },
+        },
+      ]);
+      expect(body.data.resolvedAreas[0].municipalities[1]).toEqual({
+        pcode: "1401104000",
+        name: "Bokod",
+        scope: { kind: "excluded" },
+        barangays: [
+          {
+            pcode: "1401104001",
+            name: "Poblacion",
+            scope: { kind: "whole" },
+          },
+        ],
+      });
     });
 
     it("forwards explicit utility and period query params", async () => {
@@ -551,6 +604,54 @@ describe("Open Data API", () => {
         "last_week",
         utilityId,
       );
+    });
+
+    it("sanitizes service failures as a 500 without leaking paths", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const failing = {
+          feed: {
+            getFeed: vi.fn(async () => {
+              throw new Error("ENOENT /srv/beacon/private.sqlite");
+            }),
+          },
+          overlay: { getOverlay: vi.fn(async () => overlay) },
+        };
+        const response = await handleOutagesRequest(
+          get("http://localhost/api/v1/outages"),
+          failing,
+        );
+        expect(response.status).toBe(500);
+        expectErrorHeaders(response);
+        expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+        const text = await response.text();
+        expect(text).not.toContain("/srv/beacon");
+        expect(JSON.parse(text)).toEqual({
+          error: { code: "INTERNAL_ERROR", message: "Internal server error" },
+        });
+        expect(errorSpy).toHaveBeenCalled();
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it("returns a short static 400 message for a long script utility query", async () => {
+      const malicious = `<script>alert(1)</script>${"a".repeat(600)}`;
+      const response = await handleOutagesRequest(
+        get(
+          `http://localhost/api/v1/outages?utility=${encodeURIComponent(malicious)}`,
+        ),
+        services,
+      );
+      expect(response.status).toBe(400);
+      expectErrorHeaders(response);
+      const body = await response.json();
+      expect(body.error).toEqual({
+        code: "INVALID_UTILITY",
+        message: "utility must be an active utility id",
+      });
+      expect(body.error.message.length).toBeLessThan(200);
+      expect(JSON.stringify(body)).not.toContain("<script>");
     });
   });
 
@@ -654,7 +755,8 @@ describe("Open Data API", () => {
       });
       expect(body.data.from).toBe(report.from.toISOString());
       expect(body.data.to).toBe(report.to.toISOString());
-      expect(body.data.unmappedCount).toBe(1);
+      expect(body.data.coverageStart).toBe(report.coverageStart?.toISOString());
+      expect(body.data.unmappedCount).toBe(2);
       expect(body.data.unmapped).toEqual([
         {
           kind: "scheduled",
@@ -662,6 +764,13 @@ describe("Open Data API", () => {
           area: "Unmapped place",
           startsAt: "2026-11-27T00:00:00.000Z",
           endsAt: "2026-11-27T04:00:00.000Z",
+        },
+        {
+          kind: "unscheduled",
+          id: 17,
+          area: "Second unmapped place",
+          startsAt: "2026-11-27T01:00:00.000Z",
+          endsAt: "2026-11-27T05:00:00.000Z",
         },
       ]);
       expect(body.data.planned).toEqual([
@@ -713,8 +822,13 @@ describe("Open Data API", () => {
         utilityId: "beneco",
         window: "7d",
         uptimePct: 100,
+        outages: 2,
+        possibleOutages: 5,
         barangay: { pcode: "1430300002", name: "Bangao" },
       });
+      expect(body.data.coverageStart).toBe(
+        barangayReport.coverageStart?.toISOString(),
+      );
       expect(body.data.barangay).toEqual({
         pcode: "1430300002",
         name: "Bangao",
@@ -761,6 +875,36 @@ describe("Open Data API", () => {
         services,
       );
       expect(services.uptime.getUptime).toHaveBeenCalledWith("90d", utilityId);
+    });
+
+    it("sanitizes service failures as a 500 without leaking paths", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const failing = {
+          uptime: {
+            getUptime: vi.fn(async () => {
+              throw new Error("ENOENT /srv/beacon/private.sqlite");
+            }),
+            getBarangayUptime: vi.fn(),
+            listBarangays: vi.fn(),
+          },
+        };
+        const response = await handleUptimeRequest(
+          get("http://localhost/api/v1/uptime"),
+          failing,
+        );
+        expect(response.status).toBe(500);
+        expectErrorHeaders(response);
+        expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+        const text = await response.text();
+        expect(text).not.toContain("/srv/beacon");
+        expect(JSON.parse(text)).toEqual({
+          error: { code: "INTERNAL_ERROR", message: "Internal server error" },
+        });
+        expect(errorSpy).toHaveBeenCalled();
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
   });
 });
