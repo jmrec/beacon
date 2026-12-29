@@ -31,6 +31,7 @@ export function normalizeLegacyPcode(
 
 const HUC_PROVINCE: Record<string, string> = {
   "14303": "1401100000",
+  "04312": "0405600000",
   "07306": "0702200000",
   "07313": "0702200000",
 };

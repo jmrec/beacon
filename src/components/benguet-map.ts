@@ -43,6 +43,13 @@ const CITY_NAMES: Record<string, string> = cityNames;
 const PROVINCE_NAMES: Record<string, string> = {
   "0102900000": "Ilocos Sur",
   "0300800000": "Bataan",
+  "0301400000": "Bulacan",
+  "0305400000": "Pampanga",
+  "0401000000": "Batangas",
+  "0402100000": "Cavite",
+  "0403400000": "Laguna",
+  "0405600000": "Quezon",
+  "0405800000": "Rizal",
   "0500500000": "Albay",
   "0502000000": "Catanduanes",
   "0601900000": "Capiz",

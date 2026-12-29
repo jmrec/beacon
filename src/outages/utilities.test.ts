@@ -76,7 +76,7 @@ describe("utility franchise registry", () => {
       {
         id: "meralco",
         capabilities: { feeders: false, unscheduled: false },
-        municipalities: 31,
+        municipalities: 123,
       },
       {
         id: "penelco",
