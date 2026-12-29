@@ -47,6 +47,7 @@ export interface D1DatabaseLike {
 const MAX_BOUND_PARAMS = 90;
 const MAX_BATCH_STATEMENTS = 50;
 const MAX_IN_KEYS = 50;
+const PAIR_ROWS_PER_INSERT = 20;
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const parts: T[][] = [];
@@ -78,7 +79,7 @@ export function createBindingD1Executor(db: D1DatabaseLike): D1Executor {
 
 interface D1HttpBody {
   success?: boolean;
-  result?: { results?: unknown[] }[];
+  result?: unknown;
   errors?: { message?: string }[];
 }
 
@@ -121,7 +122,17 @@ export function createHttpD1Executor(config: {
         `D1 HTTP query was not successful${detail ? `: ${detail}` : body ? ": success=false" : ": invalid JSON response"}`,
       );
     }
-    return body.result?.[0]?.results ?? [];
+    if (!Array.isArray(body.result)) {
+      throw new Error("D1 HTTP query failed: response result is not an array");
+    }
+    const first = body.result[0] as { results?: unknown } | null | undefined;
+    const results = first?.results;
+    if (first !== undefined && !Array.isArray(results)) {
+      throw new Error(
+        "D1 HTTP query failed: response result[0].results is not an array",
+      );
+    }
+    return Array.isArray(results) ? results : [];
   }
 
   return {
@@ -203,16 +214,21 @@ export class D1OutageStore implements OutageStore {
       existing !== null && pairsEqual(existing.pairs, set.pairs);
     const statements: D1Statement[] = [];
     if (!unchanged) {
+      statements.push({
+        sql: "DELETE FROM meta WHERE key = ?",
+        params: ["pairs_refreshed_at"],
+      });
       statements.push({ sql: "DELETE FROM pairs" });
-      for (const pair of set.pairs) {
+      for (const part of chunk(set.pairs, PAIR_ROWS_PER_INSERT)) {
+        const rows = part.map(() => "(?, ?, ?, ?)").join(", ");
         statements.push({
-          sql: "INSERT INTO pairs (feeder, barangay_id, barangay, municipality) VALUES (?, ?, ?, ?)",
-          params: [
+          sql: `INSERT INTO pairs (feeder, barangay_id, barangay, municipality) VALUES ${rows}`,
+          params: part.flatMap((pair) => [
             pair.feeder,
             pair.barangayId,
             pair.barangay,
             pair.municipality,
-          ],
+          ]),
         });
       }
     }

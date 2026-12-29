@@ -5,7 +5,9 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
+import { D1OutageStore } from "./d1-store.ts";
 import { diffAdvisories, pairsEqual } from "./diff.ts";
+import { fakeD1 } from "./fake-d1.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
 import { SqliteOutageStore } from "./sqlite-store.ts";
 import type { OutageStore, SavedPlacement, SavedResolution } from "./types.ts";
@@ -29,18 +31,38 @@ function advisory(overrides: Partial<Advisory>): Advisory {
   };
 }
 
-const factories: [string, () => OutageStore][] = [
-  ["in-memory", () => new InMemoryOutageStore()],
-  ["sqlite", () => new SqliteOutageStore(":memory:")],
-];
+const factories: [string, () => { store: OutageStore; close?: () => void }][] =
+  [
+    ["in-memory", () => ({ store: new InMemoryOutageStore() })],
+    [
+      "sqlite",
+      () => {
+        const store = new SqliteOutageStore(":memory:");
+        return { store, close: () => store.close() };
+      },
+    ],
+    [
+      "d1",
+      () => {
+        const fake = fakeD1();
+        return {
+          store: new D1OutageStore(fake.executor),
+          close: () => fake.sqlite.close(),
+        };
+      },
+    ],
+  ];
 
 describe.each(factories)("OutageStore: %s", (_name, create) => {
   let store: OutageStore;
+  let close = () => {};
   beforeEach(() => {
-    store = create();
+    const created = create();
+    store = created.store;
+    close = created.close ?? close;
   });
   afterEach(() => {
-    if (store instanceof SqliteOutageStore) store.close();
+    close();
   });
 
   it("lists advisories that overlap a range", async () => {

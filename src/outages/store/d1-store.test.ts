@@ -1,22 +1,14 @@
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
-import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import {
   createBindingD1Executor,
   createHttpD1Executor,
   type D1DatabaseLike,
   type D1Executor,
   D1OutageStore,
-  type D1Statement,
 } from "./d1-store.ts";
+import { type FakeD1, fakeD1 } from "./fake-d1.ts";
 import type { SavedPlacement, SavedResolution } from "./types.ts";
-
-const migrationSql = readFileSync(
-  new URL("../../../migrations/0001_initial.sql", import.meta.url),
-  "utf8",
-);
 
 const at = (iso: string) => new Date(iso);
 
@@ -37,42 +29,13 @@ function advisory(overrides: Partial<Advisory>): Advisory {
   };
 }
 
-type SqlValue = string | number | null | Uint8Array;
-
-interface FakeD1 {
-  executor: D1Executor;
-  sqlite: DatabaseSync;
-  statements: D1Statement[];
-  batches: D1Statement[][];
-}
-
-function fakeD1(): FakeD1 {
-  const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(migrationSql);
-  const statements: D1Statement[] = [];
-  const batches: D1Statement[][] = [];
-  const values = (stmt: D1Statement) => (stmt.params ?? []) as SqlValue[];
-  const executor: D1Executor = {
-    async query<T>(stmt: D1Statement): Promise<T[]> {
-      statements.push(stmt);
-      return sqlite.prepare(stmt.sql).all(...values(stmt)) as unknown as T[];
-    },
-    async batch(stmts: readonly D1Statement[]): Promise<void> {
-      batches.push([...stmts]);
-      statements.push(...stmts);
-      sqlite.exec("BEGIN");
-      try {
-        for (const stmt of stmts) {
-          sqlite.prepare(stmt.sql).run(...values(stmt));
-        }
-        sqlite.exec("COMMIT");
-      } catch (error) {
-        sqlite.exec("ROLLBACK");
-        throw error;
-      }
-    },
+function pair(index: number) {
+  return {
+    feeder: `FEEDER_${String(index).padStart(3, "0")}`,
+    barangayId: index,
+    barangay: `Barangay ${index}`,
+    municipality: "BAGUIO CITY",
   };
-  return { executor, sqlite, statements, batches };
 }
 
 const savedResolution: SavedResolution = {
@@ -111,7 +74,7 @@ const placement: SavedPlacement = {
   updatedAt: at("2026-12-30T00:00:00Z"),
 };
 
-describe("D1OutageStore contract", () => {
+describe("D1OutageStore", () => {
   let fake: FakeD1;
   let store: D1OutageStore;
 
@@ -154,116 +117,8 @@ describe("D1OutageStore contract", () => {
     ]);
   });
 
-  it("lists advisories that overlap a range", async () => {
-    await store.upsertAdvisories([
-      advisory({ id: 1 }),
-      advisory({
-        id: 2,
-        startsAt: at("2026-11-20T01:00:00Z"),
-        endsAt: at("2026-11-20T02:00:00Z"),
-      }),
-      advisory({
-        id: 3,
-        state: "ongoing",
-        startsAt: at("2026-11-22T00:00:00Z"),
-        endsAt: null,
-      }),
-      advisory({
-        id: 4,
-        kind: "scheduled",
-        state: "scheduled",
-        startsAt: at("2026-12-01T01:00:00Z"),
-        endsAt: at("2026-12-01T09:00:00Z"),
-      }),
-      advisory({ id: 5, startsAt: null, endsAt: null }),
-      advisory({
-        id: 6,
-        startsAt: at("2026-11-22T00:00:00Z"),
-        endsAt: at("2026-11-25T00:00:00Z"),
-      }),
-      advisory({ id: 7, state: "ongoing", startsAt: null, endsAt: null }),
-    ]);
-    const found = await store.listAdvisories({
-      from: at("2026-11-23T00:00:00Z"),
-      to: at("2026-11-24T00:00:00Z"),
-    });
-    expect(found.map((a) => a.id).sort()).toEqual([1, 3, 6, 7]);
-  });
-
-  it("keeps utilities and advisory kinds apart", async () => {
-    await store.upsertAdvisories([
-      advisory({ id: 1, area: "BENECO area" }),
-      advisory({ id: 1, kind: "scheduled", state: "scheduled" }),
-      advisory({ id: 1, utilityId: "other-coop", area: "Other area" }),
-    ]);
-    const range = {
-      from: at("2026-11-01T00:00:00Z"),
-      to: at("2026-12-01T00:00:00Z"),
-    };
-    expect(
-      (await store.listAdvisories(range)).map((a) => a.utilityId).sort(),
-    ).toEqual([DEFAULT_UTILITY_ID, DEFAULT_UTILITY_ID, "other-coop"]);
-    const beneco = await store.listAdvisories(range, DEFAULT_UTILITY_ID);
-    expect(beneco.map((a) => a.kind).sort()).toEqual([
-      "scheduled",
-      "unscheduled",
-    ]);
-    expect(beneco.every((a) => a.utilityId === DEFAULT_UTILITY_ID)).toBe(true);
-    const other = await store.listAdvisories(range, "other-coop");
-    expect(other).toHaveLength(1);
-    expect(other[0].area).toBe("Other area");
-  });
-
-  it("round-trips dates, restoredAheadAt, and utilityId", async () => {
-    const original = advisory({
-      id: 1,
-      restoredAheadAt: at("2026-11-23T02:00:00Z"),
-    });
-    await store.upsertAdvisories([original]);
-    const [found] = await store.listAdvisories({
-      from: at("2026-11-01T00:00:00Z"),
-      to: at("2026-12-01T00:00:00Z"),
-    });
-    expect(found).toEqual({ ...original, utilityId: DEFAULT_UTILITY_ID });
-    expect(found.startsAt).toBeInstanceOf(Date);
-    expect(found.restoredAheadAt).toBeInstanceOf(Date);
-  });
-
-  it("filters open advisories by utility", async () => {
-    await store.upsertAdvisories([
-      advisory({ id: 1, state: "ongoing", endsAt: null }),
-      advisory({
-        id: 2,
-        utilityId: "other-coop",
-        state: "ongoing",
-        endsAt: null,
-      }),
-    ]);
-    expect((await store.listOpenAdvisories()).map((a) => a.id).sort()).toEqual([
-      1, 2,
-    ]);
-    expect(
-      (await store.listOpenAdvisories(DEFAULT_UTILITY_ID)).map((a) => a.id),
-    ).toEqual([1]);
-    expect(
-      (await store.listOpenAdvisories("other-coop")).map((a) => a.id),
-    ).toEqual([2]);
-    await store.upsertAdvisories([advisory({ id: 1 })]);
-    expect(
-      (await store.listOpenAdvisories(DEFAULT_UTILITY_ID)).map((a) => a.id),
-    ).toEqual([]);
-  });
-
-  it("saves and loads pairs, skipping DELETE/INSERT when unchanged", async () => {
-    const pairs = [
-      {
-        feeder: "FEEDER_03",
-        barangayId: 1,
-        barangay: "Asin",
-        municipality: "BAGUIO CITY",
-      },
-    ];
-    expect(await store.loadPairs()).toBeNull();
+  it("skips DELETE/INSERT writes when pairs are unchanged", async () => {
+    const pairs = [pair(1)];
     const first = { pairs, refreshedAt: at("2026-11-28T00:00:00Z") };
     await store.savePairs(first);
     expect(await store.loadPairs()).toEqual(first);
@@ -276,7 +131,7 @@ describe("D1OutageStore contract", () => {
 
     fake.statements.length = 0;
     const same = {
-      pairs: pairs.map((pair) => ({ ...pair })),
+      pairs: pairs.map((item) => ({ ...item })),
       refreshedAt: at("2026-11-29T00:00:00Z"),
     };
     await store.savePairs(same);
@@ -286,167 +141,57 @@ describe("D1OutageStore contract", () => {
         /DELETE FROM pairs|INSERT INTO pairs/i.test(s.sql),
       ),
     ).toBe(false);
-
-    fake.statements.length = 0;
-    const changed = {
-      pairs: [{ ...pairs[0], barangay: "Other" }],
-      refreshedAt: at("2026-11-30T00:00:00Z"),
-    };
-    await store.savePairs(changed);
-    expect(await store.loadPairs()).toEqual(changed);
-    expect(fake.statements.some((s) => /DELETE FROM pairs/i.test(s.sql))).toBe(
-      true,
-    );
   });
 
-  it("moves coverage earlier per utility under concurrent calls", async () => {
-    expect(await store.loadCoverageStart()).toBeNull();
-    await Promise.all([
-      store.extendCoverage(at("2026-11-20T00:00:00Z")),
-      store.extendCoverage(at("2026-11-25T00:00:00Z")),
-      store.extendCoverage(at("2026-11-22T00:00:00Z")),
-    ]);
-    expect(await store.loadCoverageStart()).toEqual(at("2026-11-20T00:00:00Z"));
-    await store.extendCoverage(at("2026-11-25T00:00:00Z"), "aleco");
-    expect(await store.loadCoverageStart("aleco")).toEqual(
-      at("2026-11-25T00:00:00Z"),
-    );
-    await store.extendCoverage(at("2026-11-15T00:00:00Z"), "aleco");
-    expect(await store.loadCoverageStart("beneco")).toEqual(
-      at("2026-11-20T00:00:00Z"),
-    );
-    expect(await store.loadCoverageStart("aleco")).toEqual(
-      at("2026-11-15T00:00:00Z"),
-    );
-    expect(await store.loadCoverageStart("other-coop")).toBeNull();
-  });
-
-  it("records gaps and lists them in order per utility", async () => {
-    const range = {
-      from: at("2026-11-23T00:00:00Z"),
-      to: at("2026-11-24T00:00:00Z"),
-    };
-    await store.recordGap({
-      at: at("2026-11-23T05:00:00Z"),
-      source: "advisories",
-      reason: "timeout",
+  it("packs a 431-pair rewrite into one batch under the parameter limit", async () => {
+    const pairs = Array.from({ length: 431 }, (_, index) => pair(index));
+    await store.savePairs({
+      pairs,
+      refreshedAt: at("2026-11-28T00:00:00Z"),
     });
-    await store.recordGap({
-      at: at("2026-11-23T02:00:00Z"),
-      source: "mapping",
-      reason: "stale",
-    });
-    await store.recordGap({
-      at: at("2026-11-23T03:00:00Z"),
-      source: "advisories",
-      reason: "other",
-      utilityId: "other-coop",
-    });
-    const all = await store.listGaps(range);
-    expect(all.map((g) => g.reason)).toEqual(["stale", "other", "timeout"]);
-    expect(all[0].at).toBeInstanceOf(Date);
-    expect(all.map((g) => g.utilityId)).toEqual([
-      DEFAULT_UTILITY_ID,
-      "other-coop",
-      DEFAULT_UTILITY_ID,
-    ]);
+    expect(fake.batches).toHaveLength(1);
+    expect(fake.batches[0].length).toBeLessThanOrEqual(50);
     expect(
-      (await store.listGaps(range, DEFAULT_UTILITY_ID)).map((g) => g.reason),
-    ).toEqual(["stale", "timeout"]);
-    expect(
-      (await store.listGaps(range, "other-coop")).map((g) => g.reason),
-    ).toEqual(["other"]);
+      Math.max(
+        ...fake.batches[0].map((statement) => statement.params?.length ?? 0),
+      ),
+    ).toBeLessThanOrEqual(90);
+    expect((await store.loadPairs())?.pairs).toEqual(pairs);
   });
 
-  it("saves AI answers and loads only the keys that have one", async () => {
-    await store.saveResolution(savedResolution);
-    const found = await store.loadResolutions(["abc", "missing"]);
-    expect([...found.keys()]).toEqual(["abc"]);
-    expect(found.get("abc")).toEqual(savedResolution);
-    expect(found.get("abc")?.resolvedAt).toBeInstanceOf(Date);
-    expect((await store.loadResolutions([])).size).toBe(0);
-
-    const { gazetteerVersion: _, ...older } = savedResolution;
-    await store.saveResolution(older);
-    expect((await store.loadResolutions(["abc"])).get("abc")).toEqual(older);
-  });
-
-  it("saves cause categories and overwrites a key on a second save", async () => {
-    expect((await store.loadCauses()).size).toBe(0);
-    await store.saveCauses([
-      {
-        key: "vegetation related",
-        category: "vegetation",
-        model: "m",
-        classifiedAt: at("2026-12-15T01:00:00Z"),
-      },
-      {
-        key: "bumped pole",
-        category: "external_damage",
-        model: "m",
-        classifiedAt: at("2026-12-15T01:00:00Z"),
-      },
-    ]);
-    await store.saveCauses([
-      {
-        key: "bumped pole",
-        category: "other",
-        model: "m2",
-        classifiedAt: at("2026-12-16T01:00:00Z"),
-      },
-    ]);
-    const found = await store.loadCauses();
-    expect(found.size).toBe(2);
-    expect(found.get("vegetation related")).toEqual({
-      key: "vegetation related",
-      category: "vegetation",
-      model: "m",
-      classifiedAt: at("2026-12-15T01:00:00Z"),
-    });
-    expect(found.get("bumped pole")).toMatchObject({
-      category: "other",
-      model: "m2",
-    });
-  });
-
-  it("saves, updates, and loads placements by composite key", async () => {
-    const other: SavedPlacement = {
-      ...placement,
-      utilityId: "other-coop",
-      id: 202,
-      areaKey: "key-2",
+  it("invalidates cached pairs on a mid-write failure instead of exposing partial rows", async () => {
+    const first = {
+      pairs: [pair(1)],
+      refreshedAt: at("2026-11-28T00:00:00Z"),
     };
-    await store.savePlacements([placement, other]);
-    const loaded = await store.loadPlacements([
-      { utilityId: "beneco", kind: "unscheduled", id: 101 },
-      { utilityId: "other-coop", kind: "unscheduled", id: 202 },
-      { utilityId: "beneco", kind: "unscheduled", id: 999 },
-    ]);
-    expect(loaded.size).toBe(2);
-    expect(loaded.get("beneco:unscheduled:101")?.affected).toEqual(
-      placement.affected,
-    );
-    expect(loaded.get("beneco:unscheduled:101")?.updatedAt).toBeInstanceOf(
-      Date,
-    );
-    expect(loaded.get("other-coop:unscheduled:202")?.areaKey).toBe("key-2");
+    await store.savePairs(first);
+    expect(await store.loadPairs()).toEqual(first);
 
-    const updated: SavedPlacement = {
-      ...placement,
-      placedBy: "ai",
-      affected: { "1401102002": { kind: "partial" } },
-      aiPcodes: ["1401102002"],
-      unresolved: ["Somewhere"],
-      updatedAt: at("2026-12-31T00:00:00Z"),
+    const failingExecutor: D1Executor = {
+      query: (stmt) => fake.executor.query(stmt),
+      async batch(stmts) {
+        for (let index = 0; index < stmts.length; index += 1) {
+          if (index === 3) throw new Error("injected mid-write failure");
+          await fake.executor.batch([stmts[index]]);
+        }
+      },
     };
-    await store.savePlacements([updated]);
-    expect(
-      (
-        await store.loadPlacements([
-          { utilityId: "beneco", kind: "unscheduled", id: 101 },
-        ])
-      ).get("beneco:unscheduled:101"),
-    ).toEqual(updated);
+    const failingStore = new D1OutageStore(failingExecutor);
+    const nextPairs = Array.from({ length: 21 }, (_, index) =>
+      pair(100 + index),
+    );
+    await expect(
+      failingStore.savePairs({
+        pairs: nextPairs,
+        refreshedAt: at("2026-11-29T00:00:00Z"),
+      }),
+    ).rejects.toThrow("injected mid-write failure");
+
+    const partial = fake.sqlite
+      .prepare("SELECT COUNT(*) AS count FROM pairs")
+      .get() as { count: number };
+    expect(partial.count).toBe(20);
+    expect(await failingStore.loadPairs()).toBeNull();
   });
 });
 
@@ -513,10 +258,10 @@ describe("D1OutageStore parameter chunking", () => {
     await store.savePlacements(placements);
     fake.statements.length = 0;
     const keys = [
-      ...placements.map((p) => ({
-        utilityId: p.utilityId,
-        kind: p.kind,
-        id: p.id,
+      ...placements.map((item) => ({
+        utilityId: item.utilityId,
+        kind: item.kind,
+        id: item.id,
       })),
       ...Array.from({ length: 5 }, (_, index) => ({
         utilityId: "beneco" as const,
@@ -540,7 +285,7 @@ describe("D1 drivers", () => {
       all<T>(): Promise<{ results: T[] }>;
       run(): Promise<{ success: boolean }>;
     }
-    const ran: string[] = [];
+    const ran: { sql: string; params: readonly unknown[] }[] = [];
     const makeStatement = (
       sql: string,
       params: readonly unknown[] = [],
@@ -552,7 +297,7 @@ describe("D1 drivers", () => {
         return { results: [{ sql, params }] as T[] };
       },
       async run() {
-        ran.push(sql);
+        ran.push({ sql, params });
         return { success: true };
       },
     });
@@ -572,7 +317,10 @@ describe("D1 drivers", () => {
     });
     expect(rows).toEqual([{ sql: "SELECT 1", params: ["x"] }]);
     await executor.batch([{ sql: "WRITE 1", params: [1] }, { sql: "WRITE 2" }]);
-    expect(ran).toEqual(["WRITE 1", "WRITE 2"]);
+    expect(ran).toEqual([
+      { sql: "WRITE 1", params: [1] },
+      { sql: "WRITE 2", params: [] },
+    ]);
   });
 
   it("createHttpD1Executor sends authenticated POST and returns result[0].results", async () => {
@@ -672,6 +420,23 @@ describe("D1 drivers", () => {
     });
     await expect(executor.query({ sql: "BAD" })).rejects.toThrow(
       /D1 HTTP query was not successful: SQLITE_ERROR: near bad/,
+    );
+  });
+
+  it("createHttpD1Executor throws when a successful response has an invalid result", async () => {
+    const fetchMock = (async () =>
+      Response.json({
+        success: true,
+        result: { results: [] },
+      })) as typeof fetch;
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: fetchMock,
+    });
+    await expect(executor.query({ sql: "SELECT 1" })).rejects.toThrow(
+      /D1 HTTP query failed: response result is not an array/,
     );
   });
 });
