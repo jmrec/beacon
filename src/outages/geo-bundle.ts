@@ -2,7 +2,11 @@ import geoTestFixture from "../data/geo-test-fixture.json";
 import { env } from "../env.ts";
 import { repairMojibake } from "../lib/mojibake.ts";
 import { pcodeAtLevel, tilePsgcFor } from "../lib/psgc.ts";
-import { getUtility } from "./utilities.ts";
+import {
+  getUtility,
+  listActiveUtilities,
+  type UtilityConfig,
+} from "./utilities.ts";
 
 export interface AreaCentroid {
   lon: number;
@@ -36,6 +40,20 @@ export interface UtilityGeoData {
   bounds: Record<string, number[]>;
   cityNames: Record<string, string>;
   provinceNames: Record<string, string>;
+}
+
+export interface NationalGeoIndex {
+  psgcVersion: string;
+  cities: Record<string, string>;
+  provinces: Record<string, string>;
+  utilityCenters: Record<string, [number, number] | null>;
+}
+
+export interface UtilityGeoSlice extends UtilityGeoData {
+  utilityId: string;
+  psgcVersion: string;
+  barangays: PsgcGazetteer["barangays"];
+  centroids?: AreaCentroids;
 }
 
 const RETRY_MS = 10 * 60_000;
@@ -117,24 +135,13 @@ function parseStringRecord(value: unknown): Record<string, string> | null {
   return result;
 }
 
-function parseGazetteer(raw: unknown): PsgcGazetteer | null {
-  if (!isRecord(raw)) return null;
-  if (typeof raw.psgcVersion !== "string" || raw.psgcVersion === "") {
-    return null;
-  }
-  if (raw.syncedAt !== undefined && typeof raw.syncedAt !== "string") {
-    return null;
-  }
-  const provinces =
-    raw.provinces === undefined ? undefined : parseStringRecord(raw.provinces);
-  if (raw.provinces !== undefined && !provinces) return null;
-  const cities =
-    raw.cities === undefined ? undefined : parseStringRecord(raw.cities);
-  if (raw.cities !== undefined && !cities) return null;
-  if (!Array.isArray(raw.barangays)) return null;
-
+function parseBarangays(
+  raw: unknown,
+  cities?: Record<string, string>,
+): PsgcGazetteer["barangays"] | null {
+  if (!Array.isArray(raw)) return null;
   const barangays: PsgcGazetteer["barangays"] = [];
-  for (const item of raw.barangays) {
+  for (const item of raw) {
     if (Array.isArray(item)) {
       if (typeof item[0] !== "string" || typeof item[1] !== "string") {
         return null;
@@ -167,12 +174,103 @@ function parseGazetteer(raw: unknown): PsgcGazetteer | null {
       city: repairMojibake(item.city),
     });
   }
+  return barangays;
+}
+
+function parseGazetteer(raw: unknown): PsgcGazetteer | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.psgcVersion !== "string" || raw.psgcVersion === "") {
+    return null;
+  }
+  if (raw.syncedAt !== undefined && typeof raw.syncedAt !== "string") {
+    return null;
+  }
+  const provinces =
+    raw.provinces === undefined ? undefined : parseStringRecord(raw.provinces);
+  if (raw.provinces !== undefined && !provinces) return null;
+  const cities =
+    raw.cities === undefined ? undefined : parseStringRecord(raw.cities);
+  if (raw.cities !== undefined && !cities) return null;
+  const barangays = parseBarangays(raw.barangays, cities ?? undefined);
+  if (!barangays) return null;
   return {
     psgcVersion: raw.psgcVersion,
     ...(raw.syncedAt !== undefined ? { syncedAt: raw.syncedAt } : {}),
     ...(provinces ? { provinces } : {}),
     ...(cities ? { cities } : {}),
     barangays,
+  };
+}
+
+function parseNationalGeoIndex(raw: unknown): NationalGeoIndex | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.psgcVersion !== "string" || raw.psgcVersion === "") {
+    return null;
+  }
+  const cities = parseStringRecord(raw.cities);
+  if (!cities) return null;
+  const provinces = parseStringRecord(raw.provinces);
+  if (!provinces) return null;
+  if (!isRecord(raw.utilityCenters)) return null;
+  const utilityCenters: Record<string, [number, number] | null> = {};
+  for (const [utilityId, value] of Object.entries(raw.utilityCenters)) {
+    if (value === null) {
+      utilityCenters[utilityId] = null;
+      continue;
+    }
+    if (
+      !Array.isArray(value) ||
+      value.length !== 2 ||
+      typeof value[0] !== "number" ||
+      !Number.isFinite(value[0]) ||
+      typeof value[1] !== "number" ||
+      !Number.isFinite(value[1])
+    ) {
+      return null;
+    }
+    utilityCenters[utilityId] = [value[0], value[1]];
+  }
+  return {
+    psgcVersion: raw.psgcVersion,
+    cities,
+    provinces,
+    utilityCenters,
+  };
+}
+
+function parseUtilityGeoSlice(
+  raw: unknown,
+  utilityId: string,
+): UtilityGeoSlice | null {
+  if (!isRecord(raw)) return null;
+  if (raw.utilityId !== undefined && raw.utilityId !== utilityId) {
+    return null;
+  }
+  if (typeof raw.psgcVersion !== "string" || raw.psgcVersion === "") {
+    return null;
+  }
+  const bounds = parseAreaBounds(raw.bounds);
+  if (!bounds) return null;
+  const cityNames = parseStringRecord(raw.cityNames);
+  if (!cityNames) return null;
+  const provinceNames = parseStringRecord(raw.provinceNames);
+  if (!provinceNames) return null;
+  const barangays = parseBarangays(raw.barangays);
+  if (!barangays) return null;
+  let centroids: AreaCentroids | undefined;
+  if (raw.centroids !== undefined) {
+    const parsed = parseAreaCentroids(raw.centroids);
+    if (!parsed) return null;
+    centroids = parsed;
+  }
+  return {
+    utilityId,
+    psgcVersion: raw.psgcVersion,
+    bounds,
+    cityNames,
+    provinceNames,
+    barangays,
+    ...(centroids ? { centroids } : {}),
   };
 }
 
@@ -261,8 +359,75 @@ function createResource<T>(
   return { load, peek, clear };
 }
 
+function createKeyedResource<T, K extends string>(
+  parse: (raw: unknown, key: K) => T | null,
+  testFallback: ((key: K) => T | null) | null,
+  onLoaded?: () => void,
+) {
+  const states = new Map<K, ResourceState<T>>();
+  function stateFor(key: K): ResourceState<T> {
+    let state = states.get(key);
+    if (!state) {
+      state = { cached: null, pending: null, failed: null };
+      states.set(key, state);
+    }
+    return state;
+  }
+  async function load(
+    key: K,
+    url: string,
+    fetchImpl?: typeof fetch,
+  ): Promise<T | null> {
+    const state = stateFor(key);
+    if (state.cached?.url === url) return state.cached.value;
+    if (state.pending?.url === url) return state.pending.promise;
+    if (state.failed?.url === url && Date.now() - state.failed.at < RETRY_MS) {
+      return null;
+    }
+    if (!fetchImpl && inTest()) return testFallback ? testFallback(key) : null;
+    const fetcher =
+      fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
+    if (!fetcher) {
+      state.failed = { url, at: Date.now() };
+      return null;
+    }
+    const task = {
+      url,
+      promise: Promise.resolve(null) as Promise<T | null>,
+    };
+    task.promise = (async () => {
+      try {
+        const response = await fetcher(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const parsed = parse(await response.json(), key);
+        if (!parsed) throw new Error("invalid geo bundle resource");
+        state.cached = { url, value: parsed };
+        state.failed = null;
+        onLoaded?.();
+        return parsed;
+      } catch {
+        state.failed = { url, at: Date.now() };
+        return null;
+      }
+    })().finally(() => {
+      if (state.pending === task) state.pending = null;
+    });
+    state.pending = task;
+    return task.promise;
+  }
+  function peek(key: K): T | null {
+    return states.get(key)?.cached?.value ?? null;
+  }
+  function clear(): void {
+    states.clear();
+  }
+  return { load, peek, clear };
+}
+
 let fixtureGazetteer: PsgcGazetteer | null = null;
 let fixtureBounds: AreaBoundsMap | null = null;
+let fixtureNationalIndex: NationalGeoIndex | null = null;
+const fixtureSlices = new Map<string, UtilityGeoSlice>();
 
 function getFixtureGazetteer(): PsgcGazetteer {
   if (!fixtureGazetteer) {
@@ -282,6 +447,31 @@ function getFixtureBounds(): AreaBoundsMap {
   return fixtureBounds;
 }
 
+function getFixtureNationalIndex(): NationalGeoIndex {
+  if (!fixtureNationalIndex) {
+    fixtureNationalIndex = buildNationalGeoIndex(
+      getFixtureGazetteer(),
+      getFixtureBounds(),
+    );
+  }
+  return fixtureNationalIndex;
+}
+
+function getFixtureSlice(utilityId: string): UtilityGeoSlice | null {
+  const existing = fixtureSlices.get(utilityId);
+  if (existing) return existing;
+  const utility = getUtility(utilityId);
+  if (!utility) return null;
+  const slice = buildUtilityGeoSlice(
+    utility,
+    getFixtureGazetteer(),
+    getFixtureBounds(),
+    null,
+  );
+  fixtureSlices.set(utilityId, slice);
+  return slice;
+}
+
 const centroidsResource = createResource(parseAreaCentroids, null);
 const gazetteerResource = createResource(
   parseGazetteer,
@@ -293,15 +483,38 @@ const gazetteerResource = createResource(
 const boundsResource = createResource(parseAreaBounds, getFixtureBounds, () => {
   geoBundleVersion += 1;
 });
+const nationalIndexResource = createKeyedResource<NationalGeoIndex, "national">(
+  parseNationalGeoIndex,
+  () => getFixtureNationalIndex(),
+);
+const utilitySliceResource = createKeyedResource<UtilityGeoSlice, string>(
+  parseUtilityGeoSlice,
+  getFixtureSlice,
+  () => {
+    geoBundleVersion += 1;
+  },
+);
 
 export function getGeoBundleVersion(): number {
   return geoBundleVersion;
+}
+
+export function isFullGeoBundleLoaded(): boolean {
+  return gazetteerResource.peek() !== null && boundsResource.peek() !== null;
+}
+
+export function getLoadedUtilityGeoSlice(
+  utilityId: string,
+): UtilityGeoSlice | null {
+  return utilitySliceResource.peek(utilityId);
 }
 
 export function clearGeoBundleCache(): void {
   centroidsResource.clear();
   gazetteerResource.clear();
   boundsResource.clear();
+  nationalIndexResource.clear();
+  utilitySliceResource.clear();
   geoBundleVersion = 0;
 }
 
@@ -339,6 +552,29 @@ export async function loadAreaBounds(
   );
 }
 
+export async function loadNationalGeoIndex(
+  baseUrl: string = env.GEO_BUNDLE_BASE_URL,
+  fetchImpl?: typeof fetch,
+): Promise<NationalGeoIndex | null> {
+  return nationalIndexResource.load(
+    "national",
+    bundleUrl(baseUrl, "geo/national-index.json"),
+    fetchImpl,
+  );
+}
+
+export async function loadUtilityGeoSlice(
+  utilityId: string,
+  baseUrl: string = env.GEO_BUNDLE_BASE_URL,
+  fetchImpl?: typeof fetch,
+): Promise<UtilityGeoSlice | null> {
+  return utilitySliceResource.load(
+    utilityId,
+    bundleUrl(baseUrl, `geo/utilities/${utilityId}.json`),
+    fetchImpl,
+  );
+}
+
 export async function ensureGeoBundleLoaded(
   baseUrl: string = env.GEO_BUNDLE_BASE_URL,
 ): Promise<void> {
@@ -366,11 +602,54 @@ export function getAreaBounds(): AreaBoundsMap {
   return getFixtureBounds();
 }
 
-export function getUtilityGeoData(utilityId: string): UtilityGeoData {
-  const municipalities = getUtility(utilityId)?.municipalities ?? [];
+export function centerForUtility(
+  municipalities: readonly string[],
+  bounds: AreaBoundsMap,
+): [number, number] | null {
+  let west = Number.POSITIVE_INFINITY;
+  let south = Number.POSITIVE_INFINITY;
+  let east = Number.NEGATIVE_INFINITY;
+  let north = Number.NEGATIVE_INFINITY;
+  for (const pcode of municipalities) {
+    const box = bounds[pcode] ?? bounds[tilePsgcFor(pcode)];
+    if (!box) continue;
+    west = Math.min(west, box[0]);
+    south = Math.min(south, box[1]);
+    east = Math.max(east, box[2]);
+    north = Math.max(north, box[3]);
+  }
+  if (!Number.isFinite(west)) return null;
+  const round5 = (value: number) => Math.round(value * 100_000) / 100_000;
+  return [round5((west + east) / 2), round5((south + north) / 2)];
+}
+
+export function buildNationalGeoIndex(
+  gazetteer: PsgcGazetteer,
+  bounds: AreaBoundsMap,
+  utilities: readonly UtilityConfig[] = listActiveUtilities(),
+): NationalGeoIndex {
+  const utilityCenters: Record<string, [number, number] | null> = {};
+  for (const utility of utilities) {
+    utilityCenters[utility.id] = centerForUtility(
+      utility.municipalities,
+      bounds,
+    );
+  }
+  return {
+    psgcVersion: gazetteer.psgcVersion,
+    cities: gazetteer.cities ?? {},
+    provinces: gazetteer.provinces ?? {},
+    utilityCenters,
+  };
+}
+
+function utilityGeoSliceData(
+  utility: UtilityConfig,
+  gazetteer: PsgcGazetteer,
+  allBounds: AreaBoundsMap,
+) {
+  const municipalities = utility.municipalities;
   const municipalitySet = new Set(municipalities);
-  const gazetteer = getPsgcGazetteer();
-  const allBounds = getAreaBounds();
   const barangays = gazetteer.barangays.filter((entry) =>
     municipalitySet.has(entry.cityPcode),
   );
@@ -409,5 +688,61 @@ export function getUtilityGeoData(utilityId: string): UtilityGeoData {
     if (name) provinceNames[pcode] = name;
   }
 
-  return { bounds, cityNames, provinceNames };
+  return {
+    utilityId: utility.id,
+    psgcVersion: gazetteer.psgcVersion,
+    bounds,
+    cityNames,
+    provinceNames,
+    barangays,
+    pcodes: new Set([...Object.keys(bounds), ...barangays.map((b) => b.pcode)]),
+  };
+}
+
+export function buildUtilityGeoSlice(
+  utility: UtilityConfig,
+  gazetteer: PsgcGazetteer,
+  bounds: AreaBoundsMap,
+  centroids?: AreaCentroids | null,
+): UtilityGeoSlice {
+  const data = utilityGeoSliceData(utility, gazetteer, bounds);
+  const slice: UtilityGeoSlice = {
+    utilityId: data.utilityId,
+    psgcVersion: data.psgcVersion,
+    bounds: data.bounds,
+    cityNames: data.cityNames,
+    provinceNames: data.provinceNames,
+    barangays: data.barangays,
+  };
+  if (centroids) {
+    const areas: Record<string, AreaCentroid> = {};
+    for (const [pcode, centroid] of Object.entries(centroids.areas)) {
+      if (data.pcodes.has(pcode)) areas[pcode] = centroid;
+    }
+    slice.centroids = {
+      ...(centroids.censusVintage !== undefined
+        ? { censusVintage: centroids.censusVintage }
+        : {}),
+      ...(centroids.hrslVintage !== undefined
+        ? { hrslVintage: centroids.hrslVintage }
+        : {}),
+      areas,
+    };
+  }
+  return slice;
+}
+
+export function getUtilityGeoData(utilityId: string): UtilityGeoData {
+  const utility = getUtility(utilityId);
+  if (!utility) return { bounds: {}, cityNames: {}, provinceNames: {} };
+  const data = utilityGeoSliceData(
+    utility,
+    getPsgcGazetteer(),
+    getAreaBounds(),
+  );
+  return {
+    bounds: data.bounds,
+    cityNames: data.cityNames,
+    provinceNames: data.provinceNames,
+  };
 }

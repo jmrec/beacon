@@ -5,10 +5,12 @@ import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache } from "./areas/reach.ts";
+import { isFullGeoBundleLoaded, loadUtilityGeoSlice } from "./geo-bundle.ts";
 import { periodSpan } from "./periods.ts";
 import { placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
+import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 export interface OverlayServiceOptions {
   store: OutageStore;
@@ -34,6 +36,9 @@ export class OverlayService {
       this.store.listAdvisories(periodSpan(period, now), utilityId),
       this.store.loadPairs(),
     ]);
+    if (!isFullGeoBundleLoaded()) {
+      await loadUtilityGeoSlice(utilityId ?? DEFAULT_UTILITY_ID);
+    }
     const reference = this.reference.get(pairSet, utilityId);
 
     const active = linkTwins(advisories, now).flatMap((advisory) => {

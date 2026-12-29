@@ -6,8 +6,9 @@ import type { OutageAnalytics } from "./analytics.ts";
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
 import { getOutageServices } from "./composition.ts";
 import {
-  ensureGeoBundleLoaded,
   getUtilityGeoData,
+  isFullGeoBundleLoaded,
+  loadUtilityGeoSlice,
   type UtilityGeoData,
 } from "./geo-bundle.ts";
 import type { OutageFeed, OutagePeriod } from "./types.ts";
@@ -129,8 +130,16 @@ export const getUtilityGeo = createServerFn({ method: "GET" })
     z.object({ utilityId }).parse(data ?? {}),
   )
   .handler(async ({ data }): Promise<UtilityGeoData> => {
-    await ensureGeoBundleLoaded();
-    return getUtilityGeoData(data.utilityId ?? DEFAULT_UTILITY_ID);
+    const utilityId = data.utilityId ?? DEFAULT_UTILITY_ID;
+    if (isFullGeoBundleLoaded()) return getUtilityGeoData(utilityId);
+    const slice = await loadUtilityGeoSlice(utilityId);
+    return slice
+      ? {
+          bounds: slice.bounds,
+          cityNames: slice.cityNames,
+          provinceNames: slice.provinceNames,
+        }
+      : { bounds: {}, cityNames: {}, provinceNames: {} };
   });
 
 export const getOutageAnalytics = createServerFn({ method: "GET" })

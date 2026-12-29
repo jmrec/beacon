@@ -9,13 +9,16 @@ import { causeCategory, normalizeCause } from "./causes.ts";
 import {
   type AreaCentroids,
   getAreaBounds,
+  isFullGeoBundleLoaded,
   loadAreaCentroids,
+  loadUtilityGeoSlice,
 } from "./geo-bundle.ts";
 import { clip, type Interval, merge, overlapMs, totalMs } from "./intervals.ts";
 import { toIso } from "./outage-time.ts";
 import { advisoryScopeKey, placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
 import { downtimeInterval } from "./uptime.ts";
+import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -186,13 +189,13 @@ export class AnalyticsService {
     this.store = options.store;
     this.clock = options.clock ?? new SystemClock();
     this.gapSpanMs = options.gapSpanMs ?? 5 * MINUTE;
-    this.centroids =
-      options.centroids === undefined ? loadAreaCentroids : options.centroids;
+    this.centroids = options.centroids;
   }
 
-  private async loadCentroids(): Promise<AreaCentroids | null> {
+  private async loadCentroids(
+    source: AnalyticsServiceOptions["centroids"],
+  ): Promise<AreaCentroids | null> {
     try {
-      const source = this.centroids;
       const value =
         typeof source === "function" ? await source() : (source ?? null);
       return value;
@@ -211,7 +214,18 @@ export class AnalyticsService {
     const from = startOfManilaDay(to) - (days - 1) * DAY;
     const range = { from: new Date(from), to: now };
 
-    const boxes = getAreaBounds();
+    const scopedUtilityId = utilityId ?? DEFAULT_UTILITY_ID;
+    const fullLoaded = isFullGeoBundleLoaded();
+    const slice = fullLoaded
+      ? null
+      : await loadUtilityGeoSlice(scopedUtilityId);
+    const boxes = fullLoaded ? getAreaBounds() : (slice?.bounds ?? {});
+    const centroidSource =
+      this.centroids !== undefined
+        ? this.centroids
+        : fullLoaded
+          ? loadAreaCentroids
+          : async () => slice?.centroids ?? null;
     const [listed, gaps, coverageStart, pairSet, savedCauses, centroids] =
       await Promise.all([
         this.store.listAdvisories(range, utilityId),
@@ -219,7 +233,7 @@ export class AnalyticsService {
         this.store.loadCoverageStart(utilityId),
         this.store.loadPairs(),
         this.store.loadCauses(),
-        this.loadCentroids(),
+        this.loadCentroids(centroidSource),
       ]);
     const reference = this.reference.get(pairSet, utilityId);
 

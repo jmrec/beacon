@@ -2,8 +2,9 @@ import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import { isPsgc, normalizeLegacyPcode } from "../lib/psgc.ts";
 import { getOutageServices } from "../outages/composition.ts";
 import {
-  ensureGeoBundleLoaded,
   getPsgcGazetteer,
+  isFullGeoBundleLoaded,
+  loadUtilityGeoSlice,
 } from "../outages/geo-bundle.ts";
 import { periodRange } from "../outages/periods.ts";
 import type { Outage, OutageFeed, OutagePeriod } from "../outages/types.ts";
@@ -184,27 +185,36 @@ function publicAdvisory(advisory: Outage) {
   };
 }
 
-let barangaysByCityCache: {
-  gazetteer: ReturnType<typeof getPsgcGazetteer>;
-  map: Map<string, string[]>;
-} | null = null;
+const barangaysByCityCache = new WeakMap<object, Map<string, string[]>>();
 
-function barangaysByCity(): Map<string, string[]> {
-  const gazetteer = getPsgcGazetteer();
-  if (barangaysByCityCache?.gazetteer === gazetteer) {
-    return barangaysByCityCache.map;
-  }
+function mapBarangaysByCity(source: {
+  barangays: { pcode: string; cityPcode: string }[];
+}): Map<string, string[]> {
+  const cached = barangaysByCityCache.get(source);
+  if (cached) return cached;
   const map = new Map<string, string[]>();
-  for (const row of gazetteer.barangays) {
+  for (const row of source.barangays) {
     const list = map.get(row.cityPcode) ?? [];
     list.push(row.pcode);
     map.set(row.cityPcode, list);
   }
-  barangaysByCityCache = { gazetteer, map };
+  barangaysByCityCache.set(source, map);
   return map;
 }
 
-function resolvedBarangayPcodes(outage: AreaOverlayOutage): string[] {
+async function barangaysByCity(
+  utilityId: string,
+): Promise<Map<string, string[]>> {
+  const source = isFullGeoBundleLoaded()
+    ? getPsgcGazetteer()
+    : await loadUtilityGeoSlice(utilityId);
+  return source ? mapBarangaysByCity(source) : new Map();
+}
+
+function resolvedBarangayPcodes(
+  outage: AreaOverlayOutage,
+  barangays: Map<string, string[]>,
+): string[] {
   const pcodes = new Set<string>();
   for (const municipality of outage.municipalities) {
     if (municipality.scope.kind === "included") {
@@ -218,7 +228,7 @@ function resolvedBarangayPcodes(outage: AreaOverlayOutage): string[] {
       municipality.scope.kind === "excluded"
     ) {
       const pcode = municipality.pcode;
-      const expanded = pcode ? (barangaysByCity().get(pcode) ?? []) : [];
+      const expanded = pcode ? (barangays.get(pcode) ?? []) : [];
       if (expanded.length > 0) {
         for (const barangayPcode of expanded) pcodes.add(barangayPcode);
       } else if (pcode) {
@@ -238,14 +248,17 @@ function publicScope(scope: {
     : { kind: scope.kind };
 }
 
-function publicResolvedArea(outage: AreaOverlayOutage) {
+function publicResolvedArea(
+  outage: AreaOverlayOutage,
+  barangays: Map<string, string[]>,
+) {
   return {
     outageId: outage.outageId,
     kind: outage.kind,
     ongoing: outage.ongoing,
     resolvedRecently: outage.resolvedRecently,
     placedBy: outage.placedBy,
-    pcodes: resolvedBarangayPcodes(outage),
+    pcodes: resolvedBarangayPcodes(outage, barangays),
     municipalities: outage.municipalities.map((municipality) => ({
       pcode: municipality.pcode,
       name: municipality.name,
@@ -339,18 +352,20 @@ export async function handleOutagesRequest(
   const period = rawPeriod;
 
   try {
-    await ensureGeoBundleLoaded();
     const resolvedServices = services ?? (await getOutageServices());
-    const [feed, overlay] = await Promise.all([
+    const [feed, overlay, barangays] = await Promise.all([
       resolvedServices.feed.getFeed(period, utilityId),
       resolvedServices.overlay.getOverlay(period, utilityId),
+      barangaysByCity(utilityId),
     ]);
 
     const range = periodRange(period, new Date());
     const advisories = [...feed.unscheduled, ...feed.scheduled].map(
       publicAdvisory,
     );
-    const resolvedAreas = overlay.map(publicResolvedArea);
+    const resolvedAreas = overlay.map((outage) =>
+      publicResolvedArea(outage, barangays),
+    );
 
     return envelopeResponse(
       {
@@ -413,7 +428,6 @@ export async function handleUptimeRequest(
   }
 
   try {
-    await ensureGeoBundleLoaded();
     const uptime = services?.uptime ?? (await getOutageServices()).uptime;
 
     if (pcode) {

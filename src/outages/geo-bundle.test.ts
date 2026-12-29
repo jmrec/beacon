@@ -8,7 +8,9 @@ import {
   getUtilityGeoData,
   loadAreaBounds,
   loadAreaCentroids,
+  loadNationalGeoIndex,
   loadPsgcGazetteer,
+  loadUtilityGeoSlice,
 } from "./geo-bundle.ts";
 
 const payload = {
@@ -381,5 +383,179 @@ describe("geo bundle version and production loading", () => {
         process.env.NODE_ENV = originalNodeEnv;
       }
     }
+  });
+});
+
+const slicePayload = {
+  utilityId: "beneco",
+  psgcVersion: "Q2_2024",
+  bounds: { "1430300002": [120.55, 16.39, 120.58, 16.41] },
+  cityNames: { "1430300000": "Baguio City" },
+  provinceNames: { "1401100000": "Benguet" },
+  barangays: [
+    {
+      pcode: "1430300002",
+      barangay: "Asin",
+      cityPcode: "1430300000",
+      city: "Baguio City",
+    },
+  ],
+  centroids: {
+    censusVintage: 2024,
+    hrslVintage: 2020,
+    areas: {
+      "1430300002": { lon: 120.6, lat: 16.4, method: "hrsl", pop: 100 },
+    },
+  },
+};
+
+const nationalIndexPayload = {
+  psgcVersion: "Q2_2024",
+  cities: { "1430300000": "Baguio City" },
+  provinces: { "1401100000": "Benguet" },
+  utilityCenters: { beneco: [120.6, 16.4], aleco: null },
+};
+
+describe("loadUtilityGeoSlice", () => {
+  it("fetches only the per-utility slice and caches it", async () => {
+    const fetchImpl = vi.fn(async (_url: string) =>
+      Response.json(slicePayload),
+    );
+    const [a, b] = await Promise.all([
+      loadUtilityGeoSlice(
+        "beneco",
+        "https://example.test/bundle",
+        fetchImpl as never,
+      ),
+      loadUtilityGeoSlice(
+        "beneco",
+        "https://example.test/bundle",
+        fetchImpl as never,
+      ),
+    ]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://example.test/bundle/geo/utilities/beneco.json",
+    );
+    expect(a).toEqual(slicePayload);
+    expect(b).toEqual(slicePayload);
+    expect(
+      await loadUtilityGeoSlice(
+        "beneco",
+        "https://example.test/bundle",
+        fetchImpl as never,
+      ),
+    ).toEqual(slicePayload);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(
+      fetchImpl.mock.calls.some(([url]) =>
+        String(url).includes("beacon-psgc-gazetteer.json"),
+      ),
+    ).toBe(false);
+  });
+
+  it("returns null on 404 or network failure and retries after the TTL", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const notFound = vi.fn(
+      async () => new Response("missing", { status: 404 }),
+    );
+    expect(
+      await loadUtilityGeoSlice(
+        "beneco",
+        "https://example.test/bundle",
+        notFound as never,
+      ),
+    ).toBeNull();
+    expect(
+      await loadUtilityGeoSlice(
+        "beneco",
+        "https://example.test/bundle",
+        notFound as never,
+      ),
+    ).toBeNull();
+    expect(notFound).toHaveBeenCalledTimes(1);
+    now += 10 * 60_000;
+    expect(
+      await loadUtilityGeoSlice(
+        "beneco",
+        "https://example.test/bundle",
+        notFound as never,
+      ),
+    ).toBeNull();
+    expect(notFound).toHaveBeenCalledTimes(2);
+
+    const reject = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    expect(
+      await loadUtilityGeoSlice(
+        "aleco",
+        "https://example.test/bundle",
+        reject as never,
+      ),
+    ).toBeNull();
+    expect(
+      await loadUtilityGeoSlice(
+        "aleco",
+        "https://example.test/bundle",
+        reject as never,
+      ),
+    ).toBeNull();
+    expect(reject).toHaveBeenCalledTimes(1);
+    clearGeoBundleCache();
+    expect(
+      await loadUtilityGeoSlice(
+        "aleco",
+        "https://example.test/bundle",
+        reject as never,
+      ),
+    ).toBeNull();
+    expect(reject).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to the test fixture slice when no fetcher is supplied", async () => {
+    const slice = await loadUtilityGeoSlice(
+      "beneco",
+      "https://example.test/bundle",
+    );
+    expect(slice?.utilityId).toBe("beneco");
+    expect(slice?.psgcVersion).toBe("Q2_2024");
+    expect(slice?.bounds).toHaveProperty("1430300002");
+    expect(slice?.bounds).not.toHaveProperty("0500503002");
+    expect(slice?.barangays.some((entry) => entry.pcode === "1430300002")).toBe(
+      true,
+    );
+  });
+});
+
+describe("loadNationalGeoIndex", () => {
+  it("fetches the national index once and caches it", async () => {
+    const fetchImpl = vi.fn(async () => Response.json(nationalIndexPayload));
+    const [a, b] = await Promise.all([
+      loadNationalGeoIndex("https://example.test/bundle", fetchImpl as never),
+      loadNationalGeoIndex("https://example.test/bundle", fetchImpl as never),
+    ]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://example.test/bundle/geo/national-index.json",
+    );
+    expect(a).toEqual(nationalIndexPayload);
+    expect(b).toEqual(nationalIndexPayload);
+    expect(
+      await loadNationalGeoIndex(
+        "https://example.test/bundle",
+        fetchImpl as never,
+      ),
+    ).toEqual(nationalIndexPayload);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to an index built from the test fixture", async () => {
+    const index = await loadNationalGeoIndex("https://example.test/bundle");
+    expect(index?.psgcVersion).toBe("Q2_2024");
+    expect(index?.cities["1430300000"]).toBe("Baguio City");
+    expect(index?.provinces["1401100000"]).toBe("Benguet");
+    expect(index?.utilityCenters.beneco).toHaveLength(2);
   });
 });

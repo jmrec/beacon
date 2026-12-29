@@ -165,7 +165,6 @@ function getRuntime(): Runtime {
 export async function getOutageServices(): Promise<
   Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics" | "overview">
 > {
-  await ensureGeoBundleLoaded();
   const current = getRuntime();
   const firstPolls = startPollers(current.pollers);
   if (!current.persistent) await firstPolls;

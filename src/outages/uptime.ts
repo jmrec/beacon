@@ -4,6 +4,7 @@ import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache, reachOf, type ServedBarangay } from "./areas/reach.ts";
+import { isFullGeoBundleLoaded, loadUtilityGeoSlice } from "./geo-bundle.ts";
 import {
   clip,
   type Interval,
@@ -213,6 +214,9 @@ export class UptimeService {
 
   async listBarangays(utilityId?: string): Promise<UptimeBarangay[]> {
     const pairSet = await this.store.loadPairs();
+    if (!isFullGeoBundleLoaded()) {
+      await loadUtilityGeoSlice(utilityId ?? DEFAULT_UTILITY_ID);
+    }
     return this.reference.get(pairSet, utilityId).barangays;
   }
 
@@ -300,6 +304,9 @@ export class UptimeService {
       this.store.loadCoverageStart(utilityId),
       this.store.loadPairs(),
     ]);
+    if (!isFullGeoBundleLoaded()) {
+      await loadUtilityGeoSlice(utilityId);
+    }
     const reference = this.reference.get(pairSet, utilityId);
     const barangay = reference.barangays.find((b) => b.pcode === pcode);
     if (!barangay) return null;
