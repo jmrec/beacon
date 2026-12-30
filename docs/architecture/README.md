@@ -1,22 +1,20 @@
 # Beacon architecture
 
-LikeC4 model of the system **as it exists today**: BENECO and the other active
-utilities' public advisories are polled every five minutes, each advisory is
-placed on the barangays named in its area text or its feeder's barangays, the
-history is kept in Cloudflare D1, and the map and list are served by a
-Cloudflare Worker at `beacon.jmrecondo.com`.
+LikeC4 model of the system **as it exists today**: Beacon is a public outage map
+and advisory list for BENECO and 132 other active electric utilities nationwide
+(133 active entries in `src/data/utilities.json`: one `beneco-adms` entry for
+BENECO and 132 `brownoutba` entries). BENECO is the only utility with feeder
+mapping and feeder-level data, and the only one that gets LLM area resolution;
+the other utilities are placed by rules only or left unresolved. Cause
+classification runs across stored unscheduled notices for all utilities.
 
-`model.c4` is current-state. The code area matcher reads each advisory's area
-text; the GitHub Actions poller calls the LLM resolver only for names it cannot
-read, checks the answers in code, saves them, and pre-computes
-`advisory_placements` so read requests do not repeat the work. The Worker's
-Cron Trigger dispatches `poll.yml` every five minutes; `deploy.yml` checks pull
-requests and deploys `main` after applying D1 migrations; `backup.yml` exports
-D1 to R2 every night. Pre-sliced per-utility geo JSON is loaded from R2 by the
-Worker. `target.c4` holds the one planned piece, adapters for other
-cooperatives, tagged `#planned`. [design-notes.md](./design-notes.md) records
-the reasoning. The multi-cooperative design lives on the
-`docs/multi-coop-target-architecture` branch.
+`model.c4` is current-state, `views.c4` holds the views, `deployment.c4` the
+production deployment, and `specification.c4` the tags;
+[design-notes.md](./design-notes.md) records the reasoning. The Worker's Cron
+Trigger dispatches `poll.yml` every five minutes; `deploy.yml` checks pull
+requests and, on pushes to `main` or manual dispatch, deploys after applying D1
+migrations; `backup.yml` exports D1 to R2 every night. Geo JSON and PMTiles
+are static on `assets.jmrecondo.com`, not a Worker R2 binding.
 
 ## Run
 
@@ -27,8 +25,9 @@ pnpm c4:validate  # syntax + semantic check
 pnpm c4:check     # run the docs guard against the working tree
 ```
 
-If Graphviz is not installed (e.g. the devcontainer), append `--no-use-dot` to
-the LikeC4 commands; the model then uses LikeC4's WASM layouter.
+Graphviz is opt-in via `--use-dot` (for example `likec4 start --use-dot`);
+otherwise LikeC4 uses its built-in layout engine. `pnpm c4:validate` runs
+`likec4 validate --no-layout`; pass `--layout` to check the layout engine.
 
 ## Agent docs guard
 
@@ -65,46 +64,98 @@ creates needless quote churn.
 | View | What it shows |
 | --- | --- |
 | `index` | System context: user, Beacon, GitHub Actions, and external dependencies |
-| `containers` | Web app, Cloudflare Worker, GitHub Actions poller, D1, R2 geo/backups, and external systems |
-| `components` | Client components, Worker services, poller components, workflows, and D1 |
-| `resolver` | Area resolution: code matcher first, LLM for the rest in `poll.yml` |
-| `map-data` | How the map gets its shading, placements, geo slices, and boundaries |
+| `containers` | Web app, Cloudflare Worker + Cron Trigger, GitHub Actions poller, Cloudflare D1 `beacon-db`, geo JSON on the assets host, backups, and external systems |
+| `components` | Client components, Worker services, poller components, workflows, and D1; provider parts are excluded |
+| `resolver` | Area resolution: code matcher first, LLM area resolver and cause classifier in `poll.yml`, answer checks, D1 placements, and the dev-only resolver inspector, golden records, and golden middleware |
+| `map-data` | How the map gets its shading, placements, geo slices from the assets host, and boundaries |
 | `open-data` | Read-only `/api/v1` routes and the Worker services they expose |
-| `poll-cycle` | Sequence: one poll cycle from Cron Trigger to D1 writes |
-| `read-map` | Sequence: opening the map |
+| `poll-cycle` | Sequence: one poll cycle from the Worker Cron Trigger dispatch, through `poll.yml`, LLM and placements, to D1 writes |
+| `read-map` | Sequence: opening the map (saved placements, fallback matcher, geo from the assets host) |
 | `browse-area` | Sequence: client-side area drill-down |
-| `deployment-production` | Cloudflare Worker + D1, GitHub Actions workflows, and external APIs |
-| `multi-coop` | Planned: adapters for other cooperatives |
+| `deployment-production` | Cloudflare Worker + D1, GitHub Actions workflows, external APIs, and geo/PMTiles on the assets host |
 
 ## Current flow
 
-1. **Poll** — the Worker's Cron Trigger (`*/5 * * * *`) dispatches GitHub
-   Actions `poll.yml` with `workflow_dispatch`; the workflow's `beacon-poll`
-   concurrency group allows one poll at a time. It runs `pnpm poll:once` on
-   Node 24 against the D1 HTTP API, fetching the `this_week` and `last_week`
-   advisories from `wballoutages.php` and `wbscheduledoutages.php` (and the
-   brownoutba.com page for the active brownoutba utilities).
-2. **Normalize** — each advisory gets start and end instants (Philippine time)
-   and its `feeder` normalized to a mapping id. Only changed advisories,
-   coverage, gaps, and the daily feeder–barangay pairs are written to D1; the
-   poller also deletes content-equivalent legacy-id duplicates (and their
-   placements) when the feed carries a new id. A poll with no changes performs no
-   advisory writes or deletes.
-3. **Attribute** — the code matcher reads the advisory's area text into
-   barangays; names it cannot read go to the LLM after the poll, and its checked
-   answer is saved. Pre-computed `advisory_placements` rows are written only
-   when an advisory is new/changed, lacks a placement, or changes its area key
-   or gazetteer version. With no reading at all, every barangay on the feeder
-   is shown as approximate. Scheduled outages count as downtime only inside
-   their window.
-4. **Display** — the Worker at `beacon.jmrecondo.com` serves the app and
-   `/api/v1`. `getOutageOverlay` returns the shading the map aggregates into
-   barangay/city/province fills, reusing saved placements from D1 and falling
-   back to live code matching when missing or stale; the area sheet and AG Grid
-   list read `getOutageFeed`. A scheduled advisory and the unscheduled report of
-   the same event show once. Pre-sliced per-utility geo JSON is lazily loaded
-   from R2. `deploy.yml` applies migrations with `wrangler` and deploys with
-   `cf deploy`; `backup.yml` exports D1 to `beacon-YYYY-MM-DD.sql.gz` on R2.
+1. **Poll** — the Worker (`src/server.ts`) Cron Trigger (`*/5 * * * *`)
+   dispatches GitHub Actions `poll.yml` via REST; `poll.yml` (concurrency group
+   `beacon-poll`) runs `pnpm poll:once` on Node 24 against the D1 HTTP API. The
+   poller is not inside the Worker or Nitro server. Each active utility is
+   polled only when the current UTC time matches its own cron `schedule`
+   (BENECO `*/5 * * * *`, the 132 brownoutba utilities `*/15 * * * *`; the
+   schedule window is 5 minutes by default). `--force` bypasses the schedule
+   gating; `BENECO_FEED_FROZEN=true` short-circuits the run.
+   - **BENECO** uses its public advisory feeds (`wballoutages.php` and
+     `wbscheduledoutages.php`) with feeder-level data for `this_week` and
+     `last_week`, scheduled and unscheduled advisories (`sourceType: beneco-adms`).
+   - **brownoutba** utilities share one module-level single-flight fetch of
+     `https://brownoutba.com/` (the root page, not `/advisories`), with a
+     2-minute TTL cache, 15-second timeout, 5 MB cap, `If-None-Match` /
+     `If-Modified-Since` revalidation with 304 reuse, and User-Agent
+     `Beacon/1.0 (+https://beacon.jmrecondo.com)`. The parser reads Next.js
+     flight `outages` arrays (scheduled/cancelled/restored/ongoing) and
+     scheduled `utilityAdvisories` for the slugified provider name (plus
+     `meralcoAdvisories` only when the provider slug is `meralco`), up to 200
+     rows with deterministic hash ids, with an HTML
+     `<section id="provider-<slug>">` card fallback. These advisories have no
+     feeder mapping (`feeder: null`, `capabilities.feeders=false`), periods
+     `["this_week"]`.
+2. **Normalize and attribute** — each advisory gets start and end instants
+   (Philippine time) and its `feeder` normalized to a mapping id. Only changed
+   advisories, coverage, gaps, and the daily feeder–barangay pairs are written to
+   D1; the poller also deletes content-equivalent legacy-id duplicates (and their
+   placements). Pre-computed `advisory_placements` are saved for fast reads.
+   - The code area matcher runs first. LLM area fallback is created per outcome
+     only for `sourceType === 'beneco-adms'` with fetched notices: unique
+     unread/unsaved area keys newest-first, at most 20 per run (`LLM_MAX_PER_POLL`,
+     0 disables), concurrency 3, failed keys retried after 1 hour. It focuses on
+     unread-only names when code left unexplained names, otherwise the whole
+     text.
+   - The cause classifier runs once when any outcome fetched:
+     `LLM_MAX_CAUSES_PER_POLL` default 40 (0 disables), batches of 20
+     newest-first pending unscheduled cause wordings, 1-hour retry backoff.
+   - Both LLM tasks are awaited (`Promise.all`) before placements are computed;
+     LLM is optional (`LLM_API_KEY` absent disables both; default provider
+     OpenRouter).
+   - The poller reuses a saved placement when `areaKey`, `gazetteerVersion`,
+     and `rulesVersion` (`MATCHING_RULES_VERSION`) match and the saved placement
+     is not older than a newer AI `resolvedAt` answer; the read path
+     (`isFreshPlacement`) checks only `areaKey` and `rulesVersion`. If no feeder
+     is mapped and
+     rules matched municipalities, the partial rules resolution is kept;
+     feeder-backed utilities otherwise fall back to every barangay on the mapped
+     feeder (approximate); non-feeder utilities stay partial-rules or unresolved.
+3. **Display** — the Worker at `beacon.jmrecondo.com` serves the app and the
+   read-only Open Data API `/api/v1/utilities`, `/api/v1/outages`, and
+   `/api/v1/uptime` (defaults: utility `beneco`, period `today`, uptime window
+   `30d` with 7d/30d/90d only; errors 400 `INVALID_UTILITY`, `INVALID_PERIOD`,
+   `INVALID_WINDOW`, `INVALID_PCODE`, 404 `NOT_FOUND`, 500 `INTERNAL_ERROR`; CORS;
+   success cache `public, max-age=60, s-maxage=300, stale-while-revalidate=600`,
+   utilities `max-age=3600, s-maxage=86400`; whole/excluded municipality scopes
+   expand barangay pcodes). `getOutageOverlay` returns map shading from saved
+   placements and falls back to live code matching when missing or stale; the
+   area sheet and AG Grid list read `getOutageFeed`; a scheduled advisory and the
+   unscheduled report of the same event show once. `getBarangayUptime` uses a
+   fresh saved placement first, then the code matcher; `listUptimeBarangays`
+   returns served barangays once (non-feeder utilities get gazetteer barangays
+   with `feeders: []`). `getUtilityGeo` returns `{bounds, cityNames,
+   provinceNames, barangaysByCity}` (empty collections when unavailable, never
+   centroids). Geo bundles (`geo/national-index.json`,
+   `geo/utilities/<id>.json`) and PMTiles are static on `assets.jmrecondo.com`
+   (`GEO_BUNDLE_BASE_URL`, default
+   `https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024`); the
+   basemap is OpenFreeMap and boundary tiles are external. `deploy.yml` applies
+   migrations with `wrangler` and deploys with `cf deploy`; `backup.yml` exports
+   D1 to `beacon-YYYY-MM-DD.sql.gz` on R2. D1 (`beacon-db`, migration
+   `migrations/0001_initial.sql`) holds `advisories`, `advisory_placements`,
+   `pairs`, `gaps`, `area_resolutions`, `cause_categories`, and `meta`;
+   `advisory_placements` stores `utility_id`, `kind`, `id`, `area_key`,
+   `gazetteer_version`, `data` JSON, and `updated_at` (`placedBy`, affected
+   scopes, AI pcodes, and unresolved live in `data`), with at most 90 bound
+   params per query. Dev-only pieces (`resolverDevPage`, `resolverInspector`,
+   `goldenEval`, `seedMock`, `pendingAliases`, and the Vite golden middleware
+   `/__beacon/dev/resolver/golden`): the `/dev/resolver` route and resolver dev
+   server functions return 404 outside dev builds; the Vite golden middleware is
+   registered only in serve mode (`apply: "serve"`).
 
 Local CLI and eval scripts still accept `SQLITE_FILE` for a standalone SQLite
 copy; the deployed Worker always uses the `DB` D1 binding.
@@ -114,21 +165,26 @@ copy; the deployed Worker always uses the `DB` D1 binding.
 | System | Role | Notes |
 | --- | --- | --- |
 | BENECO public outage API | Advisories: feeder, times, status, area text | Empty days return `{"error": "No results available"}` instead of `[]` |
-| brownoutba.com | Advisories for other active utilities | HTML page parsed by the brownoutba adapter |
+| brownoutba.com | Advisories for the 132 other active utilities | One shared fetch of `https://brownoutba.com/` (root); 2-minute TTL cache, ETag/Last-Modified revalidation with 304 reuse; no feeder mapping |
+| BetterGov (PSGC) | Admin codes and gazetteer provenance | PSA Q2_2024 PSGC via `statistics.bettergov.ph`; used by utility provenance and geo slices |
 | BENECO barangay mapping | Feeder to barangay pairs | 267 barangays, 431 pairs; CORS open |
-| LLM provider | Names the code matcher cannot read | OpenRouter (default), Gemini, DeepSeek, Together |
+| LLM provider | Area fallback (BENECO only) and cause classification | OpenRouter (default), Gemini, DeepSeek, Together; optional, off without `LLM_API_KEY` |
 | GitHub Actions | Poller, CI/CD deploy, nightly backup | `poll.yml`, `deploy.yml`, `backup.yml` |
-| Cloudflare R2 (geo) | Pre-sliced per-utility geo JSON and national geo bundle | `assets.jmrecondo.com/ph-administrative-boundaries/q2-2024`; built by `pnpm geo:slice` |
+| Assets host (`assets.jmrecondo.com`) | Static geo JSON bundles and PMTiles | `geo/national-index.json`, `geo/utilities/<id>.json` built by `pnpm geo:slice`; default `GEO_BUNDLE_BASE_URL` `ph-administrative-boundaries/q2-2024`; PMTiles hosted here too |
 | Backup bucket (R2) | Nightly D1 SQL export | `beacon-YYYY-MM-DD.sql.gz`; write-only key |
-| Boundary tiles (PMTiles) | Admin boundaries by pcode | Static file on assets.jmrecondo.com; needs CORS and range requests |
+| Boundary tiles (PMTiles) | Admin boundaries by pcode | Static file on `assets.jmrecondo.com`; needs CORS and range requests |
 | OpenFreeMap | Basemap style and labels | Positron / Dark |
 
 ## Model conventions
 
 - `#overview` tags the system/container-level summary edges. Detailed views
   exclude them so the component diagrams only show the real data path.
-- `#planned` marks what is not built yet (other cooperatives).
-- `#dormant` marks code that still exists but is not called: the old BENECO
-  outage provider.
-- The `beneco` adapter is the provider seam; other cooperatives can add an
-  adapter without changing the map or list.
+- `#dormant` marks code that still exists but is not called: the legacy BENECO
+  adapter (`beacon.poller.providers.beneco`).
+- `#external` marks outside systems, `#llm` the LLM provider and client, `#dev`
+  dev-only pieces (resolver dev page, inspector, golden records/eval, seed mock,
+  pending aliases, golden middleware), and `#resolver` the resolution path.
+- The provider seam is the `AdvisorySource` interface together with `sourceType`
+  in `src/data/utilities.json`, which selects `AdvisoryClient` (BENECO advisory feeds) or
+  `BrownoutbaClient`; new utilities add a source adapter/entry without changing the
+  map or list.

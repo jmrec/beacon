@@ -43,7 +43,7 @@ The goal is that a resident can tell within seconds whether their area is affect
 
 **Out of scope:** user accounts or logins; push, SMS or email notifications; native mobile apps; any write path into BENECO's systems; crew dispatch, billing or customer-support tools; creating new boundary data.
 
-**Future scope (not specified here):** support for other electric cooperatives through cooperative adapters (see `docs/architecture/target.c4`).
+**Future scope (not specified here; since implemented as the brownoutba multi-utility source):** support for other electric cooperatives through source adapters.
 
 ### 1.3 Definitions, Acronyms, and Abbreviations
 
@@ -63,7 +63,7 @@ The goal is that a resident can tell within seconds whether their area is affect
 - ISO/IEC/IEEE 29148:2018 — Systems and software engineering — Life cycle processes — Requirements engineering.
 - `PRODUCT.md` — product purpose, users, principles.
 - `docs/architecture/design-notes.md` — BENECO polling, attribution, uptime and storage design.
-- `docs/architecture/model.c4`, `views.c4`, `deployment.c4`, `target.c4` — LikeC4 architecture model.
+- `docs/architecture/model.c4`, `views.c4`, `deployment.c4` — LikeC4 architecture model.
 - `README.md` and `src/data/about.md` — project overview and disclaimer.
 - WCAG 2.2 — Web Content Accessibility Guidelines.
 

@@ -8,7 +8,7 @@ views {
 
   view containers {
     title "Containers"
-    description "The web app, Cloudflare Worker + Cron Trigger, GitHub Actions poller, Cloudflare D1 beacon-db, R2 geo JSON and backups, and external services."
+    description "The web app, Cloudflare Worker + Cron Trigger, GitHub Actions poller, Cloudflare D1 beacon-db, static geo JSON on assets.jmrecondo.com and R2 backups, and external services."
     include user, beacon.web, beacon.server, beacon.poller, beacon.d1
     include githubActions, geoBundle, benecoPublicApi, benecoBarangayApi, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
     autoLayout TopBottom
@@ -16,7 +16,7 @@ views {
 
   view components {
     title "Components"
-    description "Client components, Worker services, poller components, workflows, and D1. Provider parts are left out."
+    description "Client components, Worker services, poller components, workflows, and D1. Provider parts (beacon.poller.providers) are left out."
     include beacon.web.*
     include beacon.server.*
     include beacon.poller.*
@@ -33,10 +33,10 @@ views {
   }
 
   view resolver {
-    title "LLM area resolution"
-    description "The code matcher reads area text first. In GitHub Actions poll.yml, notices it could not fully read go to the resolver, which gets the gazetteer in its prompt and has no tools; answers are checked in code and saved in D1 together with pre-computed placements."
+    title "Resolver and cause classification"
+    description "The code matcher reads area text first. In GitHub Actions poll.yml, notices it could not fully read go to the resolver, which gets the gazetteer in its prompt and has no tools; answers are checked in code and saved in D1 together with pre-computed placements. The cause classifier sorts unscheduled cause wordings into categories; in dev, the Vite middleware serves golden-record files to the resolver page."
     include beacon.poller.run, beacon.poller.resolver, beacon.poller.causeClassifier, beacon.poller.llmClient, beacon.poller.advisoryClient
-    include beacon.server.areaMatcher, beacon.server.overlayFn, beacon.server.pendingAliases
+    include beacon.server.areaMatcher, beacon.server.overlayFn, beacon.server.pendingAliases, beacon.server.devResolverMiddleware
     include beacon.web.resolverDevPage, beacon.server.resolverInspector
     include beacon.goldenRecords, beacon.server.goldenEval
     include beacon.d1, llmProvider, geoBundle
@@ -46,17 +46,17 @@ views {
 
   view map-data {
     title "Map data path"
-    description "How the map gets its shading: advisories overlapping the selected PHT date range and pre-computed placements from D1, the Worker's fallback to the code area matcher, the crosswalk to pcodes, pre-sliced R2 geo JSON, and boundary tiles."
-    include beacon.web.map, beacon.web.areaSheet
-    include beacon.server.overlayFn, beacon.server.areaSearch, beacon.server.areaMatcher, beacon.server.crosswalk, beacon.server.feed
-    include beacon.d1, geoBundle, benecoPublicApi, boundaryTiles, basemap
+    description "How the map gets its shading: advisories overlapping the selected PHT date range and pre-computed placements from D1, the Worker's fallback to the code area matcher, the crosswalk to pcodes, per-utility geo JSON (bounds, cityNames, provinceNames, barangaysByCity) and the national overview from assets.jmrecondo.com, and boundary tiles."
+    include beacon.web.map, beacon.web.areaSheet, beacon.web.homeAreaChip
+    include beacon.server.overlayFn, beacon.server.areaSearch, beacon.server.areaMatcher, beacon.server.crosswalk, beacon.server.feed, beacon.server.uptimeFn
+    include beacon.d1, geoBundle, boundaryTiles, basemap
     exclude * -> * where tag is #overview
     autoLayout LeftRight
   }
 
   view open-data {
     title "Open Data API"
-    description "Read-only public JSON routes under /api/v1 and the Worker services they expose, backed by D1 and pre-sliced R2 geo JSON."
+    description "Read-only public JSON routes under /api/v1 and the Worker services they expose, backed by D1 and pre-sliced geo JSON on assets.jmrecondo.com."
     include beacon.server.openDataApi
     include beacon.server.feed, beacon.server.overlayFn, beacon.server.uptimeFn
     include beacon.server.areaMatcher, beacon.server.crosswalk
@@ -67,48 +67,61 @@ views {
 
   dynamic view poll-cycle {
     title "One poll cycle"
-    description "What happens every five minutes, one poll at a time: the Worker Cron Trigger dispatches poll.yml, which runs pnpm poll:once and writes to D1 over HTTP."
+    description "What happens every five minutes, one poll at a time: the Worker Cron Trigger dispatches poll.yml, which runs pnpm poll:once. poll:once gates each utility by its UTC cron schedule (BENECO */5 * * * *, the 132 brownoutba utilities */15 * * * *) unless --force, and writes to D1 over HTTP. The area fallback and cause classifier are launched together (Promise.all) and each writes its own rows; placements are saved after both."
     variant sequence
 
     beacon.server.cron -> githubActions.pollWorkflow "workflow_dispatch every 5 minutes"
     githubActions.pollWorkflow -> beacon.poller.run "runs pnpm poll:once on Node 24"
-    beacon.poller.run -> geoBundle "load national gazetteer, bounds, centroids"
-    beacon.poller.run -> beacon.poller.advisoryClient "fetch this_week + last_week"
+    beacon.poller.run -> geoBundle "load national gazetteer and bounds"
+    beacon.poller.run -> beacon.poller.advisoryClient "poll BENECO (beneco-adms): due by its UTC */5 * * * * schedule unless --force"
     beacon.poller.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php"
     beacon.poller.advisoryClient <- benecoPublicApi "advisories with feeder, timeoff, timerestored"
     beacon.poller.run <- beacon.poller.advisoryClient "normalized advisories"
-    beacon.poller.run -> beacon.d1 "upsert changed advisories, delete duplicate content rows, extend coverage"
+    beacon.poller.run -> beacon.poller.providers.brownoutba "poll the 132 brownoutba utilities: due by their UTC */15 * * * * schedule unless --force"
+    beacon.poller.providers.brownoutba -> brownoutbaApi "GET https://brownoutba.com/ only"
+    beacon.poller.providers.brownoutba <- brownoutbaApi "cached HTML: shared module-level single-flight + 2-minute TTL, conditional requests/304, Next.js flight arrays (incl restored) or HTML section fallback"
+    beacon.poller.run <- beacon.poller.providers.brownoutba "brownoutba advisories (no feeder mapping, periods this_week)"
+    beacon.poller.run -> beacon.d1 "upsert changed advisories, withdraw vanished ongoing advisories, delete duplicate content rows, extend coverage"
     beacon.poller.run -> beacon.poller.mappingClient "refresh pairs if older than a day"
     beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php"
     beacon.poller.mappingClient <- benecoBarangayApi "barangays with feeder lists"
     beacon.poller.run -> beacon.d1 "save pairs"
-    beacon.poller.run -> beacon.poller.resolver "unread names of new area keys (when LLM_API_KEY is set)"
+    beacon.poller.run -> beacon.poller.resolver "launch area fallback: unread names from beneco-adms outcomes with fetched.length > 0 (when LLM is configured and LLM_MAX_PER_POLL ≠ 0)"
+    beacon.poller.run -> beacon.poller.causeClassifier "launch alongside resolver: new unscheduled cause wordings (when LLM is configured and LLM_MAX_CAUSES_PER_POLL ≠ 0, any fetched outcome)"
     beacon.poller.resolver -> beacon.poller.llmClient "chat() with the gazetteer"
     beacon.poller.llmClient -> llmProvider "structured output"
-    beacon.poller.run <- beacon.poller.resolver "answer, checked against the gazetteer"
-    beacon.poller.run -> beacon.d1 "save checked AI answers and pre-computed advisory_placements"
-    beacon.poller.run -> beacon.poller.causeClassifier "new cause wordings (when LLM_API_KEY is set)"
+    beacon.poller.run <- beacon.poller.resolver "answer, checked against the gazetteer; area fallback saves checked AI answers in D1"
     beacon.poller.causeClassifier -> beacon.poller.llmClient "chat() with the category list"
     beacon.poller.causeClassifier -> beacon.d1 "save cause categories"
+    beacon.poller.run -> beacon.d1 "after the LLM tasks are awaited, save advisory_placements (with rulesVersion etc.)"
   }
 
   dynamic view read-map {
     title "Open the map"
-    description "The map reads advisories overlapping the selected PHT date range and pre-computed placements from D1, falls back to the code area matcher when a placement is missing or stale, and loads pre-sliced geo JSON from R2."
+    description "The map reads advisories overlapping the selected PHT date range and pre-computed placements from D1, falls back to the code area matcher when a placement is missing or stale, loads pre-sliced per-utility geo JSON and boundary PMTiles from assets.jmrecondo.com, and loads the national utility overview for count pills."
     variant sequence
 
     user -> beacon.web.map "opens /map"
     beacon.web.rangeSelector -> beacon.web.map "selected PHT date range"
-    beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range })"
+    beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? })"
+    beacon.web.map -> beacon.server.feed "getOutageFeed({ from, to, range, utilityId? })"
     beacon.server.overlayFn -> beacon.d1 "advisories overlapping the date range, advisory_placements, pairs"
     beacon.server.overlayFn <- beacon.d1 "advisories, saved placements, pairs"
     beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
     beacon.server.overlayFn -> beacon.d1 "saved AI answers when a placement is missing or stale"
     beacon.server.overlayFn <- beacon.d1 "placements and saved AI answers"
     beacon.server.overlayFn -> beacon.server.areaMatcher "fallback: read area text when placement is missing or stale"
-    beacon.server.overlayFn -> geoBundle "load pre-sliced per-utility geo JSON (cached)"
+    beacon.server.overlayFn -> geoBundle "load pre-sliced per-utility geo JSON from assets.jmrecondo.com (cached)"
+    beacon.server.feed -> beacon.d1 "read advisories"
     beacon.web.map <- beacon.server.overlayFn "AreaOverlayOutage[]"
-    beacon.web.map -> boundaryTiles "load ADM2–4 vector tiles"
+    beacon.web.map <- beacon.server.feed "OutageFeed"
+    beacon.web.map -> beacon.server.overlayFn "getUtilityGeo({ utilityId })"
+    beacon.web.map <- beacon.server.overlayFn "bounds, cityNames, provinceNames, barangaysByCity"
+    beacon.web.map -> beacon.server.overlayFn "getUtilitiesOverview({ from, to, range }) in national scope"
+    beacon.web.map <- beacon.server.overlayFn "per-utility notice counts, island, LGU count, capabilities, map center for count pills"
+    beacon.web.map -> beacon.server.uptimeFn "listUptimeBarangays({ utilityId? }) for feeder coverage"
+    beacon.web.map <- beacon.server.uptimeFn "barangay names and feeders"
+    beacon.web.map -> boundaryTiles "load ADM2–4 PMTiles from assets.jmrecondo.com"
     beacon.web.map -> basemap "load style"
     beacon.web.map -> beacon.web.areaSheet "render drill-down"
   }

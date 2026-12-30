@@ -1,28 +1,33 @@
 model {
-  user = actor "BENECO customer" {
-    summary "Residents and businesses checking whether their area is affected."
+  user = actor "Utility customer" {
+    summary "Residents and businesses checking outages for their area and utility."
     description '''
-      The public user of Beacon. They browse the map by admin level
-      (province, city/municipality, barangay) and the outage list by date
-      range (Philippine time).
+      The public user of Beacon: residents and businesses checking whether
+      their area is affected. They browse the map by admin level (province,
+      city/municipality, barangay), the outage list by date range
+      (Philippine time), and choose any of the 133 active electric
+      utilities nationwide.
 
       There is no account, no login, and no write path from the user.
     '''
   }
 
   beacon = system "Beacon" {
-    summary "Public outage map and advisory list for BENECO's service area."
+    summary "Public outage map and advisory list for BENECO and 132 other active utilities nationwide."
     description '''
-      Beacon polls public outage advisories for BENECO and other active
-      utilities every five minutes, places each advisory on the barangays
-      named in its area text (read by the code matcher, with saved AI answers
-      for the names it cannot read, or else every barangay on its feeder),
-      keeps the history in Cloudflare D1, and renders it on a MapLibre map and
-      an AG Grid list.
+      Beacon polls public outage advisories for BENECO and 132 other active
+      electric utilities nationwide. BENECO advisories are placed on the
+      barangays named in the area text (read by the code matcher, with saved
+      AI answers for the names it cannot read, or else every barangay on a
+      mapped feeder). Brownoutba utilities have no feeder mapping, so their
+      advisories are placed by the rules only or stay unresolved. History
+      lives in Cloudflare D1 and is rendered on a MapLibre map and an AG Grid
+      list.
 
       The Worker at `beacon.jmrecondo.com` serves reads and its Cron Trigger
-      dispatches GitHub Actions `poll.yml`, which runs the poller and the
-      background LLM resolver. Checked AI answers and pre-computed
+      dispatches GitHub Actions `poll.yml` every five minutes. The poll gates
+      each utility by its own UTC cron schedule (BENECO every 5 minutes, the
+      132 brownoutba utilities every 15). Checked AI answers and pre-computed
       `advisory_placements` are saved in D1, and the map adds the answers to
       the matcher's reading.
     '''
@@ -37,6 +42,17 @@ model {
         server functions.
       '''
 
+      homeAreaChip = component "Current-area chip" {
+        technology "React · shadcn DropdownMenu · TanStack Router"
+        description '''
+          Header control shown on every page: labels the current area
+          ("Current area: <name>") or offers "Set current area". Its menu
+          shows the area on the map, opens "Change current area…" through
+          `HomeAreaDialog` (backed by `searchAreas`), or clears it. Setting
+          an area while not on the map navigates to `/map?u=<utility>&v=area`.
+        '''
+      }
+
       map = component "Outage map" {
         technology "MapLibre GL JS · mapcn · pmtiles · TanStack Store"
         description '''
@@ -45,33 +61,52 @@ model {
           sheet and the legend. Max-bounds cover the Philippines and the view
           fits the selected utility's municipality bounds (`boundsForUtility`)
           when the utility changes. Loads per-utility bounds, city names, and
-          province names lazily via `getUtilityGeo` from the pre-sliced
-          per-utility R2 geo JSON (`geo/utilities/<id>.json`), keeping large
-          geo JSON out of the browser bundle. Outlines the user's current area with a
-          dashed line and zooms to it on open (a setting); the current area is
-          a barangay, municipality, or province picked by hand and kept in the browser's
-          localStorage, as is a list of pinned areas, and on first
-          visit a dialog asks for it, searching all three levels through
-          `searchAreas`. The header shows it as where the user is now and can change or clear
-          it. Hovering an area shows its outage status; a click opens the
-          area sheet. Phones have no hover, so a tap shows a quick-look card
-          (status, Details, Power history) and Details opens the sheet.
-          Shows a feeder's barangays (`?f=<feeder>`), picked from the
-          settings menu, the area sheet or the Feeders page.
-          With `?scope=national`, toggled from the Globe button, shows all
-          133 active utility service areas from the utilities registry shaded
-          by notice count, with count pills for utilities that have notices;
-          clicking a utility returns to that utility's single-utility map.
-          Control settings (base map, boundaries, resolved outages, admin
-          level, legend) live in a TanStack Store so they survive navigation;
-          preferences (zoom on hover) live in a second store saved to
-          localStorage.
+          province names, and barangay lists lazily via `getUtilityGeo` from
+          the static pre-sliced per-utility geo JSON on assets.jmrecondo.com
+          (`geo/utilities/<id>.json`, base URL `GEO_BUNDLE_BASE_URL`), keeping
+          large geo JSON out of the browser bundle. Outlines the user's
+          current area with a dashed line and zooms to it on open (a setting);
+          the current area is a barangay, municipality, or province picked by
+          hand, set from the header chip, or located with the Locate button
+          using browser geolocation (which resolves the point and can
+          override the current utility and selection), and is kept in the
+          browser's localStorage, as is a list of pinned areas; on first visit
+          a dialog asks for it, searching all three levels through
+          `searchAreas`. The header shows it as where the user is now
+          (HomeAreaChip) and can show, change, or clear it. Hovering an area
+          shows its outage status; a click opens the area sheet. Phones have
+          no hover, so a tap shows a quick-look card (status, Details, Power
+          history) and Details opens the sheet. Shows a feeder's barangays
+          (`?f=<feeder>`), picked with the "Show a feeder" button, the area
+          sheet, or the Feeders page. With `?scope=national`, toggled from the
+          Globe button, shows all 133 active utility service areas from the
+          utilities registry shaded by notice count, with count pills for
+          utilities that have notices; clicking a utility count pill selects
+          that utility, and clicking an area served by several utilities opens
+          a "Choose utility" dialog. Control settings (base map, boundaries,
+          resolved outages, admin level, legend) live in a TanStack Store so
+          they survive navigation and are persisted to localStorage;
+          preferences (zoom on hover, etc.) live in a second store also saved
+          to localStorage.
         '''
       }
 
       outageList = component "Outage list" {
-        technology "AG Grid Community"
-        description "Filterable, searchable table of unscheduled and scheduled advisories in the selected date range."
+        technology "AG Grid Community · /outages"
+        description '''
+          `/outages`: filterable, searchable table of unscheduled and
+          scheduled advisories in the selected date range, with a stat strip,
+          All / Unscheduled / Scheduled tabs, a status filter, and mobile
+          cards. A row opens the outage on the map (`/map?v=<id>`).
+        '''
+      }
+
+      aboutPage = component "About page" {
+        technology "TanStack Router · @tanstack/markdown"
+        description '''
+          `/about`: static page rendered from `src/data/about.md`; not in the
+          primary navigation.
+        '''
       }
 
       areaSheet = component "Area sheet" {
@@ -80,8 +115,9 @@ model {
           Drill-down from an area to the outages affecting it, and from an
           outage to its affected sub-areas. Outages placed by AI or shown as
           their whole feeder are labelled. All data is client-side from the
-          already-loaded overlay and feed. Sets or clears the current area, and pins or unpins it.
-          A barangay lists the feeders that serve it; tapping one shows it.
+          already-loaded overlay and feed. Sets or clears the current area,
+          and pins or unpins it. A barangay lists the feeders that serve it;
+          the feeder entry links to the Feeders page.
         '''
       }
 
@@ -99,22 +135,27 @@ model {
       summaryPage = component "Summary page" {
         technology "TanStack Router · React Query"
         description '''
-          `/summary`, the default start page. Says whether the user's current
-          area has an outage now, its uptime bars and next planned outage
-          (barangays only), then shows a compact card per pinned area (status
-          now, uptime for barangays), then ranks the least reliable feeders.
-          Uptime uses a 24h window for the today range and 7d otherwise.
+          `/summary`, the default start page. Uses `areaUtilityIds` for the
+          current area and asks each serving utility for its today overlay,
+          geo, and barangay uptime; says whether the current area has an
+          outage now, its uptime bars and next planned outage (barangays
+          only), then shows a compact card per pinned area (status now,
+          uptime for barangays), then ranks the least reliable feeders for
+          the selected utility (when it supports feeders). Uptime uses a 24h
+          window for the today range and 7d otherwise.
         '''
       }
 
       uptimePage = component "Uptime page" {
         technology "TanStack Router · React Query"
         description '''
-          `/uptime?b=<pcode>&w=<window>`: search a barangay by name, then
-          see one row of bars for it (power on, outage, possible outage, no
-          data), uptime %, the notices behind the bars, and the next 14 days
-          of planned outages. Links to the barangay on the map; the area
-          sheet links back. Opens on the user's current area when it is a
+          `/uptime?b=<pcode>&w=<window>`: search a barangay by name
+          (`listUptimeBarangays({ utilityId? })`), then see one row of bars
+          for it (power on, outage, possible outage, no data), uptime %, the
+          notices behind the bars, and the next 14 days of planned outages.
+          Links to the barangay on the map; the area sheet links back. The
+          page has its own 24h, 7d, 30d, and 90d windows and hides the header
+          date-range selector. Opens on the user's current area when it is a
           barangay; a municipality starts the search on its barangays.
         '''
       }
@@ -125,21 +166,24 @@ model {
           `/analytics?w=<7d|30d|90d>&v=<barangay|city|heat>`: KPIs, a
           choropleth of downtime hours per barangay or municipality (same
           PMTiles boundaries as the map) or a heatmap, daily, hour-of-day,
-          cause and feeder charts, and a ranked table of barangays. Says when
-          coverage is partial or polling had gaps.
+          cause and feeder charts, and a ranked table of barangays. Loads
+          per-utility bounds and names with `getUtilityGeo`, area names with
+          `listUptimeBarangays`, and the metrics with `getOutageAnalytics`.
+          Says when coverage is partial or polling had gaps.
         '''
       }
 
       feedersPage = component "Feeders page" {
         technology "TanStack Router · React Query"
         description '''
-          `/feeders`: BENECO's feeder–barangay mapping, one row per feeder
-          with the barangays and municipalities it reaches, searchable by
-          feeder, barangay or municipality. Built client-side from
-          `listUptimeBarangays`. Links each feeder to the map (`/map?f=<feeder>`)
-          and each barangay to the map and its power history; lists the
-          barangays with no boundary. Says a feeder may serve only part of a
-          barangay.
+          `/feeders`: the feeder–barangay mapping for the selected utility.
+          Only BENECO has feeder data; other utilities show that feeder
+          mapping is unavailable. One row per feeder with the barangays and
+          municipalities it reaches, searchable by feeder, barangay, or
+          municipality. Built client-side from `listUptimeBarangays({ utilityId? })`.
+          Links each feeder to the map (`/map?f=<feeder>`) and each barangay
+          to the map and its power history; lists the barangays with no
+          boundary. Says a feeder may serve only part of a barangay.
         '''
       }
 
@@ -149,11 +193,11 @@ model {
           `/utilities`: the national directory of all 133 active electric
           utilities, loaded with `getUtilitiesOverview({ from, to, range })`.
           Shows a summary strip (utilities tracked, utilities with notices,
-          total notices), search by short name, full name or id, island
-          filter (All/Luzon/Visayas/Mindanao), and a "with notices only"
-          toggle. Each card shows LGU count, capability badge (live +
-          scheduled or scheduled only), notice count in the selected date
-          range, and links to the utility's map, outages and uptime pages.
+          total notices), search by short name, full name, id, or island
+          (All/Luzon/Visayas/Mindanao), and a "with notices only" toggle.
+          Each card shows LGU count, capability badge ("Unscheduled +
+          Scheduled" or "Scheduled only"), notice count in the selected date
+          range, and links to the utility's map, outages, and uptime pages.
           Links to the national map view at `/map?scope=national`.
         '''
       }
@@ -177,10 +221,12 @@ model {
         description '''
           PHT date range in the root search (`from`, `to`, `range`) and
           utility `u` (any active utility id), kept in the URL and shared
-          across the header, map, list and pages. Presets: Today, Last 7 days,
-          Last 14 days, Last month, Last year, All. No range params = Today;
-          `from` only is open future; `to` only is open past; `range=all` is
-          all time.
+          across the header, map, list, and pages. Presets: Today, Last 7
+          days, Last 14 days, Last month, Last year, All. "Custom range"
+          opens a shadcn Calendar plus Start/End date inputs with Apply and
+          Clear; presets apply immediately. No range params = Today; `from`
+          only is open future; `to` only is open past; `range=all` is all
+          time.
         '''
       }
     }
@@ -191,13 +237,13 @@ model {
         Read-only edge runtime at https://beacon.jmrecondo.com. `fetch()`
         serves TanStack Start SSR, server functions, and the `/api/v1` Open
         Data API, reading Cloudflare D1 (`env.DB`, database `beacon-db`) and
-        the pre-sliced geo JSON on R2. Its Cron Trigger `*/5 * * * *` calls
-        `scheduled()` to dispatch GitHub Actions `poll.yml`; polling and LLM
-        resolution run there, never inside the Worker. Public reads reuse
-        pre-computed `advisory_placements`, falling back to live code matching
-        when a placement is missing or stale. Includes local dev-only server
-        functions (resolver playground) and Node scripts that share the same
-        source modules.
+        the pre-sliced geo JSON on assets.jmrecondo.com. Its Cron Trigger
+        `*/5 * * * *` calls `scheduled()` to dispatch GitHub Actions
+        `poll.yml`; polling and LLM resolution run there, never inside the
+        Worker. Public reads reuse pre-computed `advisory_placements`, falling
+        back to live code matching when a placement is missing or stale.
+        Includes local dev-only server functions (resolver playground) and
+        Node scripts that share the same source modules.
       '''
 
       cron = component "Cron Trigger" {
@@ -239,24 +285,29 @@ model {
           `getOutageOverlay({ from, to, range, utilityId? })` (legacy `period`
           still accepted), `getUtilityGeo({ utilityId? })`, and
           `getUtilitiesOverview({ from, to, range })` (per-utility notice
-          counts, island, LGU count, capabilities and map center for the
+          counts, island, LGU count, capabilities, and map center for the
           directory and national map):
-          `getUtilityGeo` returns bounds, city names, province names, and
-          centroids for the requested utility from its pre-sliced R2 geo file
-          (`geo/utilities/<id>.json`); `getUtilitiesOverview` reads the
-          pre-sliced national index (`geo/national-index.json`), with a
-          compact offline fixture for tests. `getOutageOverlay` returns one
-          entry per advisory with `placedBy`. It first reuses the advisory's
-          pre-computed `advisory_placements` row from D1 when its area key
-          matches the current area text and feeder; only when the placement is
-          missing or stale does it fall back to live placement (code area
-          matcher in `src/outages/areas/`, gated saved AI answers, then every
-          barangay on a mapped feeder). `ongoing` while it is downtime,
-          `resolvedRecently` when restored within the selected range.
-          Scheduled advisories are included by default when they overlap the
-          range, and scheduled outages count as downtime only inside their
-          window. The overlay and overview services accept `OutageQuery`
-          (`OutagePeriod | RangeSearch`).
+          `getUtilityGeo` returns `bounds`, `cityNames`, `provinceNames`, and
+          `barangaysByCity` for the requested utility (empty collections when
+          unavailable) from its pre-sliced geo file on assets.jmrecondo.com
+          (`geo/utilities/<id>.json`, base URL `GEO_BUNDLE_BASE_URL`), never
+          centroids. `getUtilitiesOverview` reads the pre-sliced national index
+          (`geo/national-index.json`), with a compact offline fixture for
+          tests. `getOutageOverlay` returns one entry per advisory with
+          `placedBy`. It first reuses the advisory's pre-computed
+          `advisory_placements` row from D1 when its `areaKey` and
+          `rulesVersion` match the current area text, feeder, and matching
+          rules; missing or stale placements fall back to live
+          placement (code area matcher in `src/outages/areas/`, gated saved AI
+          answers, then feeder fallback for feeder-backed utilities only: if
+          no feeders are mapped and the rules gave municipalities, that
+          partial rules resolution is kept; otherwise every barangay on a
+          mapped feeder; non-feeder utilities stay partial-rules or
+          unresolved). `ongoing` while it is downtime, `resolvedRecently` when
+          restored within the selected range. Scheduled advisories are
+          included by default when they overlap the range, and scheduled
+          outages count as downtime only inside their window. The overlay and
+          overview services accept `OutageQuery` (`OutagePeriod | RangeSearch`).
         '''
       }
 
@@ -264,14 +315,17 @@ model {
         technology "server function"
         description '''
           `getUptime({ window, utilityId? })`: bars per feeder (powered,
-          outage, no data; empty for non-feeder utilities),
-          uptime % excluding no data, the pair list, unmapped outages, and
-          upcoming planned outages. `getBarangayUptime({ window, pcode, utilityId? })`:
-          one barangay's bars, judging each notice from its saved placement
-          (falling back to the code area matcher when missing or stale; names
-          it, unclear, or elsewhere). Coverage start is tracked per utility.
-          `listUptimeBarangays()`: each barangay once with its pcode and
-          feeders, for the search.
+          outage, no data; empty for non-feeder utilities), uptime % excluding
+          no data, the pair list, unmapped outages, and upcoming planned
+          outages. `getBarangayUptime({ window, pcode, utilityId? })`: one
+          barangay's bars, judging each notice from its fresh saved placement
+          first (falling back to the code area matcher; names it, unclear, or
+          elsewhere). Coverage start is tracked per utility.
+          `listUptimeBarangays({ utilityId? })`: each served barangay once
+          with id, name, `benecoName`, municipality, optional pcode (missing
+          when the crosswalk is unmatched), and feeders; non-feeder utilities
+          return gazetteer barangays with empty feeders. Used by the uptime
+          search, analytics, feeders page, and open-data barangay count.
         '''
       }
 
@@ -297,21 +351,25 @@ model {
         technology "TanStack Start server routes · src/server/open-data-api.ts"
         description '''
           Read-only public JSON API under `/api/v1` (`src/routes/api/v1/`),
-          CORS-enabled (`GET`, `OPTIONS`) with JSON error objects and a `meta`
-          envelope (`version: "v1"`, `generatedAt`, `psgcVersion: "Q2_2024"`,
-          attribution). `GET /api/v1/utilities` lists active utilities with
-          their franchise metadata (cache 1 h / 1 day). `GET
-          /api/v1/outages?utility=&period=` (`period` stays the legacy
-          today / this_week / last_week) returns the normalized advisories
-          plus overlay-resolved 10-digit PSGC areas and unresolved count
-          (60 s / 300 s / stale-while-revalidate 600 s). `GET
-          /api/v1/uptime?utility=&window=&pcode=` returns the utility uptime
-          report with barangay count, or one barangay's uptime (404
+          CORS-enabled (`GET`, `OPTIONS` with a preflight 204) with JSON error
+          objects and a `meta` envelope (`version: "v1"`, `generatedAt`,
+          `psgcVersion: "Q2_2024"`, attribution). Defaults: `utility=beneco`,
+          `period=today`, uptime `window=30d` (only 7d, 30d, and 90d accepted).
+          `GET /api/v1/utilities` lists active utilities with their franchise
+          metadata (cache 1 h / 1 day). `GET /api/v1/outages?utility=&period=`
+          (`period` stays the legacy today / this_week / last_week) returns
+          the normalized advisories plus overlay-resolved 10-digit PSGC areas
+          and unresolved count (60 s / 300 s / stale-while-revalidate 600 s).
+          `GET /api/v1/uptime?utility=&window=&pcode=` returns the utility
+          uptime report with barangay count, or one barangay's uptime (404
           `NOT_FOUND` when absent). Invalid utility, period, window, or pcode
-          returns 400; error responses are `Cache-Control: no-store`.
-          Whole-municipality scopes expand to their barangay pcodes using the
-          pre-sliced per-utility gazetteer from R2. Internal or dev-only
-          fields and secrets are never exposed. No write path.
+          returns 400 with `INVALID_UTILITY`, `INVALID_PERIOD`,
+          `INVALID_WINDOW`, or `INVALID_PCODE`; other failures return
+          `INTERNAL_ERROR`; error responses are `Cache-Control: no-store`.
+          Whole-municipality and excluded-municipality scopes expand to their
+          barangay pcodes using the pre-sliced per-utility gazetteer on
+          assets.jmrecondo.com. Internal or dev-only fields and secrets are
+          never exposed. No write path.
         '''
       }
 
@@ -328,7 +386,7 @@ model {
           `heatmapMeta` for the method and census/HRSL vintages, and coverage
           and gaps. Reads pre-computed placements from D1 (falling back to
           live placement like the overlay) and loads the pre-sliced per-utility
-          bounds/centroids from R2.
+          bounds/centroids from assets.jmrecondo.com.
         '''
       }
 
@@ -358,8 +416,8 @@ model {
           and recall over municipalities and barangays in their
           included/excluded role, sitio mismatches, failed calls, cost.
           Puts each wrong entry on the step it came from: rules, not sent
-          (Luna was asked only about other names), Luna, the checks, or the
-          merge; the resolver returns Luna's answer from before the checks
+          (the AI was asked only about other names), the AI, the checks, or the
+          merge; the resolver returns the AI's answer from before the checks
           for this.
           Takes pairs from SQLITE_FILE or BENECO's mapping; writes a report
           to evals/reports/.
@@ -391,7 +449,21 @@ model {
           gazetteer, and `deleteGoldenRecord`).
           Re-runs the code matcher on stored notices and joins saved AI
           answers. The playground checks and merges an AI answer like the
-          poller does but never writes to the store.
+          poller does but never writes to the store. Golden-record functions
+          call the Vite dev middleware at `/__beacon/dev/resolver/golden`.
+        '''
+      }
+
+      devResolverMiddleware = component "Dev golden-record middleware" {
+        #dev
+        technology "Vite plugin · src/server/dev-resolver-middleware.ts"
+        description '''
+          Dev-only middleware at `/__beacon/dev/resolver/golden` (Vite
+          `apply: 'serve'`): GET lists golden records, POST saves one, and
+          DELETE `?key=<64-hex>` removes one; invalid keys are 400, other
+          methods 405, read/write errors 500, and JSON responses carry
+          `Cache-Control: no-store`. Reads and writes `evals/golden`; never
+          runs in production.
         '''
       }
     }
@@ -407,7 +479,10 @@ model {
         `CLOUDFLARE_D1_DATABASE_ID`, `CLOUDFLARE_API_TOKEN`) and optional LLM
         credentials (`LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`), writing
         only changed advisories and pre-computed `advisory_placements` to D1.
-        Also runnable locally against SQLite (`SQLITE_FILE` / `--local`).
+        Each utility is polled only when its cron `schedule` (UTC) has an
+        occurrence in the preceding five-minute window: BENECO `*/5`, the 132
+        brownoutba utilities `*/15`; `--force` bypasses gating. Also runnable
+        locally against SQLite (`SQLITE_FILE` / `--local`).
       '''
 
       run = component "Poller CLI" {
@@ -436,40 +511,46 @@ model {
           reports nor removes them. Uses
           `diffAdvisories` so identical polls perform no advisory writes, and
           writes `advisory_placements` only when an advisory is new/changed,
-          lacks a placement, changes area key/gazetteer version, or has newer
-          saved AI resolution. With `LLM_API_KEY` set it runs `AreaFallback`
-          and one shared `CauseClassifier`, awaiting both before computing
-          placements. Polling is gated per utility by its cron `schedule`
-          in UTC: a utility is polled only when a cron occurrence falls in
-          the preceding five-minute window (default `DEFAULT_SCHEDULE_WINDOW_MS`;
-          invalid expressions warn and are still polled), and `--force`
-          bypasses schedule gating for manual runs. `BENECO_FEED_FROZEN=true`
-          returns `{ frozen: true, utilitiesPolled: 0 }` before any fetch.
+          lacks a placement, changes area key/feeder/gazetteer version/rules
+          version, or has a saved AI resolution newer than the placement.
+          With LLM configured and at least one fetched outcome, it awaits one
+          shared `CauseClassifier` before computing placements; the
+          `AreaFallback` runs only for fetched `beneco-adms` outcomes (LLM
+          disabled when `LLM_MAX_PER_POLL`/`LLM_MAX_CAUSES_PER_POLL` is 0).
+          Polling is gated per utility by its cron `schedule` in UTC: a
+          utility is polled only when a cron occurrence falls in the preceding
+          five-minute window (default `DEFAULT_SCHEDULE_WINDOW_MS`; invalid
+          expressions warn and are still polled), and `--force` bypasses
+          schedule gating for manual runs. `BENECO_FEED_FROZEN=true` returns
+          `{ frozen: true, utilitiesPolled: 0 }` before any fetch.
         '''
       }
 
       advisoryClient = component "Advisory client" {
         technology "up-fetch · Zod"
         description '''
-          Fetches both advisory feeds for a period, parses the Philippine-time
-          timestamps into start and end instants, and normalizes `feeder` to a
-          mapping id (`Feeder 3A ` to `FEEDER_03A`).
+          Fetches the two BENECO advisory feeds (unscheduled and scheduled)
+          for a period, parses the Philippine-time timestamps into start and
+          end instants, and normalizes `feeder` to a mapping id (`Feeder 3A `
+          to `FEEDER_03A`). Used only for `beneco-adms` utilities.
         '''
       }
 
       mappingClient = component "Mapping client" {
         technology "up-fetch · Zod"
-        description "Fetches barangay.php and splits the comma-separated `feeder` list into 431 feeder–barangay pairs."
+        description "Fetches barangay.php for BENECO and splits the comma-separated `feeder` list into 431 feeder–barangay pairs. Used only for `beneco-adms` utilities."
       }
 
       providers = component "Outage providers" {
         description '''
-          Provider adapters for other electric cooperatives. The
-          brownoutba.com adapter backs the active brownoutba utilities
-          (currently 132 nationwide, sharing a single-flight +
-          2-minute TTL HTML cache so all pollers share one fetch per cycle).
-          The legacy BENECO provider is unused since the poller's advisory
-          client and mapping client replaced it.
+          Provider adapters for electric utilities. The brownoutba.com
+          adapter backs the 132 active brownoutba utilities, sharing one
+          module-level single-flight + 2-minute TTL cache so all pollers use
+          one fetch per cycle. The legacy BENECO provider is unused since the
+          poller's advisory and mapping clients replaced it. The active seam
+          is the `AdvisorySource` interface selected by `sourceType` in
+          `src/data/utilities.json`; only `beneco-adms` utilities get feeder
+          mapping and LLM area resolution.
         '''
 
         beneco = component "BENECO adapter" {
@@ -484,21 +565,25 @@ model {
         brownoutba = component "brownoutba.com adapter" {
           technology "fetch · cheerio"
           description '''
-            `src/providers/brownoutba`. Fetches `https://brownoutba.com/`
-            through a shared single-flight + 2-minute TTL cache (15s timeout,
-            text/html check, 5 MB cap), sending an identifying `User-Agent`
+            `src/providers/brownoutba`. Fetches only the root
+            `https://brownoutba.com/` (never `/advisories`) through a shared
+            single-flight + 2-minute TTL cache (15s timeout, text/html check,
+            5 MB cap), sending an identifying `User-Agent`
             (`Beacon/1.0 (+https://beacon.jmrecondo.com)`) and `Accept` header.
             When the cached page expires, it keeps the stale HTML and
             revalidates conditionally with `If-None-Match` /
             `If-Modified-Since`, reusing the cached HTML and refreshing the TTL
-            on `304 Not Modified` or replacing it on `200 OK`. Extracts both
-            unscheduled/ongoing utility `outages` and scheduled
-            `utilityAdvisories`/`meralcoAdvisories` from the Next.js flight
-            payload (matching each utility by slugified provider name, up to
-            200 rows with deterministic ids), falling back to `<section
-            id="provider-<slug>">` HTML cards if `/advisories` markup is
-            passed. Pure parser, no network; the client is an `AdvisorySource`
-            for all active brownoutba utilities.
+            on `304 Not Modified` or replacing it on `200 OK`. Extracts
+            `outages` (states scheduled/cancelled/restored/ongoing) and
+            `utilityAdvisories` from the Next.js flight payload, plus
+            `meralcoAdvisories` only when `providerSlug === 'meralco'`,
+            matching each utility by slugified provider name, up to 200 rows
+            with deterministic hash ids. Falls back to `<section
+            id="provider-<slug>">` HTML cards when the flight payload is
+            absent or lacks those arrays. Pollers request `this_week` only and
+            apply no feeder mapping (`feeders: null`,
+            `capabilities.feeders = false`). Serves as the `AdvisorySource` for
+            the active brownoutba utilities.
           '''
         }
       }
@@ -506,18 +591,21 @@ model {
       resolver = component "LLM area resolver" {
         technology "@tanstack/ai · structured output"
         description '''
-          Provider-agnostic resolver: one chat per outage with no tools. The
+          BENECO-only (`beneco-adms` utilities with at least one fetched
+          outcome): one chat per unique unread area key with no tools. The
           system prompt carries the rules plus the gazetteer (barangays with
           id, pcode and feeders, built by the area matcher) as a fixed prefix
-          the provider can cache. Structured output with validation retries and
-          bounded concurrency. Outputs municipalities → barangays → sub-areas
-          with confidence and scope. Asked only about the names the code
-          matcher left unread (or the whole text when the feeder is unknown).
-          Every answer is checked in code: the barangay must be in the
-          gazetteer, in the named municipality, on the notice's feeder (when
-          mapped), and its `mention` must appear in the text. A failed check
-          is sent back as a hint within the retry budget; what still fails
-          goes to `unresolved`.
+          the provider can cache, and hardcodes the map-BENECO scope.
+          Structured output with validation retries and bounded concurrency
+          (3). Outputs municipalities → barangays → sub-areas with confidence
+          and scope. Asked only about the names the code matcher left unread
+          (unread-only focus, otherwise the whole text), newest first, at most
+          `LLM_MAX_PER_POLL` tasks per poll (default 20; 0 disables). A failed
+          key is retried after one hour. Every answer is checked in code: the
+          barangay must be in the gazetteer, in the named municipality, on the
+          notice's feeder (when mapped), and its `mention` must appear in the
+          text. A failed check is sent back as a hint within the retry budget;
+          what still fails goes to `unresolved`.
         '''
       }
 
@@ -526,11 +614,15 @@ model {
         description '''
           Sorts each distinct unscheduled cause wording (keyed lower-case,
           whitespace collapsed, trailing period dropped) into one of a fixed
-          list of categories (src/outages/causes.ts). Several wordings per
-          LLM call with a Zod enum output; answers outside the list are not
-          saved and are retried on a later poll. Saved in `cause_categories`;
-          a person can correct a category by editing its row. Analytics groups
-          outages by these categories.
+          list of categories (src/outages/causes.ts). One shared instance per
+          poll, created only when LLM is configured and at least one outcome
+          fetched; pending wordings are taken newest first in batches of 20,
+          up to `LLM_MAX_CAUSES_PER_POLL` per poll (default 40; 0 disables),
+          with an in-memory one-hour retry backoff for failed wordings. Several
+          wordings per LLM call with a Zod enum output; answers outside the
+          list are not saved and are retried on a later poll. Saved in
+          `cause_categories`; a person can correct a category by editing its
+          row. Analytics groups outages by these categories.
         '''
       }
 
@@ -545,9 +637,10 @@ model {
       description '''
         Database `beacon-db`, bound to the Worker as `DB`. Tables `advisories`
         (utility_id, kind, id, state, starts_at, ends_at, JSON data),
-        `advisory_placements` (pre-computed placement per advisory: area_key,
-        gazetteer_version, placed_by, affected scopes, optional AI pcodes,
-        unresolved, updated_at), `pairs`, `gaps`, `area_resolutions` (saved AI
+        `advisory_placements` (utility_id, kind, id, area_key,
+        gazetteer_version, data JSON with the pre-computed placement —
+        placedBy, affected scopes, optional AI pcodes, unresolved — and
+        updated_at), `pairs`, `gaps`, `area_resolutions` (saved AI
         answers keyed by feeder + area hash), `cause_categories` (AI category
         per cause wording; editable by hand), and `meta` (pairs refresh time,
         per-utility coverage start). History is never deleted, except exact
@@ -559,7 +652,7 @@ model {
         `src/outages/utilities.ts`) defines each utility's PSGC
         municipalities, source type, feeder support and poll schedule. The
         Worker reads via the D1 binding; GitHub Actions writes through the D1
-        HTTP API with diff-only writes and D1-safe parameter chunks (max 100
+        HTTP API with diff-only writes and D1-safe parameter chunks (max 90
         bound params). Schema migrations live in `migrations/`; local dev uses
         Miniflare D1 persisted in `.wrangler/state`.
       '''
@@ -633,10 +726,13 @@ model {
     description '''
       Public tracker at `https://brownoutba.com/` embedding both active
       unscheduled utility outages (`outages`) and scheduled utility advisories
-      (`utilityAdvisories`, `meralcoAdvisories`), plus `/advisories` cards
-      grouped by electric cooperative (`section#provider-<slug>`). Used by all
-      active brownoutba utilities (currently 132) through the brownoutba.com
-      adapter's shared single-flight + 2-minute TTL HTML cache.
+      (`utilityAdvisories`; `meralcoAdvisories` is used only for the `meralco`
+      slug). The page also carries HTML cards grouped by electric cooperative
+      (`section#provider-<slug>`), used as a fallback when the flight payload
+      lacks those arrays. Only the root page is requested (never
+      `/advisories`). Used by all active brownoutba utilities (currently 132)
+      through the brownoutba.com adapter's shared single-flight + 2-minute TTL
+      HTML cache.
     '''
   }
 
@@ -663,7 +759,7 @@ model {
   llmProvider = externalSystem "LLM provider" {
     #external #llm
     technology "OpenRouter (default) / Gemini / DeepSeek / Together"
-    description "Produces the structured area resolution for names the code matcher cannot read; called from the GitHub Actions poller."
+    description "Produces the structured area resolution for names the code matcher cannot read, and cause categories for unscheduled advisories; called from the GitHub Actions poller."
   }
 
   boundaryTiles = externalSystem "Boundary tiles (PMTiles)" {
@@ -678,20 +774,22 @@ model {
     '''
   }
 
-  geoBundle = externalSystem "Geo bundle (pre-sliced PSGC JSON on R2)" {
+  geoBundle = externalSystem "Geo bundle (pre-sliced PSGC JSON)" {
     #external
-    technology "Static JSON on Cloudflare R2 · assets.jmrecondo.com/ph-administrative-boundaries/q2-2024"
+    technology "Static JSON on assets.jmrecondo.com/ph-administrative-boundaries/q2-2024"
     description '''
-      National Q2_2024 PSGC reference bundle on Cloudflare R2:
+      National Q2_2024 PSGC reference bundle published as static JSON on
+      assets.jmrecondo.com/ph-administrative-boundaries/q2-2024:
       beacon-psgc-gazetteer.json (42,004 barangays, cities, provinces),
       beacon-area-bounds.json (10-digit PSGC → bounding box), and
       beacon-area-centroids.json (10-digit PSGC → HRSL/surface centroid with
       census and HRSL vintages). `pnpm geo:slice` pre-slices it into
       `geo/national-index.json` and per-utility `geo/utilities/<id>.json`
-      (bounds, city/province names, centroids, barangays), uploaded to the
-      same R2 base path. The Worker lazily loads only the pre-sliced JSON it
-      needs (`src/outages/geo-bundle.ts`, cached in memory); the poller loads
-      the full national bundle. Offline test fixture is used in tests only.
+      (bounds, city/province names, centroids, barangays), uploaded to the same
+      assets base path (`GEO_BUNDLE_BASE_URL`). The Worker lazily loads only the
+      pre-sliced JSON it needs (`src/outages/geo-bundle.ts`, cached in memory);
+      the poller loads the gazetteer and bounds. Offline test fixture is used
+      in tests only.
     '''
   }
 
@@ -714,6 +812,8 @@ model {
   user -> beacon.web.uptimePage "checks a barangay's history"
   user -> beacon.web.utilitiesPage "browses electric utilities"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"
+  user -> beacon.web.aboutPage "reads about Beacon"
+  user -> beacon.web.homeAreaChip "sets the current area"
 
   beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? })" {
     technology "TanStack Start server function"
@@ -721,41 +821,49 @@ model {
   beacon.web.map -> beacon.server.overlayFn "getUtilitiesOverview({ from, to, range }) in national scope" {
     technology "TanStack Start server function"
   }
+  beacon.web.map -> beacon.server.overlayFn "getUtilityGeo({ utilityId })" {
+    technology "TanStack Start server function"
+  }
   beacon.web.utilitiesPage -> beacon.server.overlayFn "getUtilitiesOverview({ from, to, range })" {
     technology "TanStack Start server function"
   }
   beacon.web.utilitiesPage -> beacon.web.map "links to a utility (?u=) or national map (?scope=national)"
-  beacon.web.map -> beacon.server.feed "getOutageFeed({ from, to, range })" {
+  beacon.web.map -> beacon.server.feed "getOutageFeed({ from, to, range, utilityId? })" {
     technology "TanStack Start server function"
   }
-  beacon.web.outageList -> beacon.server.feed "getOutageFeed({ from, to, range })" {
+  beacon.web.outageList -> beacon.server.feed "getOutageFeed({ from, to, range, utilityId? })" {
     technology "TanStack Start server function"
   }
-  beacon.web.summaryPage -> beacon.server.overlayFn "getOutageOverlay({ from, to, range })" {
+  beacon.web.outageList -> beacon.web.map "opens an outage on the map (?v=)"
+  beacon.web.summaryPage -> beacon.server.overlayFn "getOutageOverlay({ period: 'today', utilityId }) and getUtilityGeo({ utilityId }) for each serving utility" {
     technology "TanStack Start server function"
   }
-  beacon.web.summaryPage -> beacon.server.feed "getOutageFeed({ from, to, range })" {
+  beacon.web.summaryPage -> beacon.server.feed "getOutageFeed({ period: 'today', utilityId }) for utilities with ongoing or restored notices" {
     technology "TanStack Start server function"
   }
-  beacon.web.summaryPage -> beacon.server.uptimeFn "getUptime({ window }), getBarangayUptime({ window, pcode })" {
+  beacon.web.summaryPage -> beacon.server.uptimeFn "getUptime({ window, utilityId }) for the selected utility; getBarangayUptime({ window, pcode, utilityId }) for each serving utility" {
     technology "TanStack Start server function"
   }
   beacon.web.summaryPage -> beacon.web.map "links to the area, an outage or a feeder"
   beacon.web.summaryPage -> beacon.web.uptimePage "links to power history"
-  beacon.web.uptimePage -> beacon.server.uptimeFn "getBarangayUptime({ window, pcode })" {
+  beacon.web.uptimePage -> beacon.server.uptimeFn "getBarangayUptime({ window, pcode, utilityId }), listUptimeBarangays({ utilityId? })" {
     technology "TanStack Start server function"
   }
   beacon.web.uptimePage -> beacon.web.map "links to the barangay"
   beacon.web.areaSheet -> beacon.web.uptimePage "links to power history"
+  beacon.web.areaSheet -> beacon.web.feedersPage "links to all feeders"
   user -> beacon.web.analyticsPage "sees where and when outages cluster"
-  beacon.web.analyticsPage -> beacon.server.analyticsFn "getOutageAnalytics({ window })"
-  beacon.web.analyticsPage -> beacon.server.uptimeFn "listUptimeBarangays() for area names"
-  beacon.web.feedersPage -> beacon.server.uptimeFn "listUptimeBarangays()" {
+  beacon.web.analyticsPage -> beacon.server.analyticsFn "getOutageAnalytics({ window, utilityId })"
+  beacon.web.analyticsPage -> beacon.server.overlayFn "getUtilityGeo({ utilityId })" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.analyticsPage -> beacon.server.uptimeFn "listUptimeBarangays({ utilityId }) for area names"
+  beacon.web.feedersPage -> beacon.server.uptimeFn "listUptimeBarangays({ utilityId? })" {
     technology "TanStack Start server function"
   }
   beacon.web.feedersPage -> beacon.web.map "shows a feeder (?f=) or a barangay"
   beacon.web.feedersPage -> beacon.web.uptimePage "links to power history"
-  beacon.web.map -> beacon.server.uptimeFn "listUptimeBarangays() for feeder coverage" {
+  beacon.web.map -> beacon.server.uptimeFn "listUptimeBarangays({ utilityId? }) for feeder coverage" {
     technology "TanStack Start server function"
   }
   beacon.web.map -> beacon.server.areaSearch "searchAreas({ query, limit? }) in the current-area dialog" {
@@ -764,9 +872,15 @@ model {
   beacon.web.summaryPage -> beacon.server.areaSearch "searchAreas({ query, limit? }) in the current-area and pinned-area dialogs" {
     technology "TanStack Start server function"
   }
+  beacon.web.homeAreaChip -> beacon.server.areaSearch "searchAreas({ query, limit? })" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.homeAreaChip -> beacon.web.map "shows on map or navigates to the current area (/map?u=&v=area)"
 
   beacon.web.rangeSelector -> beacon.web.map "selected date range"
   beacon.web.rangeSelector -> beacon.web.outageList "selected date range"
+  beacon.web.rangeSelector -> beacon.web.summaryPage "selected date range"
+  beacon.web.rangeSelector -> beacon.web.utilitiesPage "selected date range"
 
   beacon.web.map -> beacon.web.areaSheet "opens drill-down"
   beacon.web.areaSheet -> beacon.web.map "highlights affected pcodes"
@@ -804,39 +918,39 @@ model {
   beacon.server.feed -> beacon.d1 "read advisories"
   beacon.server.openDataApi -> beacon.server.feed "getFeed(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.overlayFn "getOverlay(period, utilityId)"
-  beacon.server.openDataApi -> beacon.server.uptimeFn "getUptime, getBarangayUptime, listBarangays"
+  beacon.server.openDataApi -> beacon.server.uptimeFn "getUptime, getBarangayUptime, listUptimeBarangays"
 
   beacon.poller.providers.beneco -> benecoPublicApi "GET ?period=..." {
     #dormant
     technology "HTTPS/JSON"
   }
-  beacon.poller.providers.brownoutba -> brownoutbaApi "GET /advisories" {
+  beacon.poller.providers.brownoutba -> brownoutbaApi "GET https://brownoutba.com/ (shared cache)" {
     technology "HTTPS/HTML · cheerio"
   }
   beacon.poller.run -> beacon.poller.providers.brownoutba "poll active brownoutba utilities" {
     technology "AdvisorySource"
   }
 
-  beacon.poller.run -> beacon.poller.advisoryClient "fetch advisories"
+  beacon.poller.run -> beacon.poller.advisoryClient "fetch BENECO advisories for beneco-adms utilities"
   beacon.poller.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
     technology "HTTPS/JSON"
   }
-  beacon.poller.run -> beacon.poller.mappingClient "refresh daily"
+  beacon.poller.run -> beacon.poller.mappingClient "refresh BENECO pairs daily"
   beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php" {
     technology "HTTPS/JSON"
   }
-  beacon.poller.run -> beacon.d1 "upsert changed advisories, delete duplicate content rows, pairs, gaps, coverage" {
+  beacon.poller.run -> beacon.d1 "upsert changed advisories, withdraw vanished ongoing advisories, delete duplicate content rows, pairs, gaps, coverage" {
     technology "D1 HTTP API · diff-only writes"
   }
-  beacon.poller.run -> geoBundle "load national gazetteer, bounds, centroids" {
+  beacon.poller.run -> geoBundle "load national gazetteer and bounds" {
     technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
   }
 
-  beacon.poller.run -> beacon.poller.resolver "notices the code matcher could not fully read"
-  beacon.poller.run -> beacon.d1 "save checked AI answers" {
+  beacon.poller.run -> beacon.poller.resolver "notices the code matcher could not fully read (beneco-adms only)"
+  beacon.poller.resolver -> beacon.d1 "save checked AI answers (area fallback)" {
     technology "D1 HTTP API"
   }
-  beacon.poller.run -> beacon.poller.causeClassifier "new unscheduled cause wordings"
+  beacon.poller.run -> beacon.poller.causeClassifier "new unscheduled cause wordings (batches of 20)"
   beacon.poller.causeClassifier -> beacon.poller.llmClient "chat() with the category list"
   beacon.poller.causeClassifier -> beacon.d1 "read and save cause categories" {
     technology "D1 HTTP API"
@@ -872,7 +986,8 @@ model {
   beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"
   beacon.server.resolverInspector -> beacon.d1 "read advisories, pairs, saved AI answers"
   beacon.server.resolverInspector -> beacon.poller.resolver "playground: ask with a chosen model"
-  beacon.server.resolverInspector -> beacon.goldenRecords "save, list, delete golden records"
+  beacon.server.resolverInspector -> beacon.server.devResolverMiddleware "golden-record CRUD via Vite middleware"
+  beacon.server.devResolverMiddleware -> beacon.goldenRecords "read, save, delete golden records"
   beacon.server.goldenEval -> beacon.goldenRecords "read"
   beacon.server.goldenEval -> beacon.server.resolverInspector "rules + AI per record"
 
@@ -900,7 +1015,7 @@ model {
   beacon.poller -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon.poller -> beacon.d1 "writes advisories, placements, and AI answers" { #overview }
   beacon.poller -> geoBundle "loads national geo bundle" { #overview }
-  beacon.poller -> llmProvider "resolves unread names" { #overview }
+  beacon.poller -> llmProvider "resolves unread names and cause categories" { #overview }
   beacon.web -> boundaryTiles "loads boundaries" { #overview }
   beacon.web -> basemap "loads style" { #overview }
 }

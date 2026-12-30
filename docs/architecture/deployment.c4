@@ -2,7 +2,7 @@ deployment {
   environment production {
     zone cloudflare {
       host workers {
-        description "Cloudflare Workers Free at https://beacon.jmrecondo.com: serves the built client and server functions, reads D1 via the DB binding, loads pre-sliced geo JSON from R2, and runs the Cron Trigger (*/5 * * * *)."
+        description "Cloudflare Workers at https://beacon.jmrecondo.com: serves the built client and server functions, reads D1 via the DB binding, and runs the Cron Trigger (*/5 * * * *) which dispatches poll.yml. Pre-sliced geo bundles and PMTiles are static assets on assets.jmrecondo.com, not a Worker R2 binding."
         web = instanceOf beacon.web
         server = instanceOf beacon.server
       }
@@ -15,7 +15,7 @@ deployment {
 
     zone github {
       host actions {
-        description "GitHub Actions on ubuntu-latest (Node 24): deploy.yml checks PRs/pushes and deploys main; poll.yml runs pnpm poll:once every 5 minutes when dispatched by the Worker Cron Trigger; backup.yml exports D1 nightly to R2."
+        description "GitHub Actions on ubuntu-latest (Node 24): poll.yml (workflow_dispatch, concurrency group beacon-poll) runs pnpm poll:once every 5 minutes when dispatched by the Worker Cron Trigger; poll:once gates each utility by its UTC cron schedule (BENECO */5 * * * *, brownoutba utilities */15 * * * *) unless --force. deploy.yml checks tsc/biome/test/c4:validate/build then applies D1 migrations and runs cf deploy; backup.yml exports D1 daily at 19:00 UTC to R2 via aws4fetch."
         poller = instanceOf beacon.poller
         poll = instanceOf githubActions.pollWorkflow
         deploy = instanceOf githubActions.deployWorkflow
@@ -39,7 +39,7 @@ deployment {
 views {
   deployment view deployment-production {
     title "Production deployment (current)"
-    description "Cloudflare Workers and D1 at beacon.jmrecondo.com; the Workers Cron Trigger dispatches GitHub Actions poll.yml; deploy.yml applies D1 migrations and runs cf deploy; backup.yml exports D1 nightly to R2; pre-sliced geo JSON and PMTiles are served from R2."
+    description "Cloudflare Workers and D1 at beacon.jmrecondo.com; the Workers Cron Trigger dispatches GitHub Actions poll.yml; deploy.yml applies D1 migrations and runs cf deploy; backup.yml exports D1 nightly to R2; pre-sliced geo JSON and PMTiles are static assets on assets.jmrecondo.com."
     include production.**
     autoLayout LeftRight
   }

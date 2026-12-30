@@ -1,39 +1,63 @@
-# Design notes: BENECO polling and uptime
+# Design notes: Beacon polling and uptime
 
-Status: implemented. `model.c4` documents the current system;
-[target.c4](./target.c4) (tagged `#planned`) models what comes next.
-The multi-cooperative design is on the `docs/multi-coop-target-architecture`
-branch.
+Status: implemented in production. `model.c4` documents the current system.
+The earlier multi-cooperative target (`target.c4`, tagged `#planned`) has been
+removed; it shipped as the 132 active brownoutba utilities. The SRS in
+`docs/srs/` is the reference for behaviour.
 
-> Updated 2026-12-17: storage is a single SQLite file and history is never
-> deleted except stored duplicate advisories removed by the poller's content
-> reconciliation (see `model.c4`). Area-text resolution is back for BENECO: code matcher first, LLM
-> only for names it cannot read, every answer checked in code. ADMS and the
-> Supabase archive are dropped. The decisions below are rewritten to match;
-> the SRS in `docs/srs/` is the reference for behaviour.
+> Updated 2026-12-31: production is a Cloudflare Worker (TanStack Start app,
+> server functions and the `/api/v1` Open Data API) backed by Cloudflare D1
+> (`beacon-db`). The Worker's Cron Trigger (`*/5 * * * *`) dispatches GitHub
+> Actions `poll.yml`, which runs `pnpm poll:once` on Node 24 and writes to D1
+> over HTTPS. There are 133 active utilities: BENECO (`beneco-adms`, the
+> advisory feeds plus feeder mapping) and 132 nationwide brownoutba utilities
+> (feederless). Area text is placed by the code matcher first, then a saved
+> LLM answer, then the feeder fallback; the result is pre-computed and stored
+> in `advisory_placements`. Uptime reads a fresh saved placement before the
+> code matcher. History is never deleted except stored duplicate advisories
+> removed by the poller's content reconciliation. A daily GitHub Actions job
+> exports D1 to gzip and uploads it to an S3-compatible bucket (R2) via
+> SigV4. The earlier Node/Nitro + single SQLite file design is kept as
+> history below.
 
 ## Decision
 
-- BENECO only. No PostGIS or spatial queries in the outage logic.
-- Outages come from BENECO's advisory feeds (`wballoutages.php`,
+- Production is a Cloudflare Worker (`src/server.ts`, custom domain
+  `beacon.jmrecondo.com`) serving the TanStack Start app, its server
+  functions and the `/api/v1` Open Data API. State is in Cloudflare D1
+  (`beacon-db`, binding `DB`, migrations in `migrations/`). The Worker's
+  Cron Trigger only dispatches GitHub Actions `poll.yml`; polling and LLM
+  calls run in Actions, never in the Worker.
+- Multi-utility: 133 active utilities from `src/data/utilities.json`, each
+  with a `sourceType` and a UTC cron `schedule`. BENECO is the only utility
+  with mapped feeders; the other 132 (brownoutba) have no feeder mapping, no
+  feeders and `capabilities.feeders: false`.
+- No PostGIS or spatial queries in the outage logic.
+- BENECO outages come from its advisory feeds (`wballoutages.php`,
   `wbscheduledoutages.php`): they are live and carry start, restore time,
-  status, and feeder. ADMS is frozen (see Payload traps) and no longer used.
-- The TanStack Start server polls the feeds and keeps state in one SQLite file
-  (`node:sqlite`, WAL) on a volume. History is never deleted except stored
-  duplicate advisories removed by the poller's content reconciliation
-  (`model.c4`). One server copy only; a nightly copy of the file goes to an
-  S3-compatible bucket.
+  status and feeder. The BENECO ADMS payload is frozen (see Payload traps) and
+  is not used. The legacy BENECO provider adapter stays in
+  `src/providers/beneco` as `#dormant`; the live seam is `AdvisorySource`
+  selected by the utility's `sourceType` (`AdvisoryClient` for `beneco-adms`,
+  `BrownoutbaClient` for `brownoutba`).
+- brownoutba utilities read the shared `https://brownoutba.com/` page (not
+  `/advisories`): a module-level single-flight + 2-minute TTL HTML cache with
+  conditional revalidation, 15 s timeout and 5 MB cap.
 - Area text is read by the code matcher first (gazetteer: tile barangays,
   BENECO's pairs, `aliases.json`). Only names it cannot read go to the LLM,
-  whose answer is checked in code. With no reading at all, the map falls back
-  to every barangay on the feeder, marked approximate.
-- The unit of status is a **feeder–barangay pair**. Feeder and barangay views
-  are groupings of pairs.
+  whose answer is checked in code. With no reading at all, feeder-backed
+  utilities fall back to every barangay on the feeder (marked approximate);
+  utilities without feeders stay partial-rules or unresolved.
+- The unit of status is a **feeder–barangay pair** for feeder-backed
+  utilities; feederless utilities are read at barangay level. Feeder and
+  barangay views are groupings of pairs.
 - Uptime is a page inside Beacon, not Gatus or Kener: their UIs assume
   response times and service-health wording.
-- SQLite over Valkey: one file, no extra service, real indexes for time-range
-  reads, and kept history is cheap at this size. The built-in `node:sqlite`
-  needs no native addon.
+- The store sits behind `OutageStore`. In the Worker the binding-backed
+  `D1OutageStore` is used; with no D1 binding the Worker falls back to
+  `InMemoryOutageStore` and logs that history is lost on restart. The poller
+  uses `D1OutageStore` over the D1 HTTP API, or `SqliteOutageStore` for local
+  runs (`SQLITE_FILE` / `--local`).
 
 ## Sources
 
@@ -42,6 +66,7 @@ branch.
 | `api.beneco.com.ph/wballoutages.php?period=&_t=` | Unscheduled: `id`, `feeder`, `timeoff`, `timerestored`, `status`, `duration`, `cause`, free-text `area` | Live. `period` is `today`, `this_week`, or `last_week`; `_t` busts caches. Times are local (PHT) |
 | `api.beneco.com.ph/wbscheduledoutages.php?period=&_t=` | Scheduled: `feeder`, `date`, `timeoff`, `timerestored`, `noofcons`, `cancelled`, `purpose`, free-text `areas` | Live. Text carries `<br />` and HTML entities |
 | `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Mapped to PMTiles `adm4_pcode` via `src/outages/crosswalk/` |
+| `https://brownoutba.com/` | Nationwide brownoutba.com page: Next.js flight payload with unscheduled/ongoing `outages`, scheduled `utilityAdvisories`, and `meralcoAdvisories` (read only when `providerSlug === "meralco"`); provider matched by slugified name; up to 200 rows per utility with deterministic hash ids; HTML `<section id="provider-<slug>">` card fallback when the payload is absent or lacks the arrays | Shared by the 132 brownoutba utilities (one fetch per cycle). Module-level single-flight + 2-minute TTL cache, 15 s timeout, 5 MB cap, conditional `If-None-Match`/`If-Modified-Since` with `304` reuse, UA `Beacon/1.0 (+https://beacon.jmrecondo.com)`. Feed is `this_week` only; the raw period argument is ignored |
 
 ## Attribution
 
@@ -51,22 +76,40 @@ Advisories decide when a feeder is out; the mapping decides which pairs.
   `FEEDER_03A`, `Circuit 2` to `CIRCUIT_02`, `Dalicno` to `FEEDER_DALICNO`.
   Of the 17 spellings seen across all periods, 15 match. `HEDCOR - Bakun` and
   `Kayapa Line` (4 rows) have no mapping and stay listed with their text.
-- Each advisory's free-text area is placed in three tiers:
+- Each advisory's free-text area is placed in three tiers, then frozen in
+  `advisory_placements` for reuse:
   1. **Code matcher (`rules`)** — `src/outages/areas/` reads the text first
      against the gazetteer (tile barangays, BENECO pairs, and `aliases.json`).
      When it understands the whole text and the feeder is mapped, only the
      named barangays and their scopes are shaded.
   2. **LLM resolver (`ai`)** — names the matcher cannot read are sent to the
-     LLM in the background after each poll (one call per unique area key,
-     newest first). Every proposed barangay is checked in code against the
-     gazetteer, named municipality, feeder membership, and notice text before
-     saving to `area_resolutions`. At read time, the saved AI answer is merged
-     with the matcher's reading; barangays placed only by AI are labelled
-     AI-matched.
+     LLM during the poll, before placements are saved (one call per unique area
+     key, newest first). Only `beneco-adms` utilities with fetched advisories are
+     sent (`AreaFallback`). At most 20 per poll by default (`LLM_MAX_PER_POLL`,
+     0 disables), concurrency 3; a failed key is retried after 1 hour. The
+     resolver is asked about only the unread names when the code matcher left
+     unexplained names, otherwise about the whole text (its system prompt
+     still hardcodes "Map BENECO outage..."). Every proposed barangay is
+     checked in code against the gazetteer, named municipality, feeder
+     membership, and notice text before saving to `area_resolutions`. At read
+     time, the saved AI answer is merged with the matcher's reading;
+     barangays placed only by AI are labelled AI-matched.
   3. **Feeder fallback (`feeder`)** — while an advisory has no resolved
-     barangays (or when the LLM is off or unavailable), every pair on the
-     normalized feeder is shaded as `partial` / `medium` (marked approximate).
-     Unmapped feeders and unmatched names remain listed as `unresolved`.
+     barangays (or when the LLM is off or unavailable), feeder-backed
+     utilities shade every pair on the normalized feeder as `partial` /
+     `medium` (marked approximate). If the utility has no mapped feeders
+     (`reference.mappedFeeders.size === 0`) and the rules gave municipalities,
+     the partial rules resolution is kept instead. Non-feeder utilities stay
+     partial-rules or `unresolved`. Unmapped feeders and unmatched names
+     remain listed as `unresolved`.
+- Placement freshness: the poller recomputes a stored placement only when it
+  is missing, the area key, `gazetteerVersion`, or `rulesVersion`
+  (`MATCHING_RULES_VERSION`, `src/outages/areas/matcher.ts:100`) differs, or
+  the saved AI answer is newer (`saved.updatedAt < resolution.resolvedAt`).
+  It saves only when the stable placement (ignoring `updatedAt`) differs. On
+  reads a saved placement is used directly when its area key and
+  `rulesVersion` match (`isFreshPlacement`); otherwise the read path computes
+  a live placement.
 
 ## One event, two advisories
 
@@ -113,13 +156,15 @@ and `overrides.json` pins 34 names that do not match.
   layer of every tile at zoom 11, 13, and 14 with `@maplibre/mlt` and collect
   `adm4_pcode`, `adm4_name`, `adm3_pcode`, `adm3_name`.
 
-`getOutageOverlay({ from, to, range })` (legacy `period` still accepted) returns the shape the map already consumes
-(`AreaOverlayOutage`), one entry per advisory:
+`getOutageOverlay({ from, to, range })` (legacy `period` still accepted) returns
+the shape the map already consumes (`AreaOverlayOutage`), one entry per
+advisory. Reads reuse a saved placement from `advisory_placements` when fresh
+(same area key and rules version) and otherwise place live:
 
 - `ongoing` is true while the advisory is downtime now. This includes a
   scheduled advisory inside its window. `resolvedRecently` is true for a
-  restored unscheduled advisory overlapping the selected date range; completed scheduled
-  ones are not shaded.
+  restored unscheduled advisory overlapping the selected date range; completed
+  scheduled ones are not shaded.
 - Each entry carries `placedBy`: `rules` (code matcher read the full area
   text and shades only the named barangays with their scope), `ai` (saved AI
   answer merged with what the matcher read, with `aiPcodes` marking areas
@@ -132,23 +177,65 @@ and `overrides.json` pins 34 names that do not match.
   Last 7 days, Last 14 days, Last month, Last year, and All. Scheduled
   advisories are included when they overlap the selected range.
 
-## SQLite
+## Reads and Open Data API
+
+- The list, map and area sheet read the same store through server functions:
+  `getOutageFeed` and `getOutageOverlay` (plus `getUtilitiesOverview` for the
+  per-utility summary). They never fetch the upstream feeds.
+- `/api/v1` Open Data API (`src/server/open-data-api.ts`):
+  - `GET /api/v1/outages` — defaults `utility=beneco`, `period=today`
+    (`today`, `this_week`, `last_week`); returns advisories, resolved areas
+    and an unresolved count. Whole or excluded municipality scopes expand to
+    barangay pcodes.
+  - `GET /api/v1/uptime` — defaults `utility=beneco`, `window=30d` (`7d`,
+    `30d`, `90d` only); optional `pcode` for a barangay view.
+  - `GET /api/v1/utilities` — the active utilities.
+- Errors: `400` `INVALID_UTILITY`, `INVALID_PERIOD`, `INVALID_WINDOW` or
+  `INVALID_PCODE`; `404` `NOT_FOUND`; `500` `INTERNAL_ERROR`.
+- Cache: `public, max-age=60, s-maxage=300, stale-while-revalidate=600`;
+  `/api/v1/utilities` uses `public, max-age=3600, s-maxage=86400`.
+- Geo bundles and PMTiles are static files on `assets.jmrecondo.com`
+  (`GEO_BUNDLE_BASE_URL`), not a Worker R2 binding. The basemap is OpenFreeMap.
+- `getUtilityGeo` returns `{ bounds, cityNames, provinceNames, barangaysByCity }`
+  (empty on failure) and never centroids. It reads a per-utility geo slice
+  first, then the full bundle.
+- Dev-only resolver tooling: the Vite middleware
+  `/__beacon/dev/resolver/golden` serves golden records for the resolver
+  evaluation; it is never in production.
+
+## Storage
+
+D1 schema (`migrations/0001_initial.sql`), database `beacon-db`:
 
 ```text
-advisories        (kind, id) key; JSON row; indexes on starts_at, ends_at, state
-pairs             feeder-barangay pairs, replaced on each daily refresh
-gaps              failed fetches, indexed by time
-meta              pairs refresh time; coverage start (only moves earlier)
-area_resolutions  saved AI answers keyed by area key, with gazetteer version
-cause_categories  saved LLM cause category per normalized wording (editable by hand)
+advisories           (utility_id, kind, id) key; state, starts_at, ends_at,
+                     JSON data; indexes on (utility_id, starts_at), ends_at,
+                     state
+advisory_placements  (utility_id, kind, id) key; area_key, gazetteer_version,
+                     JSON data, updated_at
+pairs                feeder-barangay pairs, replaced on each daily refresh
+gaps                 failed fetches with utility_id, indexed by
+                     (utility_id, at)
+meta                 pairs refresh time; coverage start (only moves earlier)
+area_resolutions     saved AI answers keyed by area key, with gazetteer
+                     version
+cause_categories     saved LLM cause category per normalized wording
+                     (editable by hand)
 ```
 
-An advisory is rewritten whenever it changes, so `ongoing` becomes `restored`
-in place. `ends_at` is the effective end (open-ended while ongoing), so range
-reads filter in SQL. Nothing is ever deleted. The store sits behind
-`OutageStore`; `InMemoryOutageStore` and `SqliteOutageStore` run the same
-contract tests. With no `SQLITE_FILE` the server uses the in-memory store and
-logs that history is lost on restart.
+- The `data` JSON on `advisory_placements` holds `placedBy`, `affected`
+  scopes, `rulesComplete`, `resolution`, `unresolved` and the AI pcodes.
+- An advisory is rewritten whenever it changes, so `ongoing` becomes
+  `restored` in place. `ends_at` is the effective end (open-ended while
+  ongoing), so range reads filter in SQL. Nothing is ever deleted except
+  stored duplicate advisories removed by content reconciliation (see Poller).
+- `D1OutageStore` bounds every statement to at most 90 bound parameters
+  (`MAX_BOUND_PARAMS`), splitting `IN (...)` lists into chunks. The D1 store,
+  `SqliteOutageStore` and `InMemoryOutageStore` run the same contract tests.
+- Backups: a daily GitHub Actions job (`.github/workflows/backup.yml`, 19:00
+  UTC) runs `wrangler d1 export beacon-db --remote`, gzips to
+  `beacon-YYYY-MM-DD.sql.gz`, and PUTs it to an S3-compatible R2 bucket via
+  SigV4 (`aws4fetch`, `BACKUP_S3_*` secrets).
 
 ## Uptime
 
@@ -179,12 +266,17 @@ logs that history is lost on restart.
   list; the Summary page (`/summary`) uses it to rank the least reliable
   feeders.
 - A barangay's view (`getBarangayUptime`, the `/uptime` page) is one row built
-  from the notices on its feeders, judged by the code area matcher: a notice
-  that names the barangay is an outage; one whose area text the matcher cannot
+  from the notices on its feeders: a fresh saved placement is used first
+  (`placementReach`), falling back to the code area matcher (`reachOf`). A
+  notice that names the barangay is an outage; one whose area text is not
   fully read is a possible outage; one that names only other places is
   ignored. Possible-outage time counts as neither downtime nor observed time.
   Before this, every outage on a feeder counted against every barangay on it,
   so Salud Mitra (Feeder 5 and 5A) showed outages that were all elsewhere.
+- `listUptimeBarangays({ utilityId? })` lists each served barangay once; for
+  non-feeder utilities it returns gazetteer barangays with `feeders: []`.
+- The Uptime page has its own `24h` / `7d` / `30d` / `90d` windows; the header
+  `DateRangePickerNav` is hidden on `/uptime`.
 - History comes from advisory intervals (`timeoff` to `timerestored`), not
   from polling alone; a poll only finds new and still-open advisories and keeps
   history past the three periods the feeds serve.
@@ -201,25 +293,87 @@ logs that history is lost on restart.
 
 ## Poller
 
-`OutagePoller` runs inside the Nitro server (`src/server/poller-plugin.ts`) and
-starts at boot. At most one run at a time: a run that comes due while the
-previous one is still going is skipped. Each run:
+- The Worker (wrangler `triggers.crons: ["*/5 * * * *"]`, `src/server.ts`)
+  dispatches `poll.yml` through the GitHub REST API
+  (`POST /repos/jmrec/beacon/actions/workflows/poll.yml/dispatches`, ref
+  `main`) every 5 minutes. It logs `poll_dispatch` / `poll_cron` JSON lines and
+  never throws when the token is missing or GitHub fails.
+- `poll.yml` has no schedule of its own: it is `workflow_dispatch` only, with
+  concurrency group `beacon-poll` (`cancel-in-progress: false`), a 10-minute
+  timeout, Node 24, and runs `pnpm poll:once` (`scripts/poll-once.ts`). The
+  poller talks to D1 over the HTTP API (`CLOUDFLARE_ACCOUNT_ID`,
+  `CLOUDFLARE_D1_DATABASE_ID`, `CLOUDFLARE_API_TOKEN`) or to a local SQLite
+  file (`SQLITE_FILE` / `--local`).
+- `BENECO_FEED_FROZEN=true` returns `{ frozen: true, utilitiesPolled: 0 }`
+  before any fetch.
+- Schedule gating: each active utility (133 in `src/data/utilities.json`) is
+  polled only when a cron occurrence of its UTC `schedule` falls in the
+  preceding 5-minute window (`DEFAULT_SCHEDULE_WINDOW_MS`). BENECO is
+  `*/5 * * * *`; the 132 brownoutba utilities are `*/15 * * * *`. `--force`
+  bypasses gating for manual runs; an invalid expression warns and is still
+  polled.
+- Each utility gets an `OutagePoller`:
+  - `beneco-adms` (BENECO): `AdvisoryClient` for both feeds +
+    `BenecoMappingClient`; periods `this_week` and `last_week` (`today` is a
+    subset).
+  - `brownoutba`: `BrownoutbaClient`; no mapping; period `["this_week"]`;
+    feederless.
+  - A failing utility records an `advisories` gap with its `utilityId` and the
+    other utilities still poll.
+- One poll at a time: the `OutagePoller` `polling` guard skips a run that finds
+  the previous one still going. Each `runOnce`:
+  1. Fetch the utility's periods (`Promise.allSettled`); a failed period
+     records an `advisories` gap and the other period is still stored.
+  2. Reconcile and upsert only changed advisories (`diffAdvisories`); fetched
+     rows are content-deduped (`dedupeAdvisories`), the chosen row is written
+     before stored duplicate advisories with the same content key (utility,
+     kind, state, normalized area/reason/feeder, time window) and their
+     placements are deleted. All other history is kept.
+  3. Extend coverage from the earliest successfully fetched period start.
+  4. Refresh feeder-barangay pairs when older than 24 hours (mapped utilities
+     only). A failure keeps the old pairs and records a `mapping` gap.
+  5. Withdraw stored ongoing advisories no longer in the feeds, but only after
+     a poll where every period was fetched. A missing advisory becomes
+     `withdrawn`: not downtime, not shaded, and its past hours do not count
+     against uptime. Restored advisories that age out of the feeds are kept.
+- After all utilities are polled, two LLM steps are awaited before placements:
+  - **Area fallback** — only for outcomes with
+    `utility.sourceType === "beneco-adms"` and `fetched.length > 0`, and only
+    with `LLM_API_KEY` and `LLM_MAX_PER_POLL > 0` (default 20; 0 disables).
+    Unique unread/unsaved area keys, newest first, up to the cap; concurrency
+    3; a failed key is retried after 1 hour.
+  - **Cause classifier** — shared once when any outcome fetched advisories,
+    with `LLM_API_KEY` and `LLM_MAX_CAUSES_PER_POLL > 0` (default 40; 0
+    disables). Pending unscheduled cause wordings newest first, batches of 20,
+    in-memory 1-hour retry backoff, saving only valid categories in
+    `cause_categories`.
+- Placements: for each utility's outcome, `savePlacementsFor` recomputes the
+  stale set (see Attribution) and saves only placements that differ from the
+  stored one (ignoring `updatedAt`).
+- `OutagePoller` still exposes a scheduled `start()` mode, but production
+  calls `runOnce` from `scripts/poll-once.ts`.
 
-1. Fetch the `this_week` and `last_week` advisories (`today` is a subset) and
-   upsert them. A failed period records an `advisories` gap and the other
-   period is still stored.
-2. Refresh the feeder-barangay pairs when older than 24 hours. A failure keeps
-   the old pairs and records a `mapping` gap.
-3. Withdraw stored ongoing advisories that are no longer in the feeds. A
-   missing advisory is no longer applicable, so it becomes `withdrawn`: not
-   downtime, not shaded, and its past hours do not count against uptime. This
-   only happens after a poll where every period was fetched; a failed fetch
-   withdraws nothing. Restored advisories that age out of the feeds are kept.
-4. After the advisories are stored, send notices the code matcher cannot fully
-   read to the LLM (at most `LLM_MAX_PER_POLL`, newest first), and save each
-   checked answer under its area key so the same text is never sent twice.
-5. Also in the background, the cause classifier sorts distinct unscheduled
-   cause wordings into fixed categories in batches (at most
-   `LLM_MAX_CAUSES_PER_POLL` per poll) and saves them in `cause_categories`.
+## History
 
-Default interval: every 5 minutes.
+These decisions were real and shaped the current design; they are kept for
+context, not as current behaviour.
+
+- **Node/Nitro server + single SQLite file (superseded).** Before the
+  Cloudflare migration, a TanStack Start server ran on Node/Nitro, polled the
+  BENECO feeds in-process (`OutagePoller` started at boot from
+  `src/server/poller-plugin.ts`, one run at a time, a due run skipped while
+  the previous one was going), and kept state in one SQLite file
+  (`node:sqlite`, WAL) on a volume. Beacon was BENECO-only. A nightly copy of
+  the file went to an S3-compatible bucket. The chosen trade-off ("SQLite over
+  Valkey") was: one file, no extra service, real indexes for time-range reads,
+  cheap kept history at this size, and the built-in `node:sqlite` needs no
+  native addon. Replaced by the Cloudflare Worker + D1 design: the Worker
+  serves reads, D1 is the store (with a daily D1 export to R2), and a Cron
+  Trigger dispatches GitHub Actions `poll.yml` where the poller and LLM calls
+  run. `SqliteOutageStore` remains for local development/tests and `--local`
+  polling; `poller-plugin.ts` was removed.
+- **BENECO-only → multi-utility.** Beacon started with BENECO only and now
+  polls 133 active utilities (BENECO plus 132 brownoutba utilities,
+  feederless). The earlier multi-cooperative target (`coopSource`, `target.c4`)
+  has been removed; multi-cooperation shipped as the 132 brownoutba utilities.
+- **ADMS dropped.** See Payload traps for why the ADMS payload was abandoned.
