@@ -139,13 +139,19 @@ export const getUtilityGeo = createServerFn({ method: "GET" })
         bounds: slice.bounds,
         cityNames: slice.cityNames,
         provinceNames: slice.provinceNames,
+        barangaysByCity: slice.barangaysByCity,
       };
     }
     try {
       await ensureGeoBundleLoaded();
       return getUtilityGeoData(utilityId);
     } catch {
-      return { bounds: {}, cityNames: {}, provinceNames: {} };
+      return {
+        bounds: {},
+        cityNames: {},
+        provinceNames: {},
+        barangaysByCity: {},
+      };
     }
   });
 

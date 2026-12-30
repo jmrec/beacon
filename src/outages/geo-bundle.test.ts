@@ -279,6 +279,11 @@ describe("getUtilityGeoData", () => {
     expect(geo.bounds).toHaveProperty("1401100000");
     expect(geo.bounds).not.toHaveProperty("0500503002");
     expect(geo.bounds).not.toHaveProperty("1381300000");
+    expect(geo.barangaysByCity["1430300000"]).toContainEqual({
+      pcode: "1430300002",
+      name: "Asin Road",
+    });
+    expect(geo.barangaysByCity).not.toHaveProperty("0500503000");
   });
 
   it("slices for ALECO and returns empty data for an unknown utility", () => {
@@ -293,6 +298,7 @@ describe("getUtilityGeoData", () => {
       bounds: {},
       cityNames: {},
       provinceNames: {},
+      barangaysByCity: {},
     });
   });
 
@@ -322,6 +328,9 @@ describe("getUtilityGeoData", () => {
     expect(geo.cityNames["1430300000"]).toBe("Baguio R2");
     expect(geo.provinceNames).toEqual({ "1401100000": "Benguet R2" });
     expect(geo.bounds).toEqual({ "1430300002": [1, 2, 3, 4] });
+    expect(geo.barangaysByCity).toEqual({
+      "1430300000": [{ pcode: "1430300002", name: "Asin R2" }],
+    });
   });
 });
 
@@ -413,6 +422,13 @@ const slicePayload = {
   },
 };
 
+const parsedSlice = {
+  ...slicePayload,
+  barangaysByCity: {
+    "1430300000": [{ pcode: "1430300002", name: "Asin" }],
+  },
+};
+
 const nationalIndexPayload = {
   psgcVersion: "Q2_2024",
   cities: { "1430300000": "Baguio City" },
@@ -441,15 +457,15 @@ describe("loadUtilityGeoSlice", () => {
     expect(fetchImpl).toHaveBeenCalledWith(
       "https://example.test/bundle/geo/utilities/beneco.json",
     );
-    expect(a).toEqual(slicePayload);
-    expect(b).toEqual(slicePayload);
+    expect(a).toEqual(parsedSlice);
+    expect(b).toEqual(parsedSlice);
     expect(
       await loadUtilityGeoSlice(
         "beneco",
         "https://example.test/bundle",
         fetchImpl as never,
       ),
-    ).toEqual(slicePayload);
+    ).toEqual(parsedSlice);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(
       fetchImpl.mock.calls.some(([url]) =>

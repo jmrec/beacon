@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CircleCheck, X, Zap, ZapOff } from "lucide-react";
+import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import type { AreaLabels } from "./sheet.ts";
 import { areaStatus } from "./summary.ts";
@@ -15,13 +16,15 @@ export interface PeekedArea {
 export function AreaStatusLine({
   overlay,
   pcode,
+  barangaysByCity,
   className = "",
 }: {
   overlay: readonly AreaOverlayOutage[];
   pcode: string;
+  barangaysByCity?: BarangaysByCity;
   className?: string;
 }) {
-  const status = areaStatus(overlay, pcode);
+  const status = areaStatus(overlay, pcode, barangaysByCity);
   const ongoing = status.ongoing.length;
   const [Icon, tone, text] =
     ongoing > 0
@@ -52,11 +55,13 @@ export function AreaStatusLine({
 export default function AreaPeek({
   area,
   overlay,
+  barangaysByCity,
   onDetails,
   onClose,
 }: {
   area: PeekedArea;
   overlay: readonly AreaOverlayOutage[];
+  barangaysByCity?: BarangaysByCity;
   onDetails: () => void;
   onClose: () => void;
 }) {
@@ -92,6 +97,7 @@ export default function AreaPeek({
       <AreaStatusLine
         overlay={overlay}
         pcode={area.pcode}
+        barangaysByCity={barangaysByCity}
         className="text-sm"
       />
 

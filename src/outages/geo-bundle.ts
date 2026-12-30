@@ -40,6 +40,30 @@ export interface UtilityGeoData {
   bounds: Record<string, number[]>;
   cityNames: Record<string, string>;
   provinceNames: Record<string, string>;
+  /** Barangays per city/municipality, keyed by the city pcode. */
+  barangaysByCity: BarangaysByCity;
+}
+
+export interface BarangayGeo {
+  pcode: string;
+  name: string;
+}
+
+/** Every barangay of each city/municipality, keyed by the city's pcode. */
+export type BarangaysByCity = Record<string, BarangayGeo[]>;
+
+export function barangaysByCityOf(
+  barangays: PsgcGazetteer["barangays"],
+): BarangaysByCity {
+  const out: BarangaysByCity = {};
+  for (const entry of barangays) {
+    const city = pcodeAtLevel(entry.cityPcode, "city");
+    const pcode = pcodeAtLevel(entry.pcode, "barangay");
+    if (!city || !pcode) continue;
+    if (!out[city]) out[city] = [];
+    out[city].push({ pcode, name: entry.barangay });
+  }
+  return out;
 }
 
 export interface NationalGeoIndex {
@@ -269,6 +293,7 @@ function parseUtilityGeoSlice(
     bounds,
     cityNames,
     provinceNames,
+    barangaysByCity: barangaysByCityOf(barangays),
     barangays,
     ...(centroids ? { centroids } : {}),
   };
@@ -700,6 +725,7 @@ function utilityGeoSliceData(
     bounds,
     cityNames,
     provinceNames,
+    barangaysByCity: barangaysByCityOf(barangays),
     barangays,
     pcodes: new Set([...Object.keys(bounds), ...barangays.map((b) => b.pcode)]),
   };
@@ -718,6 +744,7 @@ export function buildUtilityGeoSlice(
     bounds: data.bounds,
     cityNames: data.cityNames,
     provinceNames: data.provinceNames,
+    barangaysByCity: data.barangaysByCity,
     barangays: data.barangays,
   };
   if (centroids) {
@@ -740,7 +767,14 @@ export function buildUtilityGeoSlice(
 
 export function getUtilityGeoData(utilityId: string): UtilityGeoData {
   const utility = getUtility(utilityId);
-  if (!utility) return { bounds: {}, cityNames: {}, provinceNames: {} };
+  if (!utility) {
+    return {
+      bounds: {},
+      cityNames: {},
+      provinceNames: {},
+      barangaysByCity: {},
+    };
+  }
   const data = utilityGeoSliceData(
     utility,
     getPsgcGazetteer(),
@@ -750,5 +784,6 @@ export function getUtilityGeoData(utilityId: string): UtilityGeoData {
     bounds: data.bounds,
     cityNames: data.cityNames,
     provinceNames: data.provinceNames,
+    barangaysByCity: data.barangaysByCity,
   };
 }

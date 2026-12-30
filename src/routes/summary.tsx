@@ -28,6 +28,7 @@ import {
 import UptimeStrip from "#/components/UptimeStrip.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { useUtilityGeo } from "#/components/use-utility-geo.ts";
 import {
   getBarangayUptime,
   getOutageFeed,
@@ -210,6 +211,7 @@ function HomeStatus({
     queryKey: ["beneco", "today", utilityId],
     queryFn: () => getOutageFeed({ data: { period: "today", utilityId } }),
   });
+  const geo = useUtilityGeo(utilityId);
   const isBarangay = areaLevelOf(home.pcode) === "barangay";
   const history = useQuery({
     queryKey: ["barangay-uptime", window, home.pcode, utilityId],
@@ -219,7 +221,9 @@ function HomeStatus({
   });
 
   const name = home.labels.primary;
-  const status = overlay.data ? areaStatus(overlay.data, home.pcode) : null;
+  const status = overlay.data
+    ? areaStatus(overlay.data, home.pcode, geo.data?.barangaysByCity)
+    : null;
   const scheduledOnly =
     getUtility(utilityId)?.capabilities.unscheduled === false;
 

@@ -1,4 +1,5 @@
 import { pcodeAtLevel } from "#/lib/psgc.ts";
+import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
 import type { AreaResolutionOutcome, Pcode } from "#/resolver/area-types.ts";
 
 /**
@@ -41,7 +42,15 @@ function bump(map: CountMap, pcode: Pcode, key: keyof PcodeTally, by = 1) {
   map.set(pcode, entry);
 }
 
-export function aggregateOverlay(outages: readonly AreaOverlayOutage[]): {
+/**
+ * Fills the map tallies from the resolved outages. When `barangaysByCity` is
+ * supplied, a municipality-wide advisory also fills that municipality's
+ * barangays at the barangay level.
+ */
+export function aggregateOverlay(
+  outages: readonly AreaOverlayOutage[],
+  barangaysByCity?: BarangaysByCity,
+): {
   counts: AreaOverlayCounts;
   partial: AreaOverlayPartial;
 } {
@@ -85,6 +94,30 @@ export function aggregateOverlay(outages: readonly AreaOverlayOutage[]): {
         if (pp) {
           bump(province, pp, tallyKey);
           if (mun.scope.kind === "whole") wholeProvince.add(pp);
+        }
+        if (
+          cp &&
+          barangaysByCity &&
+          (mun.scope.kind === "whole" || mun.scope.kind === "excluded")
+        ) {
+          const cityBarangays = barangaysByCity[cp] ?? [];
+          if (mun.scope.kind === "whole") {
+            for (const b of cityBarangays) {
+              bump(barangay, b.pcode, tallyKey);
+              wholeBarangay.add(b.pcode);
+            }
+          } else if (mun.scope.kind === "excluded") {
+            const excluded = new Set<string>();
+            for (const b of mun.scope.barangays) {
+              const bp = pcodeAtLevel(b.pcode, "barangay");
+              if (bp) excluded.add(bp);
+            }
+            for (const b of cityBarangays) {
+              if (excluded.has(b.pcode)) continue;
+              bump(barangay, b.pcode, tallyKey);
+              wholeBarangay.add(b.pcode);
+            }
+          }
         }
       }
     }

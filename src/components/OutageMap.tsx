@@ -2376,7 +2376,10 @@ export default function OutageMap({
         : resolvedAreas?.filter((o) => o.ongoing || o.scheduled)) ?? [],
     [resolvedAreas, showResolvedOutages],
   );
-  const overlay = useMemo(() => aggregateOverlay(overlayAreas), [overlayAreas]);
+  const overlay = useMemo(
+    () => aggregateOverlay(overlayAreas, geo?.barangaysByCity),
+    [overlayAreas, geo?.barangaysByCity],
+  );
   const affectedCounts = overlay.counts;
   const affectedPartial = overlay.partial;
 
@@ -2466,11 +2469,18 @@ export default function OutageMap({
           o.kind === (node.scheduled ? "scheduled" : "unscheduled"),
       );
       if (!outage) return null;
-      const pcodes = [...affectedPcodesOf(outage, activeLevel)];
+      const pcodes = [
+        ...affectedPcodesOf(
+          outage,
+          activeLevel,
+          undefined,
+          geo?.barangaysByCity,
+        ),
+      ];
       return pcodes.length > 0 ? { level: activeLevel, pcodes } : null;
     }
     return null;
-  }, [nodes, resolvedAreas, activeLevel]);
+  }, [nodes, resolvedAreas, activeLevel, geo?.barangaysByCity]);
   const mapSelected: MapSelection | null =
     sheetSelected ??
     (peeked ? { level: peeked.level, pcodes: [peeked.pcode] } : null);
@@ -3214,6 +3224,7 @@ export default function OutageMap({
         <AreaPeek
           area={peeked}
           overlay={resolvedAreas ?? []}
+          barangaysByCity={geo?.barangaysByCity}
           onDetails={() => openDetails(peeked)}
           onClose={() => setPeeked(null)}
         />
@@ -3403,6 +3414,7 @@ export default function OutageMap({
             <AreaStatusLine
               overlay={resolvedAreas ?? []}
               pcode={hoveredPcode}
+              barangaysByCity={geo?.barangaysByCity}
               className="mt-0.5 border-t pt-1"
             />
           )}
@@ -3420,6 +3432,7 @@ export default function OutageMap({
           feeders={feeders}
           shownFeeder={shownFeeder?.id ?? null}
           onShowFeeder={onFeederChange}
+          barangaysByCity={geo?.barangaysByCity}
         />
       )}
     </div>

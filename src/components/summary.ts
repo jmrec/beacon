@@ -1,3 +1,4 @@
+import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
 import type { OutagePeriod } from "#/outages/types.ts";
 import type { FeederUptime, UptimeWindow } from "#/outages/uptime.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
@@ -31,6 +32,7 @@ export interface AreaStatus {
 export function areaStatus(
   overlay: readonly AreaOverlayOutage[],
   pcode: string,
+  barangaysByCity?: BarangaysByCity,
 ): AreaStatus {
   const status: AreaStatus = { ongoing: [], restored: [] };
   const level = areaLevelOf(pcode);
@@ -38,7 +40,12 @@ export function areaStatus(
   const want = pcodeAtLevel(pcode, level) ?? pcode;
   for (const outage of overlay) {
     if (!outage.ongoing && !outage.resolvedRecently) continue;
-    const area = affectedAreasOf(outage, level).find((a) => a.pcode === want);
+    const area = affectedAreasOf(
+      outage,
+      level,
+      undefined,
+      barangaysByCity,
+    ).find((a) => a.pcode === want);
     if (!area) continue;
     const entry = { outage, partial: !area.whole };
     (outage.ongoing ? status.ongoing : status.restored).push(entry);

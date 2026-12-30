@@ -17,6 +17,7 @@ import { areaLevelOf, type SheetNode } from "#/components/sheet.ts";
 import { areaStatus, WINDOW_TEXT } from "#/components/summary.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { useUtilityGeo } from "#/components/use-utility-geo.ts";
 import {
   getBarangayUptime,
   getOutageOverlay,
@@ -198,6 +199,7 @@ function PinnedRow({
     queryKey: ["outage-overlay", "today", utilityId],
     queryFn: () => getOutageOverlay({ data: { period: "today", utilityId } }),
   });
+  const geo = useUtilityGeo(utilityId);
   const isBarangay = areaLevelOf(area.pcode) === "barangay";
   const history = useQuery({
     queryKey: ["barangay-uptime", window, area.pcode, utilityId],
@@ -208,7 +210,9 @@ function PinnedRow({
     enabled: isBarangay,
   });
 
-  const status = overlay.data ? areaStatus(overlay.data, area.pcode) : null;
+  const status = overlay.data
+    ? areaStatus(overlay.data, area.pcode, geo.data?.barangaysByCity)
+    : null;
   const scheduledOnly =
     getUtility(utilityId)?.capabilities.unscheduled === false;
   const statusText = overlay.isError

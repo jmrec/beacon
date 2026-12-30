@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
+import type { MunicipalityScope } from "#/resolver/area-types.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import {
   affectedAreasOf,
+  affectedPcodesOf,
   areaNote,
   areaOutageSummary,
+  outagesAffecting,
   overlayFallbackStatus,
   pushNode,
   type SheetNode,
@@ -186,5 +190,88 @@ describe("overlayFallbackStatus", () => {
 
   it("falls back to restored for an unscheduled-kind outage", () => {
     expect(overlayFallbackStatus(base)).toBe("restored");
+  });
+});
+
+describe("whole-municipality barangay rows", () => {
+  const BAGUIO = "1430300000";
+  const ASIN = "1430300002";
+  const IRISAN = "1430300050";
+  const byCity: BarangaysByCity = {
+    [BAGUIO]: [
+      { pcode: ASIN, name: "Asin" },
+      { pcode: IRISAN, name: "Irisan" },
+    ],
+  };
+  const outage = (scope: MunicipalityScope): AreaOverlayOutage => ({
+    key: "unscheduled:1",
+    kind: "unscheduled",
+    outageId: 1,
+    ongoing: true,
+    resolvedRecently: false,
+    placedBy: "rules",
+    unresolved: [],
+    municipalities: [
+      {
+        id: 1,
+        name: "Baguio City",
+        pcode: BAGUIO,
+        confidence: "high",
+        scope,
+      },
+    ],
+  });
+
+  it("lists every barangay of a whole municipality when the city map is given", () => {
+    const o = outage({ kind: "whole" });
+    expect(affectedAreasOf(o, "barangay", undefined, byCity)).toEqual([
+      {
+        level: "barangay",
+        pcode: ASIN,
+        name: "Asin",
+        context: "Baguio City",
+        whole: true,
+        aiMatched: false,
+      },
+      {
+        level: "barangay",
+        pcode: IRISAN,
+        name: "Irisan",
+        context: "Baguio City",
+        whole: true,
+        aiMatched: false,
+      },
+    ]);
+    expect([...affectedPcodesOf(o, "barangay", undefined, byCity)]).toEqual([
+      ASIN,
+      IRISAN,
+    ]);
+    expect(outagesAffecting([o], "barangay", ASIN, byCity)).toEqual([o]);
+    expect(affectedAreasOf(o, "barangay")).toEqual([]);
+  });
+
+  it("omits the excluded barangays of an excluded municipality", () => {
+    const o = outage({
+      kind: "excluded",
+      barangays: [
+        {
+          id: 2,
+          name: "Asin",
+          pcode: ASIN,
+          confidence: "high",
+          scope: { kind: "whole" },
+        },
+      ],
+    });
+    expect(affectedAreasOf(o, "barangay", undefined, byCity)).toEqual([
+      {
+        level: "barangay",
+        pcode: IRISAN,
+        name: "Irisan",
+        context: "Baguio City",
+        whole: true,
+        aiMatched: false,
+      },
+    ]);
   });
 });

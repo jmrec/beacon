@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
 import {
   STATUS_LABEL,
   STATUS_TONE,
@@ -313,6 +314,7 @@ export default function AreaSheet({
   feeders,
   shownFeeder,
   onShowFeeder,
+  barangaysByCity,
 }: {
   nodes: SheetNode[];
   onNodesChange: (nodes: SheetNode[]) => void;
@@ -323,6 +325,7 @@ export default function AreaSheet({
   feeders: readonly FeederCoverage[];
   shownFeeder: string | null;
   onShowFeeder: (feeder: string | null) => void;
+  barangaysByCity?: BarangaysByCity;
 }) {
   const open = nodes.length > 0;
   const isMobile = useIsMobile();
@@ -364,10 +367,13 @@ export default function AreaSheet({
     if (!top || top.kind !== "area") return EMPTY_AREAS;
     const level = areaLevelOf(top.pcode);
     if (!level) return EMPTY_AREAS;
-    return outagesAffecting(resolvedAreas, level, top.pcode).map((o) =>
-      outageRow(o, feed),
-    );
-  }, [top, resolvedAreas, feed]);
+    return outagesAffecting(
+      resolvedAreas,
+      level,
+      top.pcode,
+      barangaysByCity,
+    ).map((o) => outageRow(o, feed));
+  }, [top, resolvedAreas, feed, barangaysByCity]);
 
   const outageFocus = useMemo(() => {
     if (!top || top.kind !== "outage") return null;
@@ -386,6 +392,7 @@ export default function AreaSheet({
       outageFocus,
       activeLevel,
       benecoAreaConfig.provinceName,
+      barangaysByCity,
     ).map((a, i) => ({
       id: a.pcode ?? `${a.name}-${i}`,
       pcode: a.pcode,
@@ -394,14 +401,21 @@ export default function AreaSheet({
       whole: a.whole,
       note: areaNote(outageFocus, a),
     }));
-  }, [outageFocus, activeLevel]);
+  }, [outageFocus, activeLevel, barangaysByCity]);
 
   const detail = outageFocus ? detailOf(outageFocus, feed) : null;
   const status = detail ? statusKey(detail.status) : null;
 
   const highlightOutage = (outage: AreaOverlayOutage | null) => {
     if (!outage) return onHighlight(null);
-    const pcodes = Array.from(affectedPcodesOf(outage, activeLevelRef.current));
+    const pcodes = Array.from(
+      affectedPcodesOf(
+        outage,
+        activeLevelRef.current,
+        undefined,
+        barangaysByCity,
+      ),
+    );
     onHighlight(
       pcodes.length > 0
         ? { level: activeLevelRef.current, pcodes, focus: fitOnOutageHover }

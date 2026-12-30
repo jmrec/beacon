@@ -1,4 +1,5 @@
 import { type AreaLevel, areaLevelOfPsgc, pcodeAtLevel } from "#/lib/psgc.ts";
+import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
 import type { StatusKey } from "#/outages/outage-status.ts";
 import type {
   BarangayAffect,
@@ -82,6 +83,7 @@ export function affectedAreasOf(
   outage: AreaOverlayOutage,
   level: AreaLevel,
   provinceName = "Province",
+  barangaysByCity?: BarangaysByCity,
 ): AffectedArea[] {
   const result: AffectedArea[] = [];
   const seen = new Set<string>();
@@ -89,6 +91,34 @@ export function affectedAreasOf(
 
   if (level === "barangay") {
     for (const mun of outage.municipalities) {
+      if (
+        barangaysByCity &&
+        (mun.scope.kind === "whole" || mun.scope.kind === "excluded")
+      ) {
+        const cp =
+          pcodeAtLevel(mun.pcode, "city") ??
+          pcodeAtLevel(includedBarangays(mun)[0]?.barangay.pcode, "city");
+        const excluded = new Set<string>();
+        if (mun.scope.kind === "excluded") {
+          for (const b of mun.scope.barangays) {
+            const bp = pcodeAtLevel(b.pcode, "barangay");
+            if (bp) excluded.add(bp);
+          }
+        }
+        for (const b of (cp && barangaysByCity[cp]) || []) {
+          if (excluded.has(b.pcode) || seen.has(b.pcode)) continue;
+          seen.add(b.pcode);
+          result.push({
+            level: "barangay",
+            pcode: b.pcode,
+            name: b.name,
+            context: mun.name,
+            whole: true,
+            aiMatched: ai.has(b.pcode),
+          });
+        }
+        continue;
+      }
       for (const { barangay, whole } of includedBarangays(mun)) {
         const key = barangay.pcode ?? `${mun.id}:${barangay.id}`;
         if (seen.has(key)) continue;
@@ -185,9 +215,15 @@ export function affectedPcodesOf(
   outage: AreaOverlayOutage,
   level: AreaLevel,
   provinceName = "Province",
+  barangaysByCity?: BarangaysByCity,
 ): Set<string> {
   const out = new Set<string>();
-  for (const area of affectedAreasOf(outage, level, provinceName)) {
+  for (const area of affectedAreasOf(
+    outage,
+    level,
+    provinceName,
+    barangaysByCity,
+  )) {
     if (area.pcode) out.add(area.pcode);
   }
   return out;
@@ -235,12 +271,14 @@ export function outagesAffecting(
   outages: readonly AreaOverlayOutage[],
   level: AreaLevel,
   pcode: string,
+  barangaysByCity?: BarangaysByCity,
 ): AreaOverlayOutage[] {
   const want = pcodeAtLevel(pcode, level) ?? pcode;
   const result: AreaOverlayOutage[] = [];
   for (const outage of outages) {
     if (!isVisibleOverlay(outage)) continue;
-    if (affectedPcodesOf(outage, level).has(want)) result.push(outage);
+    if (affectedPcodesOf(outage, level, undefined, barangaysByCity).has(want))
+      result.push(outage);
   }
   return result;
 }
