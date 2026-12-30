@@ -13,6 +13,7 @@ import type { Clock } from "../src/outages/adms/types.ts";
 import { AdvisoryClient } from "../src/outages/advisory/advisory-client.ts";
 import type { Advisory } from "../src/outages/advisory/types.ts";
 import { AreaFallback } from "../src/outages/area-fallback.ts";
+import { MATCHING_RULES_VERSION } from "../src/outages/areas/matcher.ts";
 import { buildUtilityReference } from "../src/outages/areas/reach.ts";
 import { CauseClassifier } from "../src/outages/cause-classifier.ts";
 import { ensureGeoBundleLoaded } from "../src/outages/geo-bundle.ts";
@@ -201,6 +202,7 @@ async function savePlacementsFor(
       !saved ||
       saved.areaKey !== areaKey ||
       saved.gazetteerVersion !== version ||
+      saved.rulesVersion !== MATCHING_RULES_VERSION ||
       (resolution !== undefined &&
         saved.updatedAt.getTime() < resolution.resolvedAt.getTime());
     if (stale) toCompute.push(advisory);

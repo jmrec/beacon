@@ -347,7 +347,7 @@ describe("AreaMatcher fuzzy fallback", () => {
         name: "Baguio City",
         pcode: "1430300000",
         confidence: "high",
-        scope: { kind: "partial" },
+        scope: { kind: "whole" },
       },
     ]);
 
@@ -366,7 +366,7 @@ describe("AreaMatcher fuzzy fallback", () => {
     expect(names).toContain("Irisan");
   });
 
-  it("resolves bare municipality names as partial municipalities", () => {
+  it("resolves bare municipality names as whole municipalities", () => {
     const matcher = bareMunicipalityMatcher();
     const camalig = matcher.match({ feeder: null, text: "Camalig" });
     expect(camalig).toEqual({
@@ -377,7 +377,7 @@ describe("AreaMatcher fuzzy fallback", () => {
             name: "Camalig",
             pcode: "0500502000",
             confidence: "high",
-            scope: { kind: "partial" },
+            scope: { kind: "whole" },
           },
         ],
         unresolved: [],

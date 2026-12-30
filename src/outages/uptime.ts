@@ -1,5 +1,4 @@
 import type { BarangayScope } from "../resolver/area-types.ts";
-import { resolutionKey } from "../resolver/resolution-key.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
@@ -14,7 +13,7 @@ import {
   subtract,
   totalMs,
 } from "./intervals.ts";
-import { placementReach } from "./placement.ts";
+import { isFreshPlacement, placementReach } from "./placement.ts";
 import { placementKey } from "./store/codec.ts";
 import type { Gap, OutageStore } from "./store/types.ts";
 import { DEFAULT_UTILITY_ID, getUtility } from "./utilities.ts";
@@ -333,10 +332,7 @@ export class UptimeService {
         advisory.id,
       );
       const saved = placements.get(key);
-      const fresh =
-        saved && saved.areaKey === resolutionKey(advisory.area, advisory.feeder)
-          ? saved
-          : undefined;
+      const fresh = isFreshPlacement(saved, advisory) ? saved : undefined;
       const reach = fresh
         ? placementReach(reference, fresh, advisory, barangay)
         : reachOf(reference, advisory, barangay);

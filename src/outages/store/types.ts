@@ -95,6 +95,8 @@ export interface SavedPlacement {
   id: number;
   areaKey: string;
   gazetteerVersion: string;
+  /** `MATCHING_RULES_VERSION` when saved; absent on older rows. */
+  rulesVersion?: string;
   placedBy: PlacedBy;
   affected: Record<string, BarangayScope>;
   aiPcodes?: string[];

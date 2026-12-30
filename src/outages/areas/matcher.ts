@@ -94,6 +94,11 @@ interface TileBarangay {
 
 const numericId = (pcode: string) => Number(pcode.replace(/\D/g, ""));
 
+// Bump when matching rules change: saved placements carry rulesVersion (and
+// version() hashes it too), so reads fall back to live matching immediately
+// and the poller recomputes stale saved placements.
+export const MATCHING_RULES_VERSION = "2026-12-31-bare-municipality-whole";
+
 const OUTSIDE_AREAS = new Set(
   [
     "la union",
@@ -256,9 +261,10 @@ export class AreaMatcher {
     };
   }
 
-  /** A short hash of everything the matcher reads: tiles, BENECO's pairs and the aliases. */
+  /** A short hash of the matching rules and everything the matcher reads: tiles, BENECO's pairs and the aliases. */
   version(): string {
     this.hash ??= createHash("sha256")
+      .update(MATCHING_RULES_VERSION)
       .update(JSON.stringify(this.gazetteer()))
       .digest("hex")
       .slice(0, 12);
@@ -305,7 +311,7 @@ export class AreaMatcher {
       name: this.municipalityNames.get(key) ?? key,
       pcode: cityPcode,
       confidence: "high",
-      scope: { kind: item.modifier === "whole" ? "whole" : "partial" },
+      scope: { kind: item.modifier === "parts" ? "partial" : "whole" },
     };
     return {
       resolution: { municipalities: [municipality], unresolved: [] },

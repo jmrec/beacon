@@ -594,6 +594,65 @@ describe("OverlayService", () => {
     expect(savedUptime).toEqual(liveUptime);
   });
 
+  it("ignores stale pre-rulesVersion placements on Overlay and Uptime reads", async () => {
+    await store.extendCoverage(iso("2026-11-01T00:00:00Z"), "aleco");
+    const item = advisory({
+      id: 641,
+      utilityId: "aleco",
+      feeder: null,
+      feederRaw: "",
+      area: "Camalig",
+    });
+    await store.upsertAdvisories([item]);
+    await store.savePlacements([
+      {
+        utilityId: "aleco",
+        kind: item.kind,
+        id: item.id,
+        areaKey: resolutionKey(item.area, item.feeder),
+        gazetteerVersion: "legacy000000",
+        placedBy: "rules",
+        affected: { "0500502000": { kind: "partial" } },
+        resolution: {
+          municipalities: [
+            {
+              id: 500502000,
+              name: "Camalig",
+              pcode: "0500502000",
+              confidence: "high",
+              scope: { kind: "partial" },
+            },
+          ],
+          unresolved: [],
+        },
+        rulesComplete: true,
+        unresolved: [],
+        updatedAt: NOW,
+      },
+    ]);
+
+    const overlay = await new OverlayService({ store, clock }).getOverlay(
+      "today",
+      "aleco",
+    );
+    expect(overlay[0]?.municipalities).toEqual([
+      expect.objectContaining({
+        pcode: "0500502000",
+        scope: { kind: "whole" },
+      }),
+    ]);
+
+    const uptime = await new UptimeService({ store, clock }).getBarangayUptime(
+      "24h",
+      "0500502001",
+      "aleco",
+    );
+    expect(uptime?.notices[0]?.reach).toEqual({
+      kind: "named",
+      scope: { kind: "whole" },
+    });
+  });
+
   it("constructs AreaMatcher only when a placement is missing or stale", async () => {
     const item = advisory({
       id: 65,

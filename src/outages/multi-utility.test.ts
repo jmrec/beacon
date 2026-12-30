@@ -69,14 +69,17 @@ describe("ALECO gazetteer-backed reference", () => {
     expect(pcodes.sort()).toEqual(["0500503002", "0500503003"]);
   });
 
-  it("treats bare municipality advisories as unclear and whole as named", async () => {
+  it("treats bare municipality advisories as whole municipalities", async () => {
     const reference = buildUtilityReference("aleco");
     const camalig = reference.barangays.find((b) => b.pcode === "0500502001");
     const daraga = reference.barangays.find((b) => b.pcode === "0500503002");
     if (!camalig || !daraga) throw new Error("fixture barangays missing");
 
     const bare = alecoAdvisory({ area: "Camalig" });
-    expect(reachOf(reference, bare, camalig)).toEqual({ kind: "unclear" });
+    expect(reachOf(reference, bare, camalig)).toEqual({
+      kind: "named",
+      scope: { kind: "whole" },
+    });
     expect(reachOf(reference, bare, daraga)).toEqual({ kind: "elsewhere" });
 
     const whole = alecoAdvisory({ area: "Whole of Camalig" });
@@ -102,7 +105,10 @@ describe("ALECO gazetteer-backed reference", () => {
       "aleco",
     );
     expect(camaligUptime?.notices).toHaveLength(1);
-    expect(camaligUptime?.notices[0].reach).toEqual({ kind: "unclear" });
+    expect(camaligUptime?.notices[0].reach).toEqual({
+      kind: "named",
+      scope: { kind: "whole" },
+    });
 
     const daragaUptime = await uptime.getBarangayUptime(
       "24h",

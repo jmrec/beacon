@@ -7,6 +7,7 @@ import type {
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { FeederBarangayPair } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { MATCHING_RULES_VERSION } from "./areas/matcher.ts";
 import {
   buildReference,
   buildUtilityReference,
@@ -432,7 +433,7 @@ describe("placeAdvisories with gated AI answers", () => {
           name: "Camalig",
           pcode: "0500502000",
           confidence: "high",
-          scope: { kind: "partial" },
+          scope: { kind: "whole" },
         },
       ],
     });
@@ -573,6 +574,7 @@ describe("pre-computed placements", () => {
           advisories[index].feeder,
         ),
         gazetteerVersion: reference.matcher.version(),
+        rulesVersion: MATCHING_RULES_VERSION,
         placedBy: outage.placedBy,
         affected: affectedOf(outage),
         unresolved: outage.unresolved,
@@ -736,6 +738,59 @@ describe("pre-computed placements", () => {
             }),
           ],
         }),
+      }),
+    ]);
+  });
+
+  it("ignores saved placements from older matching rules and recomputes bare municipalities as whole", async () => {
+    const store = new InMemoryOutageStore();
+    const aleco = buildUtilityReference("aleco");
+    const camalig = advisory({
+      id: 241,
+      utilityId: "aleco",
+      feeder: null,
+      feederRaw: "",
+      area: "Camalig",
+    });
+    await store.upsertAdvisories([camalig]);
+    const staleResolution: AreaResolution = {
+      municipalities: [
+        {
+          id: 500502000,
+          name: "Camalig",
+          pcode: "0500502000",
+          confidence: "high",
+          scope: { kind: "partial" },
+        },
+      ],
+      unresolved: [],
+    };
+    await store.savePlacements([
+      {
+        utilityId: "aleco",
+        kind: camalig.kind,
+        id: camalig.id,
+        areaKey: resolutionKey(camalig.area, camalig.feeder),
+        gazetteerVersion: "legacy000000",
+        placedBy: "rules",
+        affected: { "0500502000": { kind: "partial" } },
+        resolution: staleResolution,
+        rulesComplete: true,
+        unresolved: [],
+        updatedAt: placedAt,
+      },
+    ]);
+
+    const [placed] = await placeAdvisories(
+      store,
+      aleco,
+      [],
+      [{ advisory: camalig, flags }],
+    );
+    expect(placed.municipalities).toEqual([
+      expect.objectContaining({
+        pcode: "0500502000",
+        scope: { kind: "whole" },
       }),
     ]);
   });

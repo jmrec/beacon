@@ -197,6 +197,42 @@ describe("runPollOnce", () => {
     expect(second).toMatchObject({ utilitiesPolled: 1, placements: 0 });
     expect(save).toHaveBeenCalledTimes(1);
   });
+
+  it("rewrites a saved placement missing rulesVersion even when gazetteerVersion matches", async () => {
+    vi.spyOn(AreaFallback.prototype, "run").mockResolvedValue({
+      unread: 0,
+      saved: 0,
+      resolved: 0,
+      failed: 0,
+    });
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    const store = new InMemoryOutageStore();
+    stubFetch();
+
+    await runPollOnce({ store, utilities: [beneco], now: NOW });
+    const key = {
+      utilityId: "beneco",
+      kind: "unscheduled" as const,
+      id: 70001,
+    };
+    const [existing] = (await store.loadPlacements([key])).values();
+    expect(existing?.rulesVersion).toBeTruthy();
+    const { rulesVersion: _, ...withoutRulesVersion } = existing;
+    await store.savePlacements([withoutRulesVersion]);
+
+    const summary = await runPollOnce({
+      store,
+      utilities: [beneco],
+      now: NOW,
+    });
+    expect(summary.placements).toBe(1);
+    const [repaired] = (await store.loadPlacements([key])).values();
+    expect(repaired?.rulesVersion).toBe(existing.rulesVersion);
+  });
 });
 
 describe("isUtilityDue", () => {

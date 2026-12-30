@@ -14,6 +14,7 @@ import { mergeResolutions } from "../resolver/merge.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { FeederBarangayPair } from "./adms/types.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { MATCHING_RULES_VERSION } from "./areas/matcher.ts";
 import {
   type AreaReference,
   matchAdvisory,
@@ -122,6 +123,17 @@ interface LivePlacement {
   rulesComplete: boolean;
 }
 
+export function isFreshPlacement(
+  saved: SavedPlacement | undefined,
+  advisory: Advisory,
+): saved is SavedPlacement {
+  return (
+    saved !== undefined &&
+    saved.areaKey === resolutionKey(advisory.area, advisory.feeder) &&
+    saved.rulesVersion === MATCHING_RULES_VERSION
+  );
+}
+
 /** Places each advisory on the map: saved placement first, then code matcher, saved AI answers, then every barangay on its feeder. */
 export async function placeAdvisories(
   store: OutageStore,
@@ -143,10 +155,7 @@ export async function placeAdvisories(
       advisory.id,
     );
     const saved = placements.get(key);
-    return saved &&
-      saved.areaKey === resolutionKey(advisory.area, advisory.feeder)
-      ? saved
-      : undefined;
+    return isFreshPlacement(saved, advisory) ? saved : undefined;
   });
   const metadata = fresh.some(Boolean) ? areaMetadata(reference) : undefined;
   const results: (AreaOverlayOutage | undefined)[] = items.map(
@@ -299,6 +308,7 @@ export async function computePlacements(
       id: advisory.id,
       areaKey: resolutionKey(advisory.area, advisory.feeder),
       gazetteerVersion,
+      rulesVersion: MATCHING_RULES_VERSION,
       placedBy: outage.placedBy,
       affected: affectedOf(outage),
       resolution: {
