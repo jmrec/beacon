@@ -77,7 +77,7 @@ views {
     beacon.poller.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php"
     beacon.poller.advisoryClient <- benecoPublicApi "advisories with feeder, timeoff, timerestored"
     beacon.poller.run <- beacon.poller.advisoryClient "normalized advisories"
-    beacon.poller.run -> beacon.d1 "upsert changed advisories, extend coverage"
+    beacon.poller.run -> beacon.d1 "upsert changed advisories, delete duplicate content rows, extend coverage"
     beacon.poller.run -> beacon.poller.mappingClient "refresh pairs if older than a day"
     beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php"
     beacon.poller.mappingClient <- benecoBarangayApi "barangays with feeder lists"

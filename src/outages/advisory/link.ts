@@ -3,7 +3,7 @@ import type { Advisory } from "./types.ts";
 
 const TOLERANCE_MS = 60 * 60 * 1000;
 
-const normalizeArea = (area: string) =>
+export const normalizeArea = (area: string) =>
   area
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")

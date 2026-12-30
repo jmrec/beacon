@@ -27,6 +27,7 @@
     "geo:slice": "tsx scripts/slice-geo-bundle.ts",
     "seed:mock": "tsx scripts/seed-mock.ts",
     "poll:once": "tsx scripts/poll-once.ts",
+    "dedupe:advisories": "tsx scripts/dedupe-advisories.ts",
     "pending:aliases": "tsx scripts/pending-aliases.ts",
     "resolve:areas": "tsx --env-file=.env.local scripts/test-area-resolver.ts",
     "resolver:eval": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-golden.ts",

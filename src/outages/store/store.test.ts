@@ -10,7 +10,12 @@ import { diffAdvisories, pairsEqual } from "./diff.ts";
 import { fakeD1 } from "./fake-d1.ts";
 import { InMemoryOutageStore } from "./memory-store.ts";
 import { SqliteOutageStore } from "./sqlite-store.ts";
-import type { OutageStore, SavedPlacement, SavedResolution } from "./types.ts";
+import type {
+  AdvisoryKey,
+  OutageStore,
+  SavedPlacement,
+  SavedResolution,
+} from "./types.ts";
 
 const at = (iso: string) => new Date(iso);
 
@@ -28,6 +33,18 @@ function advisory(overrides: Partial<Advisory>): Advisory {
     endsAt: at("2026-11-23T03:00:00Z"),
     timesConsistent: true,
     ...overrides,
+  };
+}
+
+function placementFor(key: AdvisoryKey): SavedPlacement {
+  return {
+    ...key,
+    areaKey: `key-${key.utilityId}-${key.kind}-${key.id}`,
+    gazetteerVersion: "v1",
+    placedBy: "rules",
+    affected: { "1401102001": { kind: "whole" } },
+    unresolved: [],
+    updatedAt: at("2026-12-30T00:00:00Z"),
   };
 }
 
@@ -531,6 +548,132 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       expect.arrayContaining([1, 2]),
     );
     expect(await store.listGaps(everything)).toHaveLength(1);
+  });
+
+  it("deletes only the listed advisories and their placements", async () => {
+    const range = {
+      from: at("2026-11-01T00:00:00Z"),
+      to: at("2026-12-01T00:00:00Z"),
+    };
+    const target: AdvisoryKey = {
+      utilityId: DEFAULT_UTILITY_ID,
+      kind: "unscheduled",
+      id: 1,
+    };
+    const kept: AdvisoryKey[] = [
+      { utilityId: DEFAULT_UTILITY_ID, kind: "unscheduled", id: 2 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 1 },
+      { utilityId: "aleco", kind: "unscheduled", id: 1 },
+    ];
+    const allKeys = [target, ...kept];
+    await store.upsertAdvisories([
+      advisory({ id: 1 }),
+      advisory({ id: 2 }),
+      advisory({ id: 1, kind: "scheduled", state: "scheduled" }),
+      advisory({ id: 1, utilityId: "aleco" }),
+    ]);
+    await store.savePlacements(allKeys.map(placementFor));
+    expect((await store.loadPlacements(allKeys)).size).toBe(4);
+
+    await store.deleteAdvisories([target]);
+
+    const expected = [
+      "aleco:unscheduled:1",
+      "beneco:scheduled:1",
+      "beneco:unscheduled:2",
+    ];
+    const remaining = await store.listAdvisories(range);
+    expect(
+      remaining.map((a) => `${a.utilityId}:${a.kind}:${a.id}`).sort(),
+    ).toEqual(expected);
+    const loaded = await store.loadAdvisoriesByKeys(allKeys);
+    expect(
+      loaded.map((a) => `${a.utilityId}:${a.kind}:${a.id}`).sort(),
+    ).toEqual(expected);
+    expect([...(await store.loadPlacements(allKeys)).keys()].sort()).toEqual(
+      expected,
+    );
+  });
+
+  it("ignores empty and missing keys when deleting", async () => {
+    const range = {
+      from: at("2026-11-01T00:00:00Z"),
+      to: at("2026-12-01T00:00:00Z"),
+    };
+    const present: AdvisoryKey = {
+      utilityId: DEFAULT_UTILITY_ID,
+      kind: "unscheduled",
+      id: 1,
+    };
+    await store.upsertAdvisories([advisory({ id: 1 })]);
+    await store.savePlacements([placementFor(present)]);
+
+    await store.deleteAdvisories([]);
+    await store.deleteAdvisories([
+      { utilityId: DEFAULT_UTILITY_ID, kind: "scheduled", id: 1 },
+      { utilityId: "aleco", kind: "unscheduled", id: 1 },
+      { utilityId: DEFAULT_UTILITY_ID, kind: "unscheduled", id: 99 },
+    ]);
+    expect(await store.listAdvisories(range)).toHaveLength(1);
+    expect((await store.loadPlacements([present])).size).toBe(1);
+
+    const orphan: AdvisoryKey = {
+      utilityId: DEFAULT_UTILITY_ID,
+      kind: "scheduled",
+      id: 5,
+    };
+    await store.savePlacements([placementFor(orphan)]);
+    await store.deleteAdvisories([orphan]);
+    expect((await store.loadPlacements([orphan])).size).toBe(0);
+    expect(await store.listAdvisories(range)).toHaveLength(1);
+  });
+});
+
+describe("D1OutageStore deleteAdvisories batching", () => {
+  it("chunks targeted deletes within the batch and parameter limits", async () => {
+    const fake = fakeD1();
+    try {
+      const store = new D1OutageStore(fake.executor);
+      const advisories = Array.from({ length: 60 }, (_, index) =>
+        advisory({ id: 5000 + index }),
+      );
+      const keys: AdvisoryKey[] = advisories.map((item) => ({
+        utilityId: DEFAULT_UTILITY_ID,
+        kind: "unscheduled",
+        id: item.id,
+      }));
+      await store.upsertAdvisories(advisories);
+      await store.savePlacements(keys.map(placementFor));
+      fake.batches.length = 0;
+      fake.statements.length = 0;
+
+      await store.deleteAdvisories(keys);
+
+      expect(fake.batches.map((batch) => batch.length)).toEqual([50, 50, 20]);
+      const sqls = fake.statements.map((statement) => statement.sql);
+      expect(sqls).toHaveLength(120);
+      for (let index = 0; index < sqls.length; index += 2) {
+        expect(sqls[index]).toContain("DELETE FROM advisory_placements");
+        expect(sqls[index + 1]).toContain("DELETE FROM advisories");
+      }
+      expect(
+        Math.max(
+          ...fake.statements.map((statement) => statement.params?.length ?? 0),
+        ),
+      ).toBeLessThanOrEqual(90);
+      expect(await store.loadAdvisoriesByKeys(keys)).toEqual([]);
+      expect((await store.loadPlacements(keys)).size).toBe(0);
+      const advisoriesLeft = fake.sqlite
+        .prepare("SELECT COUNT(*) AS count FROM advisories")
+        .get() as { count: number };
+      const placementsLeft = fake.sqlite
+        .prepare("SELECT COUNT(*) AS count FROM advisory_placements")
+        .get() as { count: number };
+      expect(advisoriesLeft.count).toBe(0);
+      expect(placementsLeft.count).toBe(0);
+    } finally {
+      fake.sqlite.close();
+    }
   });
 });
 

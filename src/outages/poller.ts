@@ -1,12 +1,14 @@
 import { Cron } from "croner";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, PairMappingSource } from "./adms/types.ts";
+import { advisoryContentKey, dedupeAdvisories } from "./advisory/dedupe.ts";
 import type { Advisory, AdvisorySource } from "./advisory/types.ts";
 import type { FallbackResult } from "./area-fallback.ts";
 import type { CauseResult } from "./cause-classifier.ts";
 import { periodRange } from "./periods.ts";
 import { diffAdvisories } from "./store/diff.ts";
-import type { OutageStore, PairSet } from "./store/types.ts";
+import { advisoryKey } from "./store/rules.ts";
+import type { AdvisoryKey, OutageStore, PairSet } from "./store/types.ts";
 import type { OutagePeriod } from "./types.ts";
 import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
@@ -237,7 +239,7 @@ export class OutagePoller {
         this.advisories.fetchAdvisories(period, signal),
       ),
     );
-    const byKey = new Map<string, Advisory>();
+    const rawByKey = new Map<string, Advisory>();
     for (const [index, result] of results.entries()) {
       if (result.status === "rejected") {
         await recordGap(
@@ -248,21 +250,68 @@ export class OutagePoller {
       }
       for (const advisory of result.value) {
         const tagged = { ...advisory, utilityId: this.utilityId };
-        byKey.set(`${this.utilityId}:${tagged.kind}:${tagged.id}`, tagged);
+        rawByKey.set(advisoryKey(tagged), tagged);
       }
     }
     const now = this.clock.now();
-    const incoming = [...byKey.values()];
-    const existing = await this.store.loadAdvisoriesByKeys(
-      incoming.map((advisory) => ({
+    const raw = [...rawByKey.values()];
+    const existingByKey = await this.store.loadAdvisoriesByKeys(
+      raw.map((advisory) => ({
         utilityId: this.utilityId,
         kind: advisory.kind,
         id: advisory.id,
       })),
     );
-    const changed = diffAdvisories(incoming, existing);
+    const existingAll = new Map<string, Advisory>();
+    for (const advisory of existingByKey) {
+      existingAll.set(advisoryKey(advisory), advisory);
+    }
+    if (raw.length > 0) {
+      const spans = raw.map((advisory) => {
+        const start = (advisory.startsAt ?? now).getTime();
+        const end = (advisory.endsAt ?? now).getTime();
+        // A future advisory with no end can start after now; its effective end
+        // is its start, so the union of spans still covers it.
+        return { start, end: Math.max(end, start) };
+      });
+      const from = Math.min(...spans.map((span) => span.start));
+      const to = Math.max(...spans.map((span) => span.end));
+      const existingInSpan = await this.store.listAdvisories(
+        { from: new Date(from), to: new Date(to) },
+        this.utilityId,
+      );
+      for (const advisory of existingInSpan) {
+        existingAll.set(advisoryKey(advisory), advisory);
+      }
+    }
+    const existing = [...existingAll.values()];
+    const chosen = dedupeAdvisories(raw, new Set(existing.map(advisoryKey)));
+    const chosenKeys = new Set(chosen.map(advisoryKey));
+    const chosenContent = new Set(chosen.map(advisoryContentKey));
+    const existingForChosen = existing.filter((advisory) =>
+      chosenKeys.has(advisoryKey(advisory)),
+    );
+    const changed = diffAdvisories(chosen, existingForChosen);
     if (changed.length > 0) {
       await this.store.upsertAdvisories(changed);
+    }
+    const redundant = existing.filter(
+      (advisory) =>
+        !chosenKeys.has(advisoryKey(advisory)) &&
+        chosenContent.has(advisoryContentKey(advisory)),
+    );
+    if (redundant.length > 0) {
+      // Write the canonical rows before removing stale duplicates so a failed
+      // delete never leaves the store without the current advisory.
+      await this.store.deleteAdvisories(
+        redundant.map(
+          (advisory): AdvisoryKey => ({
+            utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+            kind: advisory.kind,
+            id: advisory.id,
+          }),
+        ),
+      );
     }
     const covered = this.periods
       .filter((_, index) => results[index].status === "fulfilled")
@@ -273,11 +322,14 @@ export class OutagePoller {
         this.utilityId,
       );
     }
+    const byKey = new Map(
+      chosen.map((advisory) => [advisoryKey(advisory), advisory]),
+    );
     const withdrawn = results.every((result) => result.status === "fulfilled")
       ? await this.withdrawMissing(byKey)
       : [];
     return {
-      fetched: incoming,
+      fetched: chosen,
       changed: [...changed, ...withdrawn],
       withdrawn: withdrawn.length,
     };

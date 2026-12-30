@@ -6,7 +6,8 @@ The multi-cooperative design is on the `docs/multi-coop-target-architecture`
 branch.
 
 > Updated 2026-12-17: storage is a single SQLite file and history is never
-> deleted. Area-text resolution is back for BENECO: code matcher first, LLM
+> deleted except stored duplicate advisories removed by the poller's content
+> reconciliation (see `model.c4`). Area-text resolution is back for BENECO: code matcher first, LLM
 > only for names it cannot read, every answer checked in code. ADMS and the
 > Supabase archive are dropped. The decisions below are rewritten to match;
 > the SRS in `docs/srs/` is the reference for behaviour.
@@ -18,8 +19,10 @@ branch.
   `wbscheduledoutages.php`): they are live and carry start, restore time,
   status, and feeder. ADMS is frozen (see Payload traps) and no longer used.
 - The TanStack Start server polls the feeds and keeps state in one SQLite file
-  (`node:sqlite`, WAL) on a volume. History is never deleted. One server copy
-  only; a nightly copy of the file goes to an S3-compatible bucket.
+  (`node:sqlite`, WAL) on a volume. History is never deleted except stored
+  duplicate advisories removed by the poller's content reconciliation
+  (`model.c4`). One server copy only; a nightly copy of the file goes to an
+  S3-compatible bucket.
 - Area text is read by the code matcher first (gazetteer: tile barangays,
   BENECO's pairs, `aliases.json`). Only names it cannot read go to the LLM,
   whose answer is checked in code. With no reading at all, the map falls back

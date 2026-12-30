@@ -13,6 +13,7 @@ import {
 } from "./codec.ts";
 import { isOpen } from "./rules.ts";
 import type {
+  AdvisoryKey,
   Gap,
   GapSource,
   OutageStore,
@@ -143,11 +144,7 @@ export class SqliteOutageStore implements OutageStore {
   }
 
   async loadAdvisoriesByKeys(
-    keys: readonly {
-      utilityId: string;
-      kind: Advisory["kind"];
-      id: number;
-    }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Advisory[]> {
     const select = this.db.prepare(
       "SELECT data FROM advisories WHERE utility_id = ? AND kind = ? AND id = ?",
@@ -160,6 +157,22 @@ export class SqliteOutageStore implements OutageStore {
       if (row) found.push(decodeAdvisory(row.data));
     }
     return found;
+  }
+
+  async deleteAdvisories(keys: readonly AdvisoryKey[]): Promise<void> {
+    if (keys.length === 0) return;
+    const deleteAdvisory = this.db.prepare(
+      "DELETE FROM advisories WHERE utility_id = ? AND kind = ? AND id = ?",
+    );
+    const deletePlacement = this.db.prepare(
+      "DELETE FROM advisory_placements WHERE utility_id = ? AND kind = ? AND id = ?",
+    );
+    this.transaction(() => {
+      for (const { utilityId, kind, id } of keys) {
+        deleteAdvisory.run(utilityId, kind, id);
+        deletePlacement.run(utilityId, kind, id);
+      }
+    });
   }
 
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
@@ -344,7 +357,7 @@ export class SqliteOutageStore implements OutageStore {
   }
 
   async loadPlacements(
-    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Map<string, SavedPlacement>> {
     const found = new Map<string, SavedPlacement>();
     const select = this.db.prepare(

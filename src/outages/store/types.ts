@@ -25,16 +25,18 @@ export interface TimeRange {
   to: Date;
 }
 
+export interface AdvisoryKey {
+  utilityId: string;
+  kind: Advisory["kind"];
+  id: number;
+}
+
 export interface AdvisoryStore {
   upsertAdvisories(advisories: readonly Advisory[]): Promise<void>;
   listAdvisories(range: TimeRange, utilityId?: string): Promise<Advisory[]>;
-  loadAdvisoriesByKeys(
-    keys: readonly {
-      utilityId: string;
-      kind: Advisory["kind"];
-      id: number;
-    }[],
-  ): Promise<Advisory[]>;
+  loadAdvisoriesByKeys(keys: readonly AdvisoryKey[]): Promise<Advisory[]>;
+  /** Removes these advisories and any placements keyed by the same (utilityId, kind, id). Missing keys are a no-op. */
+  deleteAdvisories(keys: readonly AdvisoryKey[]): Promise<void>;
   listOpenAdvisories(utilityId?: string): Promise<Advisory[]>;
 }
 
@@ -111,7 +113,7 @@ export interface SavedPlacement {
 export interface PlacementStore {
   savePlacements(placements: readonly SavedPlacement[]): Promise<void>;
   loadPlacements(
-    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Map<string, SavedPlacement>>;
 }
 

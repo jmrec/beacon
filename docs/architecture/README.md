@@ -86,8 +86,10 @@ creates needless quote churn.
    brownoutba.com page for the active brownoutba utilities).
 2. **Normalize** — each advisory gets start and end instants (Philippine time)
    and its `feeder` normalized to a mapping id. Only changed advisories,
-   coverage, gaps, and the daily feeder–barangay pairs are written to D1; a
-   poll with no changes performs no advisory writes.
+   coverage, gaps, and the daily feeder–barangay pairs are written to D1; the
+   poller also deletes content-equivalent legacy-id duplicates (and their
+   placements) when the feed carries a new id. A poll with no changes performs no
+   advisory writes or deletes.
 3. **Attribute** — the code matcher reads the advisory's area text into
    barangays; names it cannot read go to the LLM after the poll, and its checked
    answer is saved. Pre-computed `advisory_placements` rows are written only

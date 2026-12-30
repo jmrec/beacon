@@ -344,40 +344,47 @@ export async function runPollOnce(options: {
   };
 }
 
-async function main(): Promise<void> {
-  const local = process.argv.includes("--local");
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID?.trim();
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  const sqliteFile = process.env.SQLITE_FILE?.trim();
+export function openStoreFromEnv(
+  argv: readonly string[] = process.argv,
+  envVars: NodeJS.ProcessEnv = process.env,
+): { store: OutageStore; close: () => void } {
+  const local = argv.includes("--local");
+  const accountId = envVars.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const databaseId = envVars.CLOUDFLARE_D1_DATABASE_ID?.trim();
+  const apiToken = envVars.CLOUDFLARE_API_TOKEN?.trim();
+  const sqliteFile = envVars.SQLITE_FILE?.trim();
   const hasD1 = Boolean(accountId && databaseId && apiToken);
   const hasAnyD1 = Boolean(accountId || databaseId || apiToken);
 
-  let store: OutageStore;
-  let close = () => {};
   if (!local && hasD1) {
-    store = new D1OutageStore(
-      createHttpD1Executor({
-        accountId: accountId as string,
-        databaseId: databaseId as string,
-        apiToken: apiToken as string,
-      }),
-    );
-  } else if (local || (!hasAnyD1 && sqliteFile)) {
+    return {
+      store: new D1OutageStore(
+        createHttpD1Executor({
+          accountId: accountId as string,
+          databaseId: databaseId as string,
+          apiToken: apiToken as string,
+        }),
+      ),
+      close: () => {},
+    };
+  }
+  if (local || (!hasAnyD1 && sqliteFile)) {
     const file = sqliteFile || "beacon.db";
     const sqlite = new SqliteOutageStore(file);
-    store = sqlite;
-    close = () => sqlite.close();
-  } else if (hasAnyD1) {
+    return { store: sqlite, close: () => sqlite.close() };
+  }
+  if (hasAnyD1) {
     throw new Error(
       "Incomplete Cloudflare D1 configuration: set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID and CLOUDFLARE_API_TOKEN, or SQLITE_FILE / --local.",
     );
-  } else {
-    throw new Error(
-      "No store configured: set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID and CLOUDFLARE_API_TOKEN, or SQLITE_FILE / --local.",
-    );
   }
+  throw new Error(
+    "No store configured: set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID and CLOUDFLARE_API_TOKEN, or SQLITE_FILE / --local.",
+  );
+}
 
+async function main(): Promise<void> {
+  const { store, close } = openStoreFromEnv();
   try {
     const summary = await runPollOnce({
       store,

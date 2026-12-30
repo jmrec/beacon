@@ -69,8 +69,21 @@ function setup(
   const advisories =
     options.advisories ??
     new FakeAdvisories({
-      this_week: [advisory({ id: 1 }), advisory({ id: 2, state: "restored" })],
-      last_week: [advisory({ id: 2, state: "restored" })],
+      this_week: [
+        advisory({ id: 1 }),
+        advisory({
+          id: 2,
+          state: "restored",
+          endsAt: new Date("2026-11-27T22:00:00Z"),
+        }),
+      ],
+      last_week: [
+        advisory({
+          id: 2,
+          state: "restored",
+          endsAt: new Date("2026-11-27T22:00:00Z"),
+        }),
+      ],
     });
   const mapping = options.mapping ?? new FakeMapping();
   const poller = new OutagePoller({
@@ -249,6 +262,168 @@ describe("OutagePoller.runOnce", () => {
   });
 });
 
+describe("OutagePoller duplicate reconciliation", () => {
+  it("deletes a stored legacy duplicate when the current new id is polled", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([advisory({ id: 100 })]);
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [advisory({ id: 1 })],
+    });
+    const { poller } = setup({ store, advisories });
+
+    const result = await poller.runOnce();
+
+    expect(result.fetched.map((a) => a.id)).toEqual([1]);
+    expect(result.changed.map((a) => a.id)).toEqual([1]);
+    expect((await store.listAdvisories(everything)).map((a) => a.id)).toEqual([
+      1,
+    ]);
+  });
+
+  it("collapses duplicate incoming content to the id already in the store", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([advisory({ id: 2 })]);
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 }), advisory({ id: 2 })],
+      last_week: [advisory({ id: 1 }), advisory({ id: 2 })],
+    });
+    const { poller } = setup({ store, advisories });
+
+    const result = await poller.runOnce();
+
+    expect(result.fetched.map((a) => a.id)).toEqual([2]);
+    expect((await store.listAdvisories(everything)).map((a) => a.id)).toEqual([
+      2,
+    ]);
+  });
+
+  it("keeps same-area rows with a different window or different reason", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([
+      advisory({
+        id: 50,
+        state: "restored",
+        startsAt: new Date("2026-11-27T20:00:00Z"),
+        endsAt: new Date("2026-11-27T22:00:00Z"),
+      }),
+      advisory({
+        id: 51,
+        state: "restored",
+        reason: "Vegetation clearing",
+        endsAt: new Date("2026-11-27T23:00:00Z"),
+      }),
+    ]);
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [],
+    });
+    const { poller } = setup({ store, advisories });
+
+    await poller.runOnce();
+
+    const ids = (await store.listAdvisories(everything))
+      .map((a) => a.id)
+      .sort((a, b) => a - b);
+    expect(ids).toEqual([1, 50, 51]);
+  });
+
+  it("keeps unmatched pre-existing history rows", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([
+      advisory({
+        id: 5,
+        state: "restored",
+        startsAt: new Date("2026-06-01T00:00:00Z"),
+        endsAt: new Date("2026-06-01T02:00:00Z"),
+      }),
+    ]);
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [],
+    });
+    const { poller } = setup({ store, advisories });
+
+    await poller.runOnce();
+
+    const ids = (await store.listAdvisories(everything))
+      .map((a) => a.id)
+      .sort((a, b) => a - b);
+    expect(ids).toEqual([1, 5]);
+  });
+
+  it("removes the stale duplicate's placements and keeps coverage and withdrawal working", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([advisory({ id: 100 })]);
+    await store.savePlacements([
+      {
+        utilityId: "beneco",
+        kind: "unscheduled",
+        id: 100,
+        areaKey: "legacy",
+        gazetteerVersion: "v1",
+        placedBy: "rules",
+        affected: { "1401102002": { kind: "whole" } },
+        unresolved: [],
+        updatedAt: NOW,
+      },
+    ]);
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [advisory({ id: 1 })],
+    });
+    const { poller } = setup({ store, advisories });
+
+    const first = await poller.runOnce();
+
+    expect(first).toMatchObject({ advisories: 1, withdrawn: 0 });
+    expect(await store.loadCoverageStart()).toEqual(
+      new Date("2026-11-15T16:00:00.000Z"),
+    );
+    expect(
+      (
+        await store.loadPlacements([
+          { utilityId: "beneco", kind: "unscheduled", id: 100 },
+        ])
+      ).size,
+    ).toBe(0);
+
+    advisories.byPeriod.this_week = [];
+    advisories.byPeriod.last_week = [];
+    const second = await poller.runOnce();
+
+    expect(second).toMatchObject({ withdrawn: 1, open: 0 });
+    const [stored] = await store.listAdvisories(everything);
+    expect(stored).toMatchObject({ id: 1, state: "withdrawn" });
+  });
+
+  it("keeps the canonical row when deleting the stale duplicate fails", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([advisory({ id: 100 })]);
+    const deleteAdvisories = store.deleteAdvisories.bind(store);
+    store.deleteAdvisories = async () => {
+      throw new Error("delete failed");
+    };
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [],
+    });
+    const { poller } = setup({ store, advisories });
+
+    await expect(poller.runOnce()).rejects.toThrow("delete failed");
+    expect((await store.listAdvisories(everything)).map((a) => a.id)).toContain(
+      1,
+    );
+
+    store.deleteAdvisories = deleteAdvisories;
+    const result = await poller.runOnce();
+    expect(result.fetched.map((a) => a.id)).toEqual([1]);
+    expect((await store.listAdvisories(everything)).map((a) => a.id)).toEqual([
+      1,
+    ]);
+  });
+});
+
 describe("OutagePoller withdrawal", () => {
   const ongoing = advisory({ id: 7 });
 
@@ -310,6 +485,40 @@ describe("OutagePoller withdrawal", () => {
     advisories.byPeriod.this_week = [];
     expect((await poller.runOnce()).withdrawn).toBe(0);
     expect((await store.listAdvisories(everything))[0].state).toBe("restored");
+  });
+
+  it("finds a stored duplicate of a future null-end advisory alongside a past advisory", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([
+      advisory({
+        id: 200,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: new Date("2026-12-05T01:00:00Z"),
+        endsAt: null,
+      }),
+    ]);
+    const past = advisory({ id: 1 });
+    const future = advisory({
+      id: 5,
+      kind: "scheduled",
+      state: "scheduled",
+      startsAt: new Date("2026-12-05T01:00:00Z"),
+      endsAt: null,
+    });
+    const advisories = new FakeAdvisories({
+      this_week: [past, future],
+      last_week: [past, future],
+    });
+    const { poller } = setup({ store, advisories });
+
+    const result = await poller.runOnce();
+
+    expect(result.fetched.map((a) => a.id).sort((a, b) => a - b)).toEqual([
+      1, 5,
+    ]);
+    const stored = await store.listAdvisories(everything);
+    expect(stored.map((a) => a.id).sort((a, b) => a - b)).toEqual([1, 5]);
   });
 });
 

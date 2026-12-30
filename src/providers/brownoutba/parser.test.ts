@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { advisoryContentKey } from "../../outages/advisory/dedupe.ts";
 import { parseBrownoutbaHtml } from "./parser.ts";
 
 const fixture = readFileSync(
@@ -339,6 +340,58 @@ describe("parseBrownoutbaHtml", () => {
         state: "ongoing",
         reason: 'Emergency "line" repair [Phase 1]',
       });
+    });
+
+    it("gives a legacy HTML card and the flight payload the same content key", () => {
+      const htmlCard = `<section id="provider-guimelco"><div class="mt-3 space-y-3">
+        <div>
+          <p>Nueva Valencia</p>
+          <div class="mt-3 space-y-2">
+            <span>Jan 6, 08:30 AM - Jan 6, 03:00 PM</span>
+            <span>maintenance</span>
+          </div>
+        </div>
+      </div></section>`;
+      const flightHtml = buildHomeHtml({
+        outages: [],
+        utilityAdvisories: [
+          {
+            id: "guimelco-flight-1",
+            source: "GUIMELCO",
+            city: "Nueva Valencia",
+            startTime: "2027-01-06T00:30:00.000Z",
+            endTime: "2027-01-06T07:00:00.000Z",
+            reason: "maintenance",
+          },
+        ],
+        meralcoAdvisories: [],
+      });
+
+      const [legacy] = parseBrownoutbaHtml(htmlCard, {
+        providerSlug: "guimelco",
+        utilityId: "guimelco",
+        now: NOW,
+      });
+      const [current] = parseBrownoutbaHtml(flightHtml, {
+        providerSlug: "guimelco",
+        utilityId: "guimelco",
+        now: NOW,
+      });
+
+      // The old parser used the same card extraction for area, reason and time;
+      // only its id seed differed from the flight payload's id seed.
+      expect(legacy.id).not.toBe(current.id);
+      expect(legacy).toMatchObject({
+        kind: "scheduled",
+        state: "scheduled",
+        area: "Nueva Valencia",
+        reason: "maintenance",
+      });
+      expect([
+        legacy.startsAt?.toISOString(),
+        legacy.endsAt?.toISOString(),
+      ]).toEqual(["2027-01-06T00:30:00.000Z", "2027-01-06T07:00:00.000Z"]);
+      expect(advisoryContentKey(legacy)).toBe(advisoryContentKey(current));
     });
   });
 });

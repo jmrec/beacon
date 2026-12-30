@@ -13,6 +13,7 @@ import {
 import { pairsEqual } from "./diff.ts";
 import { isOpen } from "./rules.ts";
 import type {
+  AdvisoryKey,
   Gap,
   GapSource,
   OutageStore,
@@ -200,11 +201,7 @@ export class D1OutageStore implements OutageStore {
   }
 
   async loadAdvisoriesByKeys(
-    keys: readonly {
-      utilityId: string;
-      kind: Advisory["kind"];
-      id: number;
-    }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Advisory[]> {
     const found: Advisory[] = [];
     const maxKeys = Math.min(MAX_IN_KEYS, Math.floor(MAX_BOUND_PARAMS / 3));
@@ -226,6 +223,23 @@ export class D1OutageStore implements OutageStore {
       }
     }
     return found;
+  }
+
+  async deleteAdvisories(keys: readonly AdvisoryKey[]): Promise<void> {
+    const statements: D1Statement[] = [];
+    for (const { utilityId, kind, id } of keys) {
+      statements.push(
+        {
+          sql: "DELETE FROM advisory_placements WHERE utility_id = ? AND kind = ? AND id = ?",
+          params: [utilityId, kind, id],
+        },
+        {
+          sql: "DELETE FROM advisories WHERE utility_id = ? AND kind = ? AND id = ?",
+          params: [utilityId, kind, id],
+        },
+      );
+    }
+    await this.batch(statements);
   }
 
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
@@ -428,7 +442,7 @@ export class D1OutageStore implements OutageStore {
   }
 
   async loadPlacements(
-    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Map<string, SavedPlacement>> {
     const found = new Map<string, SavedPlacement>();
     const maxKeys = Math.min(MAX_IN_KEYS, Math.floor(MAX_BOUND_PARAMS / 3));

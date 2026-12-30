@@ -421,7 +421,19 @@ model {
           feeder–barangay pairs daily when mapped, withdraws ongoing
           advisories that vanished from the feeds, and records gaps on
           failures. Advisories, gaps, open-advisory queries and withdrawals
-          are strictly scoped by `utilityId`; nothing is ever deleted. Uses
+          are strictly scoped by `utilityId`. Each poll reconciles fetched
+          advisories against stored rows with the same content (utility, kind,
+          state, normalized area/reason/feeder, and time window): among fetched
+          rows it prefers an already-stored id, upserts the chosen row first,
+          then deletes only stored content-equivalent rows whose ids were not
+          chosen (such as rows from an old id seed) and their placements; all
+          other history is kept. When only a new id is fetched for an existing
+          outage, the fetched id becomes canonical and the legacy-id row is
+          removed. `pnpm dedupe:advisories` (`scripts/dedupe-advisories.ts`)
+          runs the same content dedupe once against a store as a dry-run unless
+          `--apply` is passed; rows with no start time and a non-ongoing state
+          are not listed by the time-range store query, so the cleanup neither
+          reports nor removes them. Uses
           `diffAdvisories` so identical polls perform no advisory writes, and
           writes `advisory_placements` only when an advisory is new/changed,
           lacks a placement, changes area key/gazetteer version, or has newer
@@ -538,7 +550,11 @@ model {
         unresolved, updated_at), `pairs`, `gaps`, `area_resolutions` (saved AI
         answers keyed by feeder + area hash), `cause_categories` (AI category
         per cause wording; editable by hand), and `meta` (pairs refresh time,
-        per-utility coverage start). History is never deleted. The utility
+        per-utility coverage start). History is never deleted, except exact
+        content-equivalent duplicate advisory rows (and their placements)
+        removed by the poller's id-churn reconciliation or
+        `pnpm dedupe:advisories`; the poller writes the fetched canonical row
+        before deleting the old-id duplicate. The utility
         franchise registry (`src/data/utilities.json`, validated by
         `src/outages/utilities.ts`) defines each utility's PSGC
         municipalities, source type, feeder support and poll schedule. The
@@ -809,7 +825,7 @@ model {
   beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php" {
     technology "HTTPS/JSON"
   }
-  beacon.poller.run -> beacon.d1 "upsert changed advisories, pairs, gaps, coverage" {
+  beacon.poller.run -> beacon.d1 "upsert changed advisories, delete duplicate content rows, pairs, gaps, coverage" {
     technology "D1 HTTP API · diff-only writes"
   }
   beacon.poller.run -> geoBundle "load national gazetteer, bounds, centroids" {

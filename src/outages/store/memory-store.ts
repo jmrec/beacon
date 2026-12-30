@@ -3,6 +3,7 @@ import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import { placementKey } from "./codec.ts";
 import { advisoryKey, isOpen, overlaps } from "./rules.ts";
 import type {
+  AdvisoryKey,
   Gap,
   OutageStore,
   PairSet,
@@ -46,11 +47,7 @@ export class InMemoryOutageStore implements OutageStore {
   }
 
   async loadAdvisoriesByKeys(
-    keys: readonly {
-      utilityId: string;
-      kind: Advisory["kind"];
-      id: number;
-    }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Advisory[]> {
     const found: Advisory[] = [];
     for (const key of keys) {
@@ -58,6 +55,13 @@ export class InMemoryOutageStore implements OutageStore {
       if (advisory) found.push(structuredClone(advisory));
     }
     return found;
+  }
+
+  async deleteAdvisories(keys: readonly AdvisoryKey[]): Promise<void> {
+    for (const key of keys) {
+      this.advisories.delete(advisoryKey(key));
+      this.placements.delete(placementKey(key.utilityId, key.kind, key.id));
+    }
   }
 
   async listOpenAdvisories(utilityId?: string): Promise<Advisory[]> {
@@ -150,7 +154,7 @@ export class InMemoryOutageStore implements OutageStore {
   }
 
   async loadPlacements(
-    keys: readonly { utilityId: string; kind: Advisory["kind"]; id: number }[],
+    keys: readonly AdvisoryKey[],
   ): Promise<Map<string, SavedPlacement>> {
     const found = new Map<string, SavedPlacement>();
     for (const { utilityId, kind, id } of keys) {
