@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { rangePresetSearch } from "#/outages/outage-range.ts";
-import type { FeederUptime } from "#/outages/uptime.ts";
+import type { BarangayUptime, FeederUptime } from "#/outages/uptime.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
-import { areaStatus, leastReliable, summaryWindow } from "./summary.ts";
+import {
+  type AreaOutage,
+  type AreaStatus,
+  areaStatus,
+  areaStatusText,
+  areaSubline,
+  combineAreaStatus,
+  leastReliable,
+  pickUptimeReport,
+  summaryWindow,
+} from "./summary.ts";
 
 const IRISAN = "1430300050";
 const BAGUIO = "1430300000";
@@ -103,6 +113,133 @@ describe("areaStatus", () => {
   });
 });
 
+const entry = (id: number, partial = false): AreaOutage => ({
+  outage: outage(
+    id,
+    { ongoing: true, resolvedRecently: false },
+    partial ? "partial" : "whole",
+  ),
+  partial,
+});
+
+describe("combineAreaStatus", () => {
+  it("flattens ongoing and restored in part order, tagged with their utility", () => {
+    const beneco: AreaStatus = {
+      ongoing: [entry(1), entry(2, true)],
+      restored: [entry(3)],
+    };
+    const other: AreaStatus = { ongoing: [entry(4)], restored: [entry(5)] };
+    const empty: AreaStatus = { ongoing: [], restored: [] };
+
+    const combined = combineAreaStatus([
+      { utilityId: "beneco", status: beneco },
+      { utilityId: "other", status: empty },
+      { utilityId: "third", status: other },
+    ]);
+
+    expect(
+      combined.ongoing.map((o) => [o.utilityId, o.outage.outageId, o.partial]),
+    ).toEqual([
+      ["beneco", 1, false],
+      ["beneco", 2, true],
+      ["third", 4, false],
+    ]);
+    expect(
+      combined.restored.map((o) => [o.utilityId, o.outage.outageId]),
+    ).toEqual([
+      ["beneco", 3],
+      ["third", 5],
+    ]);
+  });
+
+  it("copies entries instead of mutating the parts", () => {
+    const part: AreaStatus = { ongoing: [entry(1)], restored: [] };
+    const combined = combineAreaStatus([{ utilityId: "beneco", status: part }]);
+
+    expect(combined.ongoing[0]).not.toBe(part.ongoing[0]);
+    expect(combined.ongoing[0]).toEqual({
+      ...part.ongoing[0],
+      utilityId: "beneco",
+    });
+    expect("utilityId" in part.ongoing[0]).toBe(false);
+  });
+
+  it("returns empty lists when there are no parts", () => {
+    expect(combineAreaStatus([])).toEqual({ ongoing: [], restored: [] });
+  });
+});
+
+describe("areaStatusText", () => {
+  it("shows an ongoing outage above every other state", () => {
+    expect(areaStatusText({ ongoing: 1 })).toBe("Outage now");
+    expect(
+      areaStatusText({
+        ongoing: 2,
+        restored: 1,
+        pending: true,
+        failed: true,
+        scheduledOnly: true,
+      }),
+    ).toBe("Outage now");
+  });
+
+  it("returns null while pending and nothing ongoing is known", () => {
+    expect(areaStatusText({ pending: true })).toBeNull();
+    expect(areaStatusText({ pending: true, failed: true })).toBeNull();
+    expect(areaStatusText({ pending: true, restored: 1 })).toBeNull();
+  });
+
+  it("reports unavailable when failed and nothing ongoing is known", () => {
+    expect(areaStatusText({ failed: true })).toBe("Status unavailable");
+    expect(areaStatusText({ failed: true, restored: 1 })).toBe(
+      "Status unavailable",
+    );
+    expect(areaStatusText({ failed: true, scheduledOnly: true })).toBe(
+      "Status unavailable",
+    );
+  });
+
+  it("shows restored when nothing is ongoing or pending", () => {
+    expect(areaStatusText({ restored: 1 })).toBe("Restored");
+    expect(areaStatusText({ restored: 1, scheduledOnly: true })).toBe(
+      "Restored",
+    );
+  });
+
+  it("shows no scheduled outage when every utility is schedule-only", () => {
+    expect(areaStatusText({ scheduledOnly: true })).toBe("No scheduled outage");
+  });
+
+  it("shows no outage otherwise", () => {
+    expect(areaStatusText({})).toBe("No outage");
+    expect(areaStatusText({ ongoing: 0, restored: 0 })).toBe("No outage");
+    expect(areaStatusText({ scheduledOnly: false })).toBe("No outage");
+  });
+});
+
+describe("areaSubline", () => {
+  it("joins the parent place labels under the name", () => {
+    expect(
+      areaSubline(
+        { primary: "Irisan", secondary: "Baguio City", tertiary: "Benguet" },
+        IRISAN,
+      ),
+    ).toBe("Baguio City, Benguet");
+    expect(
+      areaSubline({ primary: "Baguio City", secondary: "Benguet" }, BAGUIO),
+    ).toBe("Benguet");
+  });
+
+  it("falls back to the area level when there are no parent labels", () => {
+    expect(areaSubline({ primary: "Irisan" }, IRISAN)).toBe("Barangay");
+    expect(areaSubline({ primary: "Baguio City" }, BAGUIO)).toBe(
+      "City or municipality",
+    );
+    expect(areaSubline({ primary: "Benguet" }, "1401100000")).toBe("Province");
+    expect(areaSubline({ primary: "Nowhere" }, "bad")).toBe("Area");
+  });
+});
+
 describe("leastReliable", () => {
   it("ranks by uptime, then outages, skipping feeders without outages or data", () => {
     const ranked = leastReliable(
@@ -116,5 +253,62 @@ describe("leastReliable", () => {
       3,
     );
     expect(ranked.map((f) => f.feeder)).toEqual(["C", "B", "A"]);
+  });
+});
+
+function uptimeReport(uptimePct: number | null): BarangayUptime {
+  return {
+    window: "24h",
+    from: new Date("2026-12-30T00:00:00Z"),
+    to: new Date("2026-12-31T00:00:00Z"),
+    bucketMs: 3_600_000,
+    coverageStart: null,
+    barangay: {
+      id: 1,
+      name: "Irisan",
+      benecoName: "Irisan",
+      municipality: "Baguio City",
+      pcode: IRISAN,
+      feeders: ["F1"],
+    },
+    bars: [],
+    uptimePct,
+    downtimeMs: 0,
+    outages: 0,
+    possibleOutages: 0,
+    notices: [],
+    planned: [],
+  };
+}
+
+describe("pickUptimeReport", () => {
+  it("picks the first report with a numeric uptime over earlier null data", () => {
+    const empty = uptimeReport(null);
+    const numeric = uptimeReport(97.5);
+    const later = uptimeReport(88);
+
+    expect(
+      pickUptimeReport([{ data: empty }, { data: numeric }, { data: later }]),
+    ).toEqual({ index: 1, report: numeric });
+  });
+
+  it("falls back to the first non-null report when every uptime is null", () => {
+    const first = uptimeReport(null);
+    const second = uptimeReport(null);
+
+    expect(
+      pickUptimeReport([
+        { data: null },
+        { data: undefined },
+        { data: first },
+        { data: second },
+      ]),
+    ).toEqual({ index: 2, report: first });
+  });
+
+  it("returns null when no utility has a report yet", () => {
+    expect(pickUptimeReport([])).toBeNull();
+    expect(pickUptimeReport([{ data: null }, { data: undefined }])).toBeNull();
+    expect(pickUptimeReport([{}])).toBeNull();
   });
 });

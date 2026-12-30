@@ -1,17 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
   Link,
   useHydrated,
   useSearch,
 } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ArrowRight, CircleCheck, MapPin, Zap, ZapOff } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import HomeAreaDialog from "#/components/HomeAreaDialog.tsx";
 import {
+  areaUtilityIds,
   type HomeArea,
-  homeAreaUtilityId,
-  isAreaForUtility,
+  preferredUtilityForArea,
   saveHomeArea,
   useHomeArea,
 } from "#/components/home-area.ts";
@@ -19,21 +20,25 @@ import PinnedAreas from "#/components/PinnedAreas.tsx";
 import type { SheetNode } from "#/components/sheet.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
 import {
-  type AreaOutage,
+  type AreaOutageWithUtility,
   areaStatus,
+  areaSubline,
+  combineAreaStatus,
   leastReliable,
+  pickUptimeReport,
   summaryWindow,
   WINDOW_TEXT,
 } from "#/components/summary.ts";
 import UptimeStrip from "#/components/UptimeStrip.tsx";
+import { Alert, AlertDescription } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
-import { useUtilityGeo } from "#/components/use-utility-geo.ts";
 import {
   getBarangayUptime,
   getOutageFeed,
   getOutageOverlay,
   getUptime,
+  getUtilityGeo,
 } from "#/outages/outage.functions.ts";
 import { dateTimeText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
@@ -47,7 +52,7 @@ export const Route = createFileRoute("/summary")({
 });
 
 const LINK =
-  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]";
+  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-(--ed-red) hover:underline";
 
 function SummaryPage() {
   const { from, to, range } = Route.useSearch();
@@ -88,14 +93,8 @@ function HomeSection({
 
   return (
     <section aria-labelledby="home-heading" className="flex flex-col gap-6">
-      {home && isAreaForUtility(home, utilityId) ? (
-        <HomeStatus home={home} window={window} utilityId={utilityId} />
-      ) : home ? (
-        <CrossUtilityHome
-          home={home}
-          utilityId={utilityId}
-          onChoose={() => setChoosing(true)}
-        />
+      {home ? (
+        <HomeStatus home={home} window={window} selectedUtilityId={utilityId} />
       ) : (
         <div className="flex flex-col items-start gap-4">
           <h2
@@ -117,46 +116,12 @@ function HomeSection({
       <HomeAreaDialog
         open={choosing}
         onChoose={(area) => {
-          saveHomeArea({ ...area, utilityId: area.utilityId ?? utilityId });
+          saveHomeArea(area);
           setChoosing(false);
         }}
         onSkip={() => setChoosing(false)}
       />
     </section>
-  );
-}
-
-function CrossUtilityHome({
-  home,
-  utilityId,
-  onChoose,
-}: {
-  home: HomeArea;
-  utilityId: string;
-  onChoose: () => void;
-}) {
-  const savedUtilityId = homeAreaUtilityId(home);
-  const savedUtility =
-    getUtility(savedUtilityId)?.shortName ?? savedUtilityId.toUpperCase();
-  const activeUtility =
-    getUtility(utilityId)?.shortName ?? utilityId.toUpperCase();
-  return (
-    <div className="flex flex-col items-start gap-3" role="note">
-      <h2
-        id="home-heading"
-        className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance"
-      >
-        {home.labels.primary}
-      </h2>
-      <p className="max-w-[60ch] text-(--sea-ink-soft)">
-        Your saved area is in {savedUtility}. Switch utility or pick an area in{" "}
-        {activeUtility}.
-      </p>
-      <Button variant="outline" onClick={onChoose}>
-        <MapPin aria-hidden="true" />
-        Pick an area in {activeUtility}
-      </Button>
-    </div>
   );
 }
 
@@ -179,7 +144,7 @@ function areaLink(home: HomeArea): string {
   return JSON.stringify([node]);
 }
 
-function outageLink({ outage }: AreaOutage): string {
+function outageLink({ outage }: AreaOutageWithUtility): string {
   const node: SheetNode = {
     kind: "outage",
     outageId: outage.outageId,
@@ -188,7 +153,10 @@ function outageLink({ outage }: AreaOutage): string {
   return JSON.stringify([node]);
 }
 
-function detailOf({ outage }: AreaOutage, feed: OutageFeed | undefined) {
+function detailOf(
+  { outage }: AreaOutageWithUtility,
+  feed: OutageFeed | undefined,
+) {
   const list =
     outage.kind === "scheduled" ? feed?.scheduled : feed?.unscheduled;
   return list?.find((o) => o.id === outage.outageId) ?? null;
@@ -197,92 +165,172 @@ function detailOf({ outage }: AreaOutage, feed: OutageFeed | undefined) {
 function HomeStatus({
   home,
   window,
-  utilityId,
+  selectedUtilityId,
 }: {
   home: HomeArea;
   window: UptimeWindow;
-  utilityId: string;
+  selectedUtilityId: string;
 }) {
-  const overlay = useQuery({
-    queryKey: ["outage-overlay", "today", utilityId],
-    queryFn: () => getOutageOverlay({ data: { period: "today", utilityId } }),
+  const utilityIds = useMemo(() => areaUtilityIds(home), [home]);
+  const overlayResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["outage-overlay", "today", id],
+      queryFn: () =>
+        getOutageOverlay({ data: { period: "today", utilityId: id } }),
+    })),
   });
-  const feed = useQuery({
-    queryKey: ["beneco", "today", utilityId],
-    queryFn: () => getOutageFeed({ data: { period: "today", utilityId } }),
+  const geoResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["utility-geo", id],
+      queryFn: () => getUtilityGeo({ data: { utilityId: id } }),
+      staleTime: 60 * 60_000,
+      gcTime: 24 * 60 * 60_000,
+    })),
   });
-  const geo = useUtilityGeo(utilityId);
   const isBarangay = areaLevelOf(home.pcode) === "barangay";
-  const history = useQuery({
-    queryKey: ["barangay-uptime", window, home.pcode, utilityId],
-    queryFn: () =>
-      getBarangayUptime({ data: { window, pcode: home.pcode, utilityId } }),
-    enabled: isBarangay,
+  const historyResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["barangay-uptime", window, home.pcode, id],
+      queryFn: () =>
+        getBarangayUptime({
+          data: { window, pcode: home.pcode, utilityId: id },
+        }),
+      enabled: isBarangay && utilityIds.length > 0,
+    })),
   });
 
-  const name = home.labels.primary;
-  const status = overlay.data
-    ? areaStatus(overlay.data, home.pcode, geo.data?.barangaysByCity)
-    : null;
+  const combined = combineAreaStatus(
+    utilityIds.flatMap((utilityId, i) => {
+      const overlay = overlayResults[i]?.data;
+      if (!overlay) return [];
+      return [
+        {
+          utilityId,
+          status: areaStatus(
+            overlay,
+            home.pcode,
+            geoResults[i]?.data?.barangaysByCity,
+          ),
+        },
+      ];
+    }),
+  );
+  const pending =
+    utilityIds.length > 0 && overlayResults.some((r) => r.isPending);
+  const failed =
+    utilityIds.length === 0 || overlayResults.some((r) => r.isError);
+  const failedOverlays = overlayResults.filter((r) => r.isError);
   const scheduledOnly =
-    getUtility(utilityId)?.capabilities.unscheduled === false;
+    utilityIds.length > 0 &&
+    utilityIds.every(
+      (id) => getUtility(id)?.capabilities.unscheduled === false,
+    );
+
+  const outageUtilityIds = new Set(
+    (combined.ongoing.length > 0 ? combined.ongoing : combined.restored).map(
+      (item) => item.utilityId,
+    ),
+  );
+  const feedResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["beneco", "today", id],
+      queryFn: () =>
+        getOutageFeed({ data: { period: "today", utilityId: id } }),
+      enabled: outageUtilityIds.has(id),
+    })),
+  });
+  const feeds: Record<string, OutageFeed | undefined> = {};
+  utilityIds.forEach((id, i) => {
+    feeds[id] = feedResults[i]?.data;
+  });
+
+  const history = pickUptimeReport(historyResults);
+  const historyReport = history?.report ?? null;
+  const historyPending =
+    utilityIds.length > 0 &&
+    historyReport == null &&
+    historyResults.some((r) => r.isPending);
+  const uptimeUtilityId =
+    (history ? utilityIds[history.index] : undefined) ??
+    preferredUtilityForArea(home, selectedUtilityId);
+
+  const name = home.labels.primary;
+  const ongoing = combined.ongoing.length > 0;
+  const heading = ongoing
+    ? `Outage in ${name} now`
+    : pending
+      ? null
+      : failed
+        ? name
+        : scheduledOnly
+          ? `No scheduled outage in ${name} right now`
+          : `No outage in ${name} right now`;
+  const showIcon = ongoing || (!pending && !failed);
+  const preferred = preferredUtilityForArea(home, selectedUtilityId);
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          {status && <StatusIcon ongoing={status.ongoing.length > 0} />}
+          {showIcon && <StatusIcon ongoing={ongoing} />}
           <div className="flex min-w-0 flex-col gap-1">
-            {status || overlay.isError ? (
+            {heading ? (
               <h2
                 id="home-heading"
                 className="display-title text-3xl font-bold tracking-[-0.02em] text-(--sea-ink) text-balance"
               >
-                {status
-                  ? status.ongoing.length > 0
-                    ? `Outage in ${name} now`
-                    : scheduledOnly
-                      ? `No scheduled outage in ${name} right now`
-                      : `No outage in ${name} right now`
-                  : name}
+                {heading}
               </h2>
             ) : (
               <Skeleton className="h-9 w-72" />
             )}
             <p className="text-(--sea-ink-soft)">
-              {[home.labels.secondary, home.labels.tertiary]
-                .filter(Boolean)
-                .join(", ") || "Current area"}
+              {areaSubline(home.labels, home.pcode)}
             </p>
           </div>
         </div>
         <Link
           to="/map"
-          search={{ v: areaLink(home) }}
-          className={`${LINK} ml-auto`}
+          search={{
+            v: areaLink(home),
+            ...(preferred ? { u: preferred } : {}),
+          }}
+          className={cn(LINK, "ml-auto")}
         >
           <MapPin aria-hidden="true" className="size-4" />
           Show on map
         </Link>
       </div>
 
-      {overlay.isError && (
-        <p className="text-sm text-rose-700 dark:text-rose-300">
-          Couldn't load current outages.{" "}
-          <button
-            type="button"
-            onClick={() => void overlay.refetch()}
-            className="cursor-pointer font-semibold underline underline-offset-4"
-          >
-            Try again
-          </button>
+      {failedOverlays.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p>Couldn't load current outages.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void Promise.all(failedOverlays.map((r) => r.refetch()))
+              }
+              className="cursor-pointer"
+            >
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {utilityIds.length === 0 && (
+        <p className="text-sm text-(--sea-ink-soft)">
+          Status unavailable for this area.
         </p>
       )}
 
-      {status && status.ongoing.length > 0 && (
+      {combined.ongoing.length > 0 && (
         <OutageRows
-          items={status.ongoing}
-          feed={feed.data}
+          items={combined.ongoing}
+          feeds={feeds}
           name={name}
           describe={(o) => {
             const start = `Off ${dateTimeText(o?.startsAt) || "—"}`;
@@ -291,10 +339,10 @@ function HomeStatus({
           }}
         />
       )}
-      {status && status.ongoing.length === 0 && status.restored.length > 0 && (
+      {combined.ongoing.length === 0 && combined.restored.length > 0 && (
         <OutageRows
-          items={status.restored}
-          feed={feed.data}
+          items={combined.restored}
+          feeds={feeds}
           name={name}
           restored
           describe={(o) =>
@@ -305,10 +353,12 @@ function HomeStatus({
 
       {isBarangay ? (
         <HomeHistory
-          query={history}
+          report={historyReport}
+          pending={historyPending}
           name={name}
           pcode={home.pcode}
           window={window}
+          utilityId={uptimeUtilityId}
         />
       ) : (
         <p className="max-w-[60ch] text-sm text-(--sea-ink-soft)">
@@ -325,22 +375,23 @@ function StatusIcon({ ongoing }: { ongoing: boolean }) {
   return (
     <Icon
       aria-hidden="true"
-      className={`mt-1.5 size-7 shrink-0 ${
-        ongoing ? "text-rose-600 dark:text-rose-400" : "text-(--lagoon-deep)"
-      }`}
+      className={cn(
+        "mt-1.5 size-7 shrink-0",
+        ongoing ? "text-destructive" : "text-(--lagoon-deep)",
+      )}
     />
   );
 }
 
 function OutageRows({
   items,
-  feed,
+  feeds,
   name,
   restored = false,
   describe,
 }: {
-  items: AreaOutage[];
-  feed: OutageFeed | undefined;
+  items: AreaOutageWithUtility[];
+  feeds: Record<string, OutageFeed | undefined>;
   name: string;
   restored?: boolean;
   describe: (outage: Outage | null) => string;
@@ -348,23 +399,23 @@ function OutageRows({
   return (
     <ul className="flex flex-col divide-y divide-(--line) rounded-none border border-(--line) bg-(--surface-strong)">
       {items.map((item) => {
-        const detail = detailOf(item, feed);
+        const detail = detailOf(item, feeds[item.utilityId]);
         const purpose = detail?.purpose?.trim() ?? "";
         return (
           <li
-            key={item.outage.key}
+            key={`${item.utilityId}:${item.outage.key}`}
             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3"
           >
             <div className="flex min-w-0 items-start gap-2.5">
               {restored ? (
                 <CircleCheck
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  className="mt-0.5 size-4 shrink-0 text-(--palm)"
                 />
               ) : (
                 <ZapOff
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400"
+                  className="mt-0.5 size-4 shrink-0 text-destructive"
                 />
               )}
               <div className="flex min-w-0 flex-col">
@@ -390,8 +441,8 @@ function OutageRows({
             </div>
             <Link
               to="/map"
-              search={{ v: outageLink(item) }}
-              className={`${LINK} ml-auto`}
+              search={{ v: outageLink(item), u: item.utilityId }}
+              className={cn(LINK, "ml-auto")}
             >
               Map
               <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -404,26 +455,29 @@ function OutageRows({
 }
 
 function HomeHistory({
-  query,
+  report,
+  pending,
   name,
   pcode,
   window,
+  utilityId,
 }: {
-  query: { data?: BarangayUptime | null; isError: boolean; isPending: boolean };
+  report: BarangayUptime | null;
+  pending: boolean;
   name: string;
   pcode: string;
   window: UptimeWindow;
+  utilityId?: string;
 }) {
   const text = WINDOW_TEXT[window as "24h" | "7d"];
-  if (query.isPending) return <Skeleton className="h-16 w-full" />;
-  if (query.isError || !query.data) {
+  if (pending) return <Skeleton className="h-16 w-full" />;
+  if (!report) {
     return (
       <p className="text-sm text-(--sea-ink-soft)">
         No power history for {name} yet.
       </p>
     );
   }
-  const report = query.data;
   const next = report.planned[0];
   return (
     <div className="flex flex-col gap-3">
@@ -439,8 +493,12 @@ function HomeHistory({
         </p>
         <Link
           to="/uptime"
-          search={{ b: pcode, w: window }}
-          className={`${LINK} ml-auto`}
+          search={{
+            b: pcode,
+            w: window,
+            ...(utilityId ? { u: utilityId } : {}),
+          }}
+          className={cn(LINK, "ml-auto")}
         >
           Power history
           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -511,16 +569,20 @@ function ReliabilitySection({
           ))}
         </div>
       ) : report.isError ? (
-        <p className="text-sm text-rose-700 dark:text-rose-300">
-          Couldn't load feeder uptime.{" "}
-          <button
-            type="button"
-            onClick={() => void report.refetch()}
-            className="cursor-pointer font-semibold underline underline-offset-4"
-          >
-            Try again
-          </button>
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p>Couldn't load feeder uptime.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void report.refetch()}
+              className="cursor-pointer"
+            >
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : ranked.length === 0 ? (
         <p className="rounded-none border border-dashed border-(--line) px-4 py-6 text-center text-sm text-(--sea-ink-soft)">
           No feeder lost power in the {text.label}.
@@ -560,7 +622,7 @@ function ReliabilitySection({
         </ol>
       )}
 
-      <Link to="/uptime" className={`${LINK} self-start`}>
+      <Link to="/uptime" className={cn(LINK, "self-start")}>
         Look up a barangay's power history
         <ArrowRight aria-hidden="true" className="size-3.5" />
       </Link>

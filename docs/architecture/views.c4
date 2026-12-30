@@ -48,7 +48,7 @@ views {
     title "Map data path"
     description "How the map gets its shading: advisories overlapping the selected PHT date range and pre-computed placements from D1, the Worker's fallback to the code area matcher, the crosswalk to pcodes, pre-sliced R2 geo JSON, and boundary tiles."
     include beacon.web.map, beacon.web.areaSheet
-    include beacon.server.overlayFn, beacon.server.areaMatcher, beacon.server.crosswalk, beacon.server.feed
+    include beacon.server.overlayFn, beacon.server.areaSearch, beacon.server.areaMatcher, beacon.server.crosswalk, beacon.server.feed
     include beacon.d1, geoBundle, benecoPublicApi, boundaryTiles, basemap
     exclude * -> * where tag is #overview
     autoLayout LeftRight

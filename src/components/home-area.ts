@@ -4,6 +4,7 @@ import {
   normalizeLegacyPcode,
   pcodeAtLevel,
 } from "#/lib/psgc.ts";
+import { getUtility, listActiveUtilities } from "#/outages/utilities.ts";
 import type { AreaLabels } from "./sheet.ts";
 
 export interface HomeArea {
@@ -12,12 +13,82 @@ export interface HomeArea {
   utilityId?: string;
 }
 
-export function homeAreaUtilityId(area: HomeArea): string {
-  return area.utilityId ?? "beneco";
+interface UtilityMaps {
+  city: Map<string, string[]>;
+  province: Map<string, string[]>;
+}
+
+let utilityMaps: UtilityMaps | null = null;
+
+function addUtility(map: Map<string, string[]>, pcode: string, id: string) {
+  const ids = map.get(pcode);
+  if (!ids) {
+    map.set(pcode, [id]);
+  } else if (!ids.includes(id)) {
+    ids.push(id);
+  }
+}
+
+function buildUtilityMaps(): UtilityMaps {
+  if (utilityMaps) return utilityMaps;
+  const city = new Map<string, string[]>();
+  const province = new Map<string, string[]>();
+  for (const utility of listActiveUtilities()) {
+    for (const municipality of utility.municipalities) {
+      const cityPcode = pcodeAtLevel(municipality, "city");
+      if (cityPcode) addUtility(city, cityPcode, utility.id);
+      const provincePcode = pcodeAtLevel(municipality, "province");
+      if (provincePcode && areaLevelOfPsgc(provincePcode) === "province") {
+        addUtility(province, provincePcode, utility.id);
+      }
+    }
+  }
+  utilityMaps = { city, province };
+  return utilityMaps;
+}
+
+function activeFallback(fallbackUtilityId?: string): string[] {
+  return fallbackUtilityId && getUtility(fallbackUtilityId)?.active
+    ? [fallbackUtilityId]
+    : [];
+}
+
+/** Active utilities whose franchise covers this PSGC, in catalog order. */
+export function servingUtilityIds(
+  pcode: string,
+  fallbackUtilityId?: string,
+): string[] {
+  const level = areaLevelOfPsgc(pcode);
+  if (!level) return activeFallback(fallbackUtilityId);
+  const maps = buildUtilityMaps();
+  let ids: string[] | undefined;
+  if (level === "province") {
+    ids = maps.province.get(pcode);
+  } else {
+    const city = pcodeAtLevel(pcode, "city");
+    ids = city ? maps.city.get(city) : undefined;
+  }
+  return ids && ids.length > 0 ? [...ids] : activeFallback(fallbackUtilityId);
+}
+
+/** A saved area's utilityId is a legacy fallback when no utility serves it. */
+export function areaUtilityIds(area: HomeArea): string[] {
+  return servingUtilityIds(area.pcode, area.utilityId);
 }
 
 export function isAreaForUtility(area: HomeArea, utilityId: string): boolean {
-  return homeAreaUtilityId(area) === utilityId;
+  return areaUtilityIds(area).includes(utilityId);
+}
+
+export function preferredUtilityForArea(
+  area: HomeArea,
+  selectedUtilityId?: string,
+): string | undefined {
+  const ids = areaUtilityIds(area);
+  if (selectedUtilityId && ids.includes(selectedUtilityId)) {
+    return selectedUtilityId;
+  }
+  return ids[0] ?? selectedUtilityId;
 }
 
 function storedArea(area: HomeArea): HomeArea {
@@ -38,80 +109,8 @@ export const MAX_PINNED_AREAS = 20;
 const SKIPPED_KEY = "beacon:home-area-skipped";
 const CHANGE = "beacon:home-area-change";
 
-export interface AreaChoice extends HomeArea {
-  kind: "barangay" | "municipality";
-  aliases: string[];
-}
-
-export function areaChoices(
-  barangays: readonly {
-    name: string;
-    benecoName: string;
-    municipality: string;
-    pcode?: string;
-  }[],
-): AreaChoice[] {
-  const municipalities = new Map<string, AreaChoice>();
-  const out: AreaChoice[] = [];
-  for (const b of barangays) {
-    if (
-      !b.pcode ||
-      areaLevelOfPsgc(normalizeLegacyPcode(b.pcode) ?? b.pcode) !== "barangay"
-    )
-      continue;
-    out.push({
-      kind: "barangay",
-      pcode: b.pcode,
-      labels: { primary: b.name, secondary: b.municipality },
-      aliases: [b.benecoName],
-    });
-    const city = pcodeAtLevel(b.pcode, "city");
-    if (!city) continue;
-    if (!municipalities.has(city)) {
-      municipalities.set(city, {
-        kind: "municipality",
-        pcode: city,
-        labels: { primary: b.municipality },
-        aliases: [],
-      });
-    }
-  }
-  return [...municipalities.values(), ...out];
-}
-
-const fold = (value: string) =>
-  value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-export function findAreas(
-  choices: readonly AreaChoice[],
-  query: string,
-  limit = 8,
-): AreaChoice[] {
-  const q = fold(query);
-  if (!q) return [];
-  const ranked = choices.flatMap((choice) => {
-    const names = [choice.labels.primary, ...choice.aliases].map(fold);
-    const place = fold(choice.labels.secondary ?? "");
-    const bonus = choice.kind === "municipality" ? 0 : 0.5;
-    if (names.some((n) => n.startsWith(q))) return [{ choice, rank: bonus }];
-    if (names.some((n) => n.includes(q))) return [{ choice, rank: 2 + bonus }];
-    if (`${names[0]} ${place}`.includes(q)) return [{ choice, rank: 4 }];
-    return [];
-  });
-  return ranked
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, limit)
-    .map((r) => r.choice);
-}
-
 export function canBeHomeArea(pcode: string): boolean {
-  const level = areaLevelOfPsgc(pcode);
-  return level === "barangay" || level === "city";
+  return areaLevelOfPsgc(pcode) !== null;
 }
 
 export function readHomeArea(): HomeArea | null {
