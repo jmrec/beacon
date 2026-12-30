@@ -3,6 +3,7 @@ import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { BROWNOUTBA_HOME_URL } from "#/components/source-attribution.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { getUtilitiesOverview } from "#/outages/outage.functions.ts";
@@ -76,6 +77,18 @@ function UtilitiesPage() {
               {overview.data
                 ? `Beacon tracks ${overview.data.totals.utilities} electric cooperatives and utilities across the Philippines, with outage notices for ${getPeriodLabel(period)}.`
                 : `Electric cooperatives and utilities Beacon tracks across the Philippines, with outage notices for ${getPeriodLabel(period)}.`}
+            </p>
+            <p className="max-w-[62ch] text-xs text-(--sea-ink-soft)">
+              Direct utility feeds where available; nationwide outage data via{" "}
+              <a
+                href={BROWNOUTBA_HOME_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-(--lagoon-deep) underline decoration-current/40 underline-offset-2 transition hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
+              >
+                brownoutba.com
+              </a>
+              .
             </p>
           </div>
           <Link

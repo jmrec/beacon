@@ -1,9 +1,17 @@
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { getUtility } from "../outages/utilities";
+import {
+  BENECO_HOME_URL,
+  BROWNOUTBA_HOME_URL,
+  brownoutbaUrlFor,
+  isBrownoutbaUtility,
+} from "./source-attribution";
 
 const GITHUB_URL = "https://github.com/jmrec/beacon";
 const BADGE =
   "inline-flex items-center border border-white/30 px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium tracking-[0.14em] text-white/85 uppercase";
+const INLINE_LINK =
+  "text-white underline decoration-white/60 underline-offset-2 transition hover:text-[#ffe08a] hover:decoration-[#ffe08a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80";
 const FOOTER_LINK =
   "font-mono text-[10px] font-medium tracking-[0.14em] text-white/85 uppercase underline-offset-4 transition hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80";
 
@@ -13,15 +21,17 @@ export default function Footer() {
   const pathname = useLocation({ select: (l) => l.pathname });
   const isMap = pathname === "/map";
   const isNational = scope === "national" || pathname === "/utilities";
-  const shortName = getUtility(utilityId)?.shortName ?? "BENECO";
+  const utility = getUtility(utilityId);
+  const shortName = utility?.shortName ?? "BENECO";
+  const isBrownoutba = isBrownoutbaUtility(utility);
 
   const utilityLabel =
     utilityId === "beneco" ? (
       <a
-        href="https://www.beneco.com.ph"
+        href={BENECO_HOME_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-white underline decoration-white/60 underline-offset-2 transition hover:text-[#ffe08a] hover:decoration-[#ffe08a]"
+        className={INLINE_LINK}
       >
         {shortName}
       </a>
@@ -29,12 +39,38 @@ export default function Footer() {
       shortName
     );
 
+  const brownoutbaLink = (href: string) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={INLINE_LINK}
+    >
+      brownoutba.com
+    </a>
+  );
+
   const disclaimer = isNational ? (
     <>
-      <span className="sm:hidden">Unofficial · Data may not be real-time.</span>
+      <span className="sm:hidden">
+        Outage data via {brownoutbaLink(BROWNOUTBA_HOME_URL)} · Unofficial.
+      </span>
       <span className="hidden sm:inline">
-        Not affiliated with BetterGov.ph, any utility, or government agency.
+        Outage data via {brownoutbaLink(BROWNOUTBA_HOME_URL)} · Not affiliated
+        with brownoutba.com, BetterGov.ph, any utility, or government agency.
         Outage data may not be real-time or accurate.
+      </span>
+    </>
+  ) : isBrownoutba ? (
+    <>
+      <span className="sm:hidden">
+        Outage data via {brownoutbaLink(brownoutbaUrlFor(utility))} ·
+        Unofficial.
+      </span>
+      <span className="hidden sm:inline">
+        Outage data via {brownoutbaLink(brownoutbaUrlFor(utility))} · Not
+        affiliated with brownoutba.com, BetterGov.ph, or {utilityLabel}. Outage
+        data may not be real-time or accurate.
       </span>
     </>
   ) : (
@@ -74,6 +110,14 @@ export default function Footer() {
           <div className="flex flex-wrap gap-1.5">
             <span className={BADGE}>Open source</span>
             <span className={BADGE}>PSGC via BetterGov</span>
+            <a
+              href={BROWNOUTBA_HOME_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${BADGE} no-underline transition hover:border-white/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80`}
+            >
+              Outage data via brownoutba.com
+            </a>
             <span className={BADGE}>Independent</span>
           </div>
         </div>

@@ -49,6 +49,7 @@ import {
   pushNode,
   type SheetNode,
 } from "./sheet.ts";
+import { brownoutbaUrlFor, isBrownoutbaUtility } from "./source-attribution.ts";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
@@ -326,7 +327,8 @@ export default function AreaSheet({
   const open = nodes.length > 0;
   const isMobile = useIsMobile();
   const { u } = useSearch({ from: "__root__" });
-  const feedersEnabled = getUtility(u)?.capabilities.feeders !== false;
+  const utility = getUtility(u);
+  const feedersEnabled = utility?.capabilities.feeders !== false;
   const homePcode = useHomeAreaPcode();
   const pinned = usePinnedAreas();
   const { fitOnOutageHover, fitOnAreaHover } = useSettings();
@@ -739,6 +741,23 @@ export default function AreaSheet({
                         {outageFocus.kind === "scheduled" ? "Purpose" : "Cause"}
                       </dt>
                       <dd>{detail.purpose.trim()}</dd>
+                    </>
+                  )}
+                  {isBrownoutbaUtility(utility) && (
+                    <>
+                      <dt className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                        Source
+                      </dt>
+                      <dd>
+                        <a
+                          href={brownoutbaUrlFor(utility)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[var(--lagoon-deep)] underline decoration-current/40 underline-offset-2 transition hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
+                        >
+                          brownoutba.com
+                        </a>
+                      </dd>
                     </>
                   )}
                 </dl>
