@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { OutagePeriod } from "#/outages/types.ts";
+import { isValidDateString } from "./outage-range.ts";
 import { DEFAULT_UTILITY_ID, listActiveUtilities } from "./utilities.ts";
 
 export const PERIOD_OPTIONS: { value: OutagePeriod; label: string }[] = [
@@ -14,10 +15,19 @@ export const getPeriodLabel = (period: OutagePeriod): string => {
 };
 
 export const periodSearchSchema = z.object({
-  period: z
-    .enum(["today", "this_week", "last_week"])
-    .default("today")
-    .catch("today"),
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidDateString, "Invalid calendar date")
+    .optional()
+    .catch(undefined),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidDateString, "Invalid calendar date")
+    .optional()
+    .catch(undefined),
+  range: z.literal("all").optional().catch(undefined),
   u: z
     .string()
     .default(DEFAULT_UTILITY_ID)

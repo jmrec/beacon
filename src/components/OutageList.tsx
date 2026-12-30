@@ -284,7 +284,7 @@ function buildColDefs(showFeeder: boolean): ColDef<OutageRow>[] {
 }
 
 export default function OutageList() {
-  const { period, u } = useSearch({ from: "__root__" });
+  const { from, to, range, u } = useSearch({ from: "__root__" });
   const utility = getUtility(u);
   const capabilities = utility?.capabilities;
   const utilityName = utility?.shortName ?? "BENECO";
@@ -299,8 +299,8 @@ export default function OutageList() {
   const gridApiRef = useRef<GridApi | null>(null);
 
   const { data, isLoading, isError } = useQuery<OutageFeed>({
-    queryKey: ["beneco", period, u],
-    queryFn: () => getOutageFeed({ data: { period, utilityId: u } }),
+    queryKey: ["beneco", from, to, range, u],
+    queryFn: () => getOutageFeed({ data: { from, to, range, utilityId: u } }),
   });
 
   const rows = useMemo<OutageRow[]>(() => {

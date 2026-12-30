@@ -7,13 +7,12 @@ import {
 import { cn } from "cn";
 import { Check, ChevronDown, Menu, Settings } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { PERIOD_OPTIONS } from "#/outages/outage-period.ts";
-import type { OutagePeriod } from "#/outages/types.ts";
 import {
   getUtility,
   listActiveUtilities,
   type UtilityConfig,
 } from "#/outages/utilities.ts";
+import { DateRangePickerNav } from "./DateRangePicker.tsx";
 import HomeAreaChip from "./HomeAreaChip.tsx";
 import {
   parseStartPage,
@@ -62,7 +61,7 @@ const NAV = [
 const GITHUB_URL = "https://github.com/jmrec/beacon";
 
 export default function Header() {
-  const { period, u } = useSearch({ from: "__root__" });
+  const { u } = useSearch({ from: "__root__" });
   const utility = getUtility(u);
   const utilities = listActiveUtilities();
   const nav =
@@ -70,10 +69,7 @@ export default function Header() {
       ? NAV.filter((item) => item.to !== "/feeders")
       : NAV;
   const pathname = useLocation({ select: (l) => l.pathname });
-  const navigate = useNavigate();
   const headerRef = useRef<HTMLElement>(null);
-  const setPeriod = (next: OutagePeriod) =>
-    void navigate({ to: ".", search: (prev) => ({ ...prev, period: next }) });
 
   useEffect(() => {
     const el = headerRef.current;
@@ -150,21 +146,10 @@ export default function Header() {
             </div>
           )}
           {pathname !== "/uptime" && (
-            <label className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
-              <span className="hidden whitespace-nowrap xl:inline">Period</span>
-              <select
-                value={period}
-                onChange={(e) => setPeriod(e.target.value as OutagePeriod)}
-                className="h-8 cursor-pointer rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium text-foreground shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-                aria-label="Outage period"
-              >
-                {PERIOD_OPTIONS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--sea-ink-soft)]">
+              <span className="hidden whitespace-nowrap xl:inline">Range</span>
+              <DateRangePickerNav />
+            </div>
           )}
 
           <div className="hidden items-center gap-1.5 xl:flex">

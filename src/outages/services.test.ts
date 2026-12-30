@@ -945,6 +945,148 @@ describe("OutageFeedService", () => {
   });
 });
 
+describe("range queries", () => {
+  let store: InMemoryOutageStore;
+  let overlay: OverlayService;
+  let feedService: OutageFeedService;
+  beforeEach(async () => {
+    store = await seededStore();
+    overlay = new OverlayService({ store, clock });
+    feedService = new OutageFeedService({ store, clock });
+  });
+
+  it("includes notices on the inclusive PHT day boundaries", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 100,
+        state: "restored",
+        startsAt: iso("2026-11-27T15:00:00Z"),
+        endsAt: iso("2026-11-27T15:59:59.999Z"),
+      }),
+      advisory({
+        id: 101,
+        state: "restored",
+        feeder: "CIRCUIT_04",
+        startsAt: iso("2026-11-27T16:00:00Z"),
+        endsAt: iso("2026-11-27T17:00:00Z"),
+      }),
+    ]);
+
+    expect(
+      (
+        await feedService.getFeed({ from: "2026-11-27", to: "2026-11-27" })
+      ).unscheduled.map((o) => o.id),
+    ).toEqual([100]);
+    expect(
+      (
+        await feedService.getFeed({ from: "2026-11-28", to: "2026-11-28" })
+      ).unscheduled.map((o) => o.id),
+    ).toEqual([101]);
+    expect(
+      (await overlay.getOverlay({ from: "2026-11-27", to: "2026-11-27" })).map(
+        (o) => o.outageId,
+      ),
+    ).toEqual([100]);
+    expect(
+      (await overlay.getOverlay({ from: "2026-11-28", to: "2026-11-28" })).map(
+        (o) => o.outageId,
+      ),
+    ).toEqual([101]);
+  });
+
+  it("keeps an open-ended from range open for future scheduled notices", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 102,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: iso("2026-12-10T01:00:00Z"),
+        endsAt: iso("2026-12-10T05:00:00Z"),
+      }),
+    ]);
+
+    expect(
+      (await feedService.getFeed({ from: "2026-11-28" })).scheduled.map(
+        (o) => o.id,
+      ),
+    ).toEqual([102]);
+    expect((await feedService.getFeed("today")).scheduled).toEqual([]);
+    expect(
+      (await overlay.getOverlay({ from: "2026-11-28" })).map((o) => o.key),
+    ).toEqual(["scheduled:102"]);
+    expect(await overlay.getOverlay("today")).toEqual([]);
+  });
+
+  it("keeps an open-ended to range open for past restored notices", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 103,
+        state: "restored",
+        startsAt: iso("2025-01-01T00:00:00Z"),
+        endsAt: iso("2025-01-01T01:00:00Z"),
+      }),
+      advisory({
+        id: 104,
+        state: "restored",
+        feeder: "CIRCUIT_04",
+        startsAt: iso("2026-11-27T15:59:59.999Z"),
+        endsAt: iso("2026-11-27T15:59:59.999Z"),
+      }),
+    ]);
+
+    expect(
+      (await feedService.getFeed({ to: "2026-11-27" })).unscheduled
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual([103, 104]);
+    expect(
+      (await overlay.getOverlay({ to: "2026-11-27" }))
+        .map((o) => o.outageId)
+        .sort(),
+    ).toEqual([103, 104]);
+    expect(
+      (await feedService.getFeed({ to: "2026-11-26" })).unscheduled.map(
+        (o) => o.id,
+      ),
+    ).toEqual([103]);
+  });
+
+  it("includes the whole safe store span for range=all", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 105,
+        state: "restored",
+        startsAt: iso("2020-01-01T00:00:00Z"),
+        endsAt: iso("2020-01-01T01:00:00Z"),
+      }),
+      advisory({
+        id: 106,
+        kind: "scheduled",
+        state: "scheduled",
+        feeder: "CIRCUIT_04",
+        startsAt: iso("2030-01-01T00:00:00Z"),
+        endsAt: iso("2030-01-01T08:00:00Z"),
+      }),
+    ]);
+
+    expect(
+      (await feedService.getFeed({ range: "all" })).unscheduled.map(
+        (o) => o.id,
+      ),
+    ).toEqual([105]);
+    expect(
+      (await feedService.getFeed({ range: "all" })).scheduled.map((o) => o.id),
+    ).toEqual([106]);
+    expect(
+      (await overlay.getOverlay({ range: "all" }))
+        .map((o) => o.outageId)
+        .sort(),
+    ).toEqual([105, 106]);
+    expect((await feedService.getFeed("today")).unscheduled).toEqual([]);
+    expect((await feedService.getFeed("today")).scheduled).toEqual([]);
+  });
+});
+
 describe("utility isolation", () => {
   let store: InMemoryOutageStore;
 

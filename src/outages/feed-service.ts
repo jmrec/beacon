@@ -3,15 +3,10 @@ import type { Clock } from "./adms/types.ts";
 import { advisoryPhase } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { type OutageQuery, querySpan } from "./outage-range.ts";
 import { toIso } from "./outage-time.ts";
-import { periodSpan } from "./periods.ts";
 import type { OutageStore } from "./store/types.ts";
-import type {
-  Outage,
-  OutageFeed,
-  OutagePeriod,
-  OutageStatus,
-} from "./types.ts";
+import type { Outage, OutageFeed, OutageStatus } from "./types.ts";
 
 function statusOf(advisory: Advisory, now: Date): OutageStatus | null {
   if (advisory.state === "withdrawn") return null;
@@ -66,10 +61,10 @@ export class OutageFeedService {
     this.clock = options.clock ?? new SystemClock();
   }
 
-  async getFeed(period: OutagePeriod, utilityId?: string): Promise<OutageFeed> {
+  async getFeed(query: OutageQuery, utilityId?: string): Promise<OutageFeed> {
     const now = this.clock.now();
     const advisories = await this.store.listAdvisories(
-      periodSpan(period, now),
+      querySpan(query, now),
       utilityId,
     );
     const outages = linkTwins(advisories, now)

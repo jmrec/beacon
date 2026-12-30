@@ -3,11 +3,12 @@ import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { rangeLabel } from "#/components/date-range-display.ts";
 import { BROWNOUTBA_HOME_URL } from "#/components/source-attribution.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { getUtilitiesOverview } from "#/outages/outage.functions.ts";
-import { getPeriodLabel } from "#/outages/outage-period.ts";
+import type { RangeSearch } from "#/outages/outage-range.ts";
 import type {
   IslandGroup,
   UtilitiesOverview,
@@ -35,14 +36,15 @@ function matchesQuery(item: UtilityOverviewItem, query: string): boolean {
 }
 
 function UtilitiesPage() {
-  const { period } = useSearch({ from: "__root__" });
+  const { from, to, range } = useSearch({ from: "__root__" });
+  const rangeSearch: RangeSearch = { from, to, range };
   const [query, setQuery] = useState("");
   const [island, setIsland] = useState<"all" | IslandGroup>("all");
   const [withNotices, setWithNotices] = useState(false);
 
   const overview = useQuery<UtilitiesOverview>({
-    queryKey: ["utilities-overview", period],
-    queryFn: () => getUtilitiesOverview({ data: { period } }),
+    queryKey: ["utilities-overview", from, to, range],
+    queryFn: () => getUtilitiesOverview({ data: { from, to, range } }),
     staleTime: 60_000,
   });
 
@@ -75,8 +77,8 @@ function UtilitiesPage() {
             </h1>
             <p className="max-w-[62ch] text-sm text-(--sea-ink-soft) sm:text-base">
               {overview.data
-                ? `Beacon tracks ${overview.data.totals.utilities} electric cooperatives and utilities across the Philippines, with outage notices for ${getPeriodLabel(period)}.`
-                : `Electric cooperatives and utilities Beacon tracks across the Philippines, with outage notices for ${getPeriodLabel(period)}.`}
+                ? `Beacon tracks ${overview.data.totals.utilities} electric cooperatives and utilities across the Philippines, with outage notices for ${rangeLabel(rangeSearch)}.`
+                : `Electric cooperatives and utilities Beacon tracks across the Philippines, with outage notices for ${rangeLabel(rangeSearch)}.`}
             </p>
             <p className="max-w-[62ch] text-xs text-(--sea-ink-soft)">
               Direct utility feeds where available; nationwide outage data via{" "}
@@ -93,7 +95,7 @@ function UtilitiesPage() {
           </div>
           <Link
             to="/map"
-            search={{ scope: "national", period }}
+            search={{ scope: "national", ...rangeSearch }}
             className="inline-flex min-h-10 items-center rounded-none border border-(--line) bg-(--surface-strong) px-3 text-sm font-semibold text-(--sea-ink) no-underline transition hover:bg-(--link-bg-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             View on national map
@@ -205,7 +207,11 @@ function UtilitiesPage() {
               className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
             >
               {filtered.map((item) => (
-                <UtilityCard key={item.id} item={item} period={period} />
+                <UtilityCard
+                  key={item.id}
+                  item={item}
+                  rangeSearch={rangeSearch}
+                />
               ))}
             </ul>
           )}
@@ -242,10 +248,10 @@ function Stat({
 
 function UtilityCard({
   item,
-  period,
+  rangeSearch,
 }: {
   item: UtilityOverviewItem;
-  period: "today" | "this_week" | "last_week";
+  rangeSearch: RangeSearch;
 }) {
   const hasNotices = item.counts.total > 0;
   return (
@@ -256,7 +262,7 @@ function UtilityCard({
             to="/map"
             search={{
               u: item.id,
-              period,
+              ...rangeSearch,
               scope: undefined,
               v: undefined,
               f: undefined,
@@ -300,7 +306,7 @@ function UtilityCard({
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-(--line) pt-3 text-xs font-semibold">
         <Link
           to="/outages"
-          search={{ u: item.id, period, scope: undefined }}
+          search={{ u: item.id, ...rangeSearch, scope: undefined }}
           aria-label={`${item.shortName} outages`}
           className="inline-flex min-h-9 items-center rounded-none px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
         >

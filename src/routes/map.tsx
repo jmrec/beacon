@@ -69,9 +69,8 @@ export const Route = createFileRoute("/map")({
 
 function MapPage() {
   const search = Route.useSearch();
-  const { u } = useSearch({ from: "__root__" });
+  const { from, to, range, u } = useSearch({ from: "__root__" });
   const navigate = useNavigate({ from: Route.fullPath });
-  const { period } = search;
   const isNational = search.scope === "national";
 
   const nodes = useMemo<SheetNode[]>(() => parseNodes(search.v), [search.v]);
@@ -129,11 +128,11 @@ function MapPage() {
   }, [navigate, fitTo]);
 
   const { data } = useQuery<MapData>({
-    queryKey: ["beneco-map", period, u],
+    queryKey: ["beneco-map", from, to, range, u],
     queryFn: async () => {
       const [resolvedAreas, outages] = await Promise.all([
-        getOutageOverlay({ data: { period, utilityId: u } }),
-        getOutageFeed({ data: { period, utilityId: u } }).catch(
+        getOutageOverlay({ data: { from, to, range, utilityId: u } }),
+        getOutageFeed({ data: { from, to, range, utilityId: u } }).catch(
           () => EMPTY_FEED,
         ),
       ]);
@@ -141,14 +140,14 @@ function MapPage() {
     },
     // National mode has its own overview query; do not block on utility data.
     enabled: !isNational,
-    // Keep the previous period's map visible while the new period loads.
+    // Keep the previous range's map visible while the new range loads.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === u ? previous : undefined,
+      previousQuery?.queryKey[4] === u ? previous : undefined,
   });
 
   const nationalOverview = useQuery<UtilitiesOverview>({
-    queryKey: ["utilities-overview", period],
-    queryFn: () => getUtilitiesOverview({ data: { period } }),
+    queryKey: ["utilities-overview", from, to, range],
+    queryFn: () => getUtilitiesOverview({ data: { from, to, range } }),
     enabled: isNational,
     staleTime: 60_000,
   });
@@ -205,7 +204,6 @@ function MapPage() {
         <OutageMap
           resolvedAreas={data?.resolvedAreas ?? []}
           utilityId={u}
-          period={period}
           outages={data?.outages ?? EMPTY_FEED}
           nodes={nodes}
           myArea={currentArea?.pcode ?? null}

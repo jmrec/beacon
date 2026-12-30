@@ -46,7 +46,7 @@ views {
 
   view map-data {
     title "Map data path"
-    description "How the map gets its shading: advisories and pre-computed placements from D1, the Worker's fallback to the code area matcher, the crosswalk to pcodes, pre-sliced R2 geo JSON, and boundary tiles."
+    description "How the map gets its shading: advisories overlapping the selected PHT date range and pre-computed placements from D1, the Worker's fallback to the code area matcher, the crosswalk to pcodes, pre-sliced R2 geo JSON, and boundary tiles."
     include beacon.web.map, beacon.web.areaSheet
     include beacon.server.overlayFn, beacon.server.areaMatcher, beacon.server.crosswalk, beacon.server.feed
     include beacon.d1, geoBundle, benecoPublicApi, boundaryTiles, basemap
@@ -94,12 +94,13 @@ views {
 
   dynamic view read-map {
     title "Open the map"
-    description "The map reads advisories and pre-computed placements from D1, falls back to the code area matcher when a placement is missing or stale, and loads pre-sliced geo JSON from R2."
+    description "The map reads advisories overlapping the selected PHT date range and pre-computed placements from D1, falls back to the code area matcher when a placement is missing or stale, and loads pre-sliced geo JSON from R2."
     variant sequence
 
     user -> beacon.web.map "opens /map"
-    beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })"
-    beacon.server.overlayFn -> beacon.d1 "advisories overlapping the period, advisory_placements, pairs"
+    beacon.web.rangeSelector -> beacon.web.map "selected PHT date range"
+    beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range })"
+    beacon.server.overlayFn -> beacon.d1 "advisories overlapping the date range, advisory_placements, pairs"
     beacon.server.overlayFn <- beacon.d1 "advisories, saved placements, pairs"
     beacon.server.overlayFn -> beacon.server.crosswalk "barangayid to pcode"
     beacon.server.overlayFn -> beacon.d1 "saved AI answers when a placement is missing or stale"
