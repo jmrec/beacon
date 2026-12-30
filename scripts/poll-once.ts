@@ -2,6 +2,7 @@
 // D1 HTTP mode: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_D1_DATABASE_ID + CLOUDFLARE_API_TOKEN
 // Local mode: SQLITE_FILE (defaults to beacon.db with --local)
 import { pathToFileURL } from "node:url";
+import { Cron } from "croner";
 import { env } from "../src/env.ts";
 import { classifyCauses } from "../src/resolver/cause-llm.ts";
 import { llmEnv } from "../src/resolver/env.ts";
@@ -32,9 +33,12 @@ import {
 import { BrownoutbaClient } from "../src/providers/brownoutba/client.ts";
 import { resolutionKey } from "../src/resolver/resolution-key.ts";
 
+export const DEFAULT_SCHEDULE_WINDOW_MS = 5 * 60_000;
+
 export interface PollOnceSummary {
   frozen: boolean;
   utilitiesPolled: number;
+  utilitiesSkipped?: number;
   advisories?: number;
   changed?: number;
   placements?: number;
@@ -43,6 +47,23 @@ export interface PollOnceSummary {
 
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+export function isUtilityDue(
+  schedule: string,
+  now: Date,
+  windowMs = DEFAULT_SCHEDULE_WINDOW_MS,
+): boolean {
+  try {
+    const cron = new Cron(schedule, { timezone: "UTC" });
+    const next = cron.nextRun(new Date(now.getTime() - windowMs));
+    return next !== null && next.getTime() <= now.getTime();
+  } catch (error) {
+    console.warn(
+      `[poll-once] invalid schedule "${schedule}": ${describe(error)}`,
+    );
+    return true;
+  }
+}
 
 function createAreaFallback(
   store: OutageStore,
@@ -209,12 +230,23 @@ export async function runPollOnce(options: {
   utilities?: readonly UtilityConfig[];
   frozen?: boolean;
   now?: Date;
+  respectSchedule?: boolean;
+  scheduleWindowMs?: number;
 }): Promise<PollOnceSummary> {
   if (options.frozen) return { frozen: true, utilitiesPolled: 0 };
 
   const store = options.store;
-  const utilities = options.utilities ?? listActiveUtilities();
+  const allUtilities = options.utilities ?? listActiveUtilities();
   const now = options.now ?? new Date();
+  const respectSchedule = options.respectSchedule ?? true;
+  const scheduleWindowMs =
+    options.scheduleWindowMs ?? DEFAULT_SCHEDULE_WINDOW_MS;
+  const utilities = respectSchedule
+    ? allUtilities.filter((utility) =>
+        isUtilityDue(utility.schedule, now, scheduleWindowMs),
+      )
+    : allUtilities;
+  const utilitiesSkipped = allUtilities.length - utilities.length;
   const clock: Clock = { now: () => now };
 
   await ensureGeoBundleLoaded();
@@ -296,6 +328,7 @@ export async function runPollOnce(options: {
   return {
     frozen: false,
     utilitiesPolled: outcomes.length,
+    utilitiesSkipped,
     advisories: outcomes.reduce(
       (total, outcome) => total + outcome.fetched.length,
       0,
@@ -347,6 +380,7 @@ async function main(): Promise<void> {
     const summary = await runPollOnce({
       store,
       frozen: env.BENECO_FEED_FROZEN,
+      respectSchedule: !process.argv.includes("--force"),
     });
     console.log(JSON.stringify(summary));
   } finally {

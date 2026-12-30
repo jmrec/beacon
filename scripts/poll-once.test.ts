@@ -5,7 +5,7 @@ import { AreaFallback } from "../src/outages/area-fallback.ts";
 import { CauseClassifier } from "../src/outages/cause-classifier.ts";
 import { placementKey } from "../src/outages/store/codec.ts";
 import { InMemoryOutageStore } from "../src/outages/store/memory-store.ts";
-import { runPollOnce } from "./poll-once.ts";
+import { isUtilityDue, runPollOnce } from "./poll-once.ts";
 
 vi.mock("../src/resolver/env.ts", () => ({
   llmEnv: {
@@ -30,6 +30,19 @@ const beneco: UtilityConfig = {
   municipalities: ["1401101000"],
   capabilities: { feeders: true, unscheduled: true },
   schedule: "*/5 * * * *",
+  active: true,
+  provenance: { source: "test", verifiedAt: "2026-01-01" },
+};
+
+const alecoEvery15: UtilityConfig = {
+  id: "aleco",
+  name: "Albay Electric Cooperative",
+  shortName: "ALECO",
+  sourceType: "brownoutba",
+  providerSlug: "aleco",
+  municipalities: ["0500501000"],
+  capabilities: { feeders: false, unscheduled: true },
+  schedule: "*/15 * * * *",
   active: true,
   provenance: { source: "test", verifiedAt: "2026-01-01" },
 };
@@ -183,5 +196,110 @@ describe("runPollOnce", () => {
     });
     expect(second).toMatchObject({ utilitiesPolled: 1, placements: 0 });
     expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("isUtilityDue", () => {
+  it("is due for a 5-minute schedule inside the 5-minute window", () => {
+    expect(
+      isUtilityDue("*/5 * * * *", new Date("2026-11-28T01:01:30Z")),
+    ).toBe(true);
+    expect(
+      isUtilityDue("*/5 * * * *", new Date("2026-11-28T01:05:00Z")),
+    ).toBe(true);
+    expect(
+      isUtilityDue("*/5 * * * *", new Date("2026-11-28T01:04:59Z")),
+    ).toBe(true);
+  });
+
+  it("gates a 15-minute schedule at boundaries and jitter", () => {
+    expect(
+      isUtilityDue("*/15 * * * *", new Date("2026-11-28T01:01:30Z")),
+    ).toBe(true);
+    expect(
+      isUtilityDue("*/15 * * * *", new Date("2026-11-28T01:05:00Z")),
+    ).toBe(false);
+    expect(
+      isUtilityDue("*/15 * * * *", new Date("2026-11-28T01:14:59Z")),
+    ).toBe(false);
+    expect(
+      isUtilityDue("*/15 * * * *", new Date("2026-11-28T01:15:00Z")),
+    ).toBe(true);
+  });
+
+  it("polls with a warning when the cron expression is invalid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(isUtilityDue("bad", new Date("2026-11-28T01:05:00Z"))).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('invalid schedule "bad"'),
+    );
+  });
+});
+
+describe("runPollOnce schedule gating", () => {
+  it("skips a 15-minute utility at :05:00 but still polls a 5-minute one", async () => {
+    vi.spyOn(AreaFallback.prototype, "run").mockResolvedValue({
+      unread: 0,
+      saved: 0,
+      resolved: 0,
+      failed: 0,
+    });
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    const store = new InMemoryOutageStore();
+    const fetchMock = stubFetch();
+
+    const summary = await runPollOnce({
+      store,
+      utilities: [beneco, alecoEvery15],
+      now: new Date("2026-11-28T01:05:00Z"),
+    });
+
+    expect(summary).toMatchObject({
+      frozen: false,
+      utilitiesPolled: 1,
+      utilitiesSkipped: 1,
+    });
+    const urls = fetchMock.mock.calls.map(([input]) =>
+      input instanceof Request ? input.url : String(input),
+    );
+    expect(urls.some((url) => url.includes("wballoutages"))).toBe(true);
+    expect(urls.some((url) => url.includes("brownoutba"))).toBe(false);
+  });
+
+  it("polls both utilities when respectSchedule is false", async () => {
+    vi.spyOn(AreaFallback.prototype, "run").mockResolvedValue({
+      unread: 0,
+      saved: 0,
+      resolved: 0,
+      failed: 0,
+    });
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    const store = new InMemoryOutageStore();
+    const fetchMock = stubFetch();
+
+    const summary = await runPollOnce({
+      store,
+      utilities: [beneco, alecoEvery15],
+      now: new Date("2026-11-28T01:05:00Z"),
+      respectSchedule: false,
+    });
+
+    expect(summary).toMatchObject({
+      frozen: false,
+      utilitiesPolled: 2,
+      utilitiesSkipped: 0,
+    });
+    const urls = fetchMock.mock.calls.map(([input]) =>
+      input instanceof Request ? input.url : String(input),
+    );
+    expect(urls.some((url) => url.includes("brownoutba"))).toBe(true);
   });
 });
