@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BrownoutbaClient, clearBrownoutbaHtmlCache } from "./client.ts";
+import {
+  BROWNOUTBA_USER_AGENT,
+  BrownoutbaClient,
+  clearBrownoutbaHtmlCache,
+} from "./client.ts";
 
 const fixture = readFileSync(
   new URL("./fixtures/advisories.html", import.meta.url),
@@ -281,5 +285,149 @@ describe("BrownoutbaClient", () => {
     const second = await client.fetchAdvisories("today");
     expect(second).toHaveLength(3);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the identifying User-Agent and Accept headers", async () => {
+    let seenHeaders: Headers | undefined;
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/headers-default",
+      fetchImpl: async (_input, init) => {
+        seenHeaders = new Headers(init?.headers);
+        return new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      },
+    });
+    await client.fetchAdvisories("today");
+    expect(BROWNOUTBA_USER_AGENT).toBe(
+      "Beacon/1.0 (+https://beacon.jmrecondo.com)",
+    );
+    expect(seenHeaders?.get("user-agent")).toBe(BROWNOUTBA_USER_AGENT);
+    expect(seenHeaders?.get("accept")).toBe(
+      "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+    );
+  });
+
+  it("allows overriding the User-Agent", async () => {
+    let seenUserAgent: string | null | undefined;
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/headers-custom",
+      userAgent: "CustomAgent/2.0",
+      fetchImpl: async (_input, init) => {
+        seenUserAgent = new Headers(init?.headers).get("user-agent");
+        return new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      },
+    });
+    await client.fetchAdvisories("today");
+    expect(seenUserAgent).toBe("CustomAgent/2.0");
+  });
+
+  it("revalidates stale cached HTML with conditional headers and reuses it on 304", async () => {
+    const url = "https://example.test/revalidate-304";
+    let now = 1_700_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const requests: Headers[] = [];
+    const fetchImpl = vi.fn(async (_input, init) => {
+      const headers = new Headers(init?.headers);
+      requests.push(headers);
+      if (requests.length === 1) {
+        return new Response(fixture, {
+          status: 200,
+          headers: {
+            "content-type": "text/html",
+            etag: '"v1"',
+            "last-modified": "Mon, 01 Dec 2025 00:00:00 GMT",
+          },
+        });
+      }
+      return new Response(null, {
+        status: 304,
+        headers: { etag: '"v2"' },
+      });
+    });
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url,
+      fetchImpl,
+      clock: { now: () => new Date("2026-12-28T00:00:00Z") },
+    });
+
+    const first = await client.fetchAdvisories("today");
+    expect(first).toHaveLength(3);
+
+    now += 2 * 60_000 + 1;
+    const second = await client.fetchAdvisories("today");
+    expect(second).toEqual(first);
+    expect(requests).toHaveLength(2);
+    expect(requests[1].get("if-none-match")).toBe('"v1"');
+    expect(requests[1].get("if-modified-since")).toBe(
+      "Mon, 01 Dec 2025 00:00:00 GMT",
+    );
+
+    const third = await client.fetchAdvisories("today");
+    expect(third).toEqual(first);
+    expect(requests).toHaveLength(2);
+
+    now += 2 * 60_000 + 1;
+    await client.fetchAdvisories("today");
+    expect(requests).toHaveLength(3);
+    expect(requests[2].get("if-none-match")).toBe('"v2"');
+    expect(requests[2].get("if-modified-since")).toBe(
+      "Mon, 01 Dec 2025 00:00:00 GMT",
+    );
+  });
+
+  it("replaces cached HTML on a 200 OK revalidation", async () => {
+    const url = "https://example.test/revalidate-200";
+    let now = 1_700_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const updated = fixture.replace("Daraga", "Legazpi");
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => {
+      calls += 1;
+      return new Response(calls === 1 ? fixture : updated, {
+        status: 200,
+        headers: {
+          "content-type": "text/html",
+          etag: calls === 1 ? '"v1"' : '"v2"',
+        },
+      });
+    });
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url,
+      fetchImpl,
+      clock: { now: () => new Date("2026-12-28T00:00:00Z") },
+    });
+
+    const first = await client.fetchAdvisories("today");
+    expect(first[0].area).toContain("Daraga");
+
+    now += 2 * 60_000 + 1;
+    const second = await client.fetchAdvisories("today");
+    expect(second[0].area).toContain("Legazpi");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws when a 304 arrives with no cached entry", async () => {
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/304-without-cache",
+      fetchImpl: async () => new Response(null, { status: 304 }),
+    });
+    await expect(client.fetchAdvisories("today")).rejects.toThrow(
+      "brownoutba: HTTP 304",
+    );
   });
 });

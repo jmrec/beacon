@@ -392,8 +392,12 @@ model {
           lacks a placement, changes area key/gazetteer version, or has newer
           saved AI resolution. With `LLM_API_KEY` set it runs `AreaFallback`
           and one shared `CauseClassifier`, awaiting both before computing
-          placements. `BENECO_FEED_FROZEN=true` returns
-          `{ frozen: true, utilitiesPolled: 0 }` before any fetch.
+          placements. Polling is gated per utility by its cron `schedule`
+          in UTC: a utility is polled only when a cron occurrence falls in
+          the preceding five-minute window (default `DEFAULT_SCHEDULE_WINDOW_MS`;
+          invalid expressions warn and are still polled), and `--force`
+          bypasses schedule gating for manual runs. `BENECO_FEED_FROZEN=true`
+          returns `{ frozen: true, utilitiesPolled: 0 }` before any fetch.
         '''
       }
 
@@ -433,14 +437,21 @@ model {
         brownoutba = component "brownoutba.com adapter" {
           technology "fetch · cheerio"
           description '''
-            `src/providers/brownoutba`. Fetches the brownoutba.com advisories
-            HTML page through a shared single-flight + 2-minute TTL cache
-            (15s timeout, text/html check, 5 MB cap), filters the utility's
-            provider section by id attribute, and parses up to 200 advisory
-            cards' municipality, barangays, PHT time window and reason into
-            scheduled `Advisory` rows with deterministic ids. Pure parser, no
-            network; the client is an `AdvisorySource` for all active
-            brownoutba utilities.
+            `src/providers/brownoutba`. Fetches `https://brownoutba.com/`
+            through a shared single-flight + 2-minute TTL cache (15s timeout,
+            text/html check, 5 MB cap), sending an identifying `User-Agent`
+            (`Beacon/1.0 (+https://beacon.jmrecondo.com)`) and `Accept` header.
+            When the cached page expires, it keeps the stale HTML and
+            revalidates conditionally with `If-None-Match` /
+            `If-Modified-Since`, reusing the cached HTML and refreshing the TTL
+            on `304 Not Modified` or replacing it on `200 OK`. Extracts both
+            unscheduled/ongoing utility `outages` and scheduled
+            `utilityAdvisories`/`meralcoAdvisories` from the Next.js flight
+            payload (matching each utility by slugified provider name, up to
+            200 rows with deterministic ids), falling back to `<section
+            id="provider-<slug>">` HTML cards if `/advisories` markup is
+            passed. Pure parser, no network; the client is an `AdvisorySource`
+            for all active brownoutba utilities.
           '''
         }
       }
@@ -565,15 +576,16 @@ model {
     '''
   }
 
-  brownoutbaApi = externalSystem "brownoutba.com advisories" {
+  brownoutbaApi = externalSystem "brownoutba.com" {
     #external
     technology "HTTPS/HTML"
     description '''
-      Public advisories page at brownoutba.com/advisories grouped by
-      electric cooperative (`section#provider-<slug>`), with municipality,
-      barangays, PHT time window and reason per card. Used by all active
-      brownoutba utilities (currently 132) through the brownoutba.com adapter's
-      shared single-flight + 2-minute TTL HTML cache.
+      Public tracker at `https://brownoutba.com/` embedding both active
+      unscheduled utility outages (`outages`) and scheduled utility advisories
+      (`utilityAdvisories`, `meralcoAdvisories`), plus `/advisories` cards
+      grouped by electric cooperative (`section#provider-<slug>`). Used by all
+      active brownoutba utilities (currently 132) through the brownoutba.com
+      adapter's shared single-flight + 2-minute TTL HTML cache.
     '''
   }
 

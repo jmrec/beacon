@@ -1,6 +1,10 @@
 import { load } from "cheerio";
 import { parseClockTime } from "../../outages/advisory/time.ts";
-import type { Advisory } from "../../outages/advisory/types.ts";
+import type {
+  Advisory,
+  AdvisoryKind,
+  AdvisoryState,
+} from "../../outages/advisory/types.ts";
 import { PHT_OFFSET_MS } from "../../outages/periods.ts";
 
 export interface BrownoutbaParseOptions {
@@ -27,7 +31,15 @@ const MONTHS: Record<string, number> = {
 const WINDOW_RE =
   /^([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{1,2}:\d{2}\s*[AP]M)\s*[-–—−]\s*([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{1,2}:\d{2}\s*[AP]M)$/i;
 
+const NEXT_FLIGHT_RE = /self\.__next_f\.push\(\[1,"((?:\\.|[^"\\])*)"\]\)/g;
+
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+
+const slugifyProvider = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 const MAX_CARDS = 200;
 const MAX_TEXT_LENGTH = 4000;
@@ -146,7 +158,253 @@ function hashId(input: string): number {
   return positive || 1;
 }
 
-export function parseBrownoutbaHtml(
+function asString(value: unknown): string {
+  return typeof value === "string" ? normalize(value) : "";
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => asString(item)).filter(Boolean);
+}
+
+function parseIsoDate(value: unknown): Date | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function parseIsoWindow(
+  startValue: unknown,
+  endValue: unknown,
+  kind: AdvisoryKind,
+): {
+  startsAt: Date | null;
+  endsAt: Date | null;
+  timesConsistent: boolean;
+} {
+  const startsAt = parseIsoDate(startValue);
+  const hasEnd = typeof endValue === "string" && endValue.trim().length > 0;
+  const endsAt = hasEnd ? parseIsoDate(endValue) : null;
+  if (!startsAt) return INVALID_WINDOW;
+  if (hasEnd && !endsAt) return INVALID_WINDOW;
+  if (kind === "scheduled") {
+    if (!endsAt || endsAt.getTime() <= startsAt.getTime()) {
+      return INVALID_WINDOW;
+    }
+    return { startsAt, endsAt, timesConsistent: true };
+  }
+  if (endsAt && endsAt.getTime() <= startsAt.getTime()) {
+    return INVALID_WINDOW;
+  }
+  return { startsAt, endsAt, timesConsistent: true };
+}
+
+function classifyOutageType(rawType: string): {
+  kind: AdvisoryKind;
+  state: AdvisoryState;
+} {
+  const lower = rawType.toLowerCase();
+  if (lower === "scheduled") {
+    return { kind: "scheduled", state: "scheduled" };
+  }
+  if (lower === "cancelled" || lower === "canceled") {
+    return { kind: "scheduled", state: "cancelled" };
+  }
+  if (lower === "restored" || lower === "resolved") {
+    return { kind: "unscheduled", state: "restored" };
+  }
+  return { kind: "unscheduled", state: "ongoing" };
+}
+
+function extractNextFlightPayload(html: string): string {
+  const chunks: string[] = [];
+  for (const match of html.matchAll(NEXT_FLIGHT_RE)) {
+    try {
+      chunks.push(JSON.parse(`"${match[1]}"`));
+    } catch {
+      // Ignore malformed flight chunks.
+    }
+  }
+  return chunks.join("");
+}
+
+function extractJsonArray(payload: string, key: string): unknown[] | null {
+  const marker = `"${key}":[`;
+  let searchFrom = 0;
+  while (searchFrom < payload.length) {
+    const markerIndex = payload.indexOf(marker, searchFrom);
+    if (markerIndex === -1) return null;
+    const start = markerIndex + marker.length - 1;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let index = start; index < payload.length; index++) {
+      const ch = payload[index];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === "[") {
+        depth += 1;
+      } else if (ch === "]") {
+        depth -= 1;
+        if (depth === 0) {
+          end = index + 1;
+          break;
+        }
+      }
+    }
+    if (end !== -1) {
+      try {
+        const parsed: unknown = JSON.parse(payload.slice(start, end));
+        if (Array.isArray(parsed)) return parsed;
+      } catch {
+        // Continue searching in case an earlier substring was inside prose.
+      }
+    }
+    searchFrom = start + 1;
+  }
+  return null;
+}
+
+function parseOutageRecord(
+  item: Record<string, unknown>,
+  options: BrownoutbaParseOptions,
+): Advisory | null {
+  const provider = asString(item.provider) || asString(item.source);
+  if (!provider || slugifyProvider(provider) !== options.providerSlug) {
+    return null;
+  }
+  const city = asString(item.city) || asString(item.municipality);
+  const barangays = asStringArray(item.barangays);
+  const barangay = asString(item.barangay);
+  const barangayText = barangays.length > 0 ? barangays.join(", ") : barangay;
+  const area =
+    city && barangayText ? `${city}: ${barangayText}` : city || barangayText;
+  if (!area) return null;
+
+  const { kind, state } = classifyOutageType(asString(item.type));
+  const window = parseIsoWindow(item.startTime, item.endTime, kind);
+  const rawId = asString(item.id) || asString(item.externalId);
+  const idSeed = rawId
+    ? `${options.utilityId}|${kind}|${rawId}`
+    : `${options.utilityId}|${kind}|${area}|${asString(item.startTime)}`;
+
+  return {
+    id: hashId(idSeed),
+    kind,
+    state,
+    utilityId: options.utilityId,
+    feederRaw: "",
+    feeder: null,
+    area: area.slice(0, MAX_TEXT_LENGTH),
+    reason: asString(item.reason).slice(0, MAX_TEXT_LENGTH),
+    consumers: null,
+    startsAt: window.startsAt,
+    endsAt: window.endsAt,
+    timesConsistent: window.timesConsistent,
+  };
+}
+
+function parseScheduledRecord(
+  item: Record<string, unknown>,
+  options: BrownoutbaParseOptions,
+  implicitSlug?: string,
+): Advisory | null {
+  const source = asString(item.source) || asString(item.provider);
+  const slug = source ? slugifyProvider(source) : implicitSlug;
+  if (!slug || slug !== options.providerSlug) return null;
+
+  const city = asString(item.city) || asString(item.municipality);
+  const barangays = asStringArray(item.barangays);
+  const barangay = asString(item.barangay);
+  const barangayText = barangays.length > 0 ? barangays.join(", ") : barangay;
+  const area =
+    city && barangayText ? `${city}: ${barangayText}` : city || barangayText;
+  if (!area) return null;
+
+  const window = parseIsoWindow(item.startTime, item.endTime, "scheduled");
+  const rawId = asString(item.id) || asString(item.externalId);
+  const idSeed = rawId
+    ? `${options.utilityId}|scheduled|${rawId}`
+    : `${options.utilityId}|scheduled|${area}|${asString(item.startTime)}`;
+
+  return {
+    id: hashId(idSeed),
+    kind: "scheduled",
+    state: "scheduled",
+    utilityId: options.utilityId,
+    feederRaw: "",
+    feeder: null,
+    area: area.slice(0, MAX_TEXT_LENGTH),
+    reason: asString(item.reason).slice(0, MAX_TEXT_LENGTH),
+    consumers: null,
+    startsAt: window.startsAt,
+    endsAt: window.endsAt,
+    timesConsistent: window.timesConsistent,
+  };
+}
+
+function parseNextFlightAdvisories(
+  html: string,
+  options: BrownoutbaParseOptions,
+): Advisory[] | null {
+  const payload = extractNextFlightPayload(html);
+  if (!payload) return null;
+
+  const outages = extractJsonArray(payload, "outages");
+  const utilityAdvisories = extractJsonArray(payload, "utilityAdvisories");
+  const meralcoAdvisories = extractJsonArray(payload, "meralcoAdvisories");
+  if (!outages && !utilityAdvisories && !meralcoAdvisories) return null;
+
+  const advisories: Advisory[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (advisory: Advisory | null) => {
+    if (!advisory || advisories.length >= MAX_CARDS) return;
+    const key = `${advisory.kind}:${advisory.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    advisories.push(advisory);
+  };
+
+  for (const item of outages ?? []) {
+    if (item && typeof item === "object") {
+      pushUnique(parseOutageRecord(item as Record<string, unknown>, options));
+    }
+  }
+  for (const item of utilityAdvisories ?? []) {
+    if (item && typeof item === "object") {
+      pushUnique(
+        parseScheduledRecord(item as Record<string, unknown>, options),
+      );
+    }
+  }
+  if (options.providerSlug === "meralco") {
+    for (const item of meralcoAdvisories ?? []) {
+      if (item && typeof item === "object") {
+        pushUnique(
+          parseScheduledRecord(
+            item as Record<string, unknown>,
+            options,
+            "meralco",
+          ),
+        );
+      }
+    }
+  }
+  return advisories;
+}
+
+function parseAdvisoryCardsHtml(
   html: string,
   options: BrownoutbaParseOptions,
 ): Advisory[] {
@@ -220,4 +478,13 @@ export function parseBrownoutbaHtml(
   });
 
   return advisories;
+}
+
+export function parseBrownoutbaHtml(
+  html: string,
+  options: BrownoutbaParseOptions,
+): Advisory[] {
+  const fromFlight = parseNextFlightAdvisories(html, options);
+  if (fromFlight !== null) return fromFlight;
+  return parseAdvisoryCardsHtml(html, options);
 }

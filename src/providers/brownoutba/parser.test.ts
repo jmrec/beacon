@@ -171,4 +171,174 @@ describe("parseBrownoutbaHtml", () => {
     });
     expect(advisories).toHaveLength(200);
   });
+
+  describe("Next.js flight payload (homepage)", () => {
+    const buildHomeHtml = (payload: Record<string, unknown>) => {
+      const escaped = JSON.stringify(JSON.stringify(payload));
+      return `<html><body><script>self.__next_f.push([1,${escaped}])</script></body></html>`;
+    };
+
+    it("parses both unscheduled outages and scheduled utilityAdvisories for the same utility", () => {
+      const html = buildHomeHtml({
+        outages: [
+          {
+            id: "220caffb-d291-4c80-8ef4-d33f852cf53f",
+            type: "ongoing",
+            startTime: "2026-12-30T11:36:56.000Z",
+            endTime: "2026-12-30T15:36:56.000Z",
+            reason: "fault",
+            source: "ZANECO",
+            provider: "ZANECO",
+            barangay: "Poblacion",
+            city: "Sibutad",
+          },
+          {
+            id: "open-end-outage",
+            type: "ongoing",
+            startTime: "2026-12-30T12:00:00.000Z",
+            endTime: null,
+            reason: "line trip",
+            provider: "ZANECO",
+            barangay: "Tapican",
+            city: "Liloy",
+          },
+          {
+            id: "restored-outage",
+            type: "restored",
+            startTime: "2026-12-30T08:00:00.000Z",
+            endTime: "2026-12-30T09:30:00.000Z",
+            reason: "transformer repair",
+            provider: "ZANECO",
+            city: "Dipolog",
+          },
+        ],
+        utilityAdvisories: [
+          {
+            id: "ad8734b8-fe1c-4e0e-ab57-f9151e0e45c5",
+            source: "ZANECO",
+            city: "Liloy",
+            barangays: ["Tapican", "Baybay (Pob.)"],
+            startTime: "2026-12-31T01:00:00.000Z",
+            endTime: "2026-12-31T04:00:00.000Z",
+            affectedAreas: "ADVISORY [with brackets] and ] unmatched bracket",
+            reason: "maintenance",
+          },
+          {
+            id: "dagupan-1",
+            source: "Dagupan Electric",
+            city: "Santa Barbara",
+            barangays: ["Balingueo"],
+            startTime: "2026-01-04T01:00:00.000Z",
+            endTime: "2026-01-04T08:00:00.000Z",
+            reason: "maintenance",
+          },
+        ],
+        meralcoAdvisories: [
+          {
+            id: "meralco-1",
+            city: "Quezon City",
+            barangays: ["Bagong Silangan"],
+            startTime: "2026-12-31T00:00:00.000Z",
+            endTime: "2026-12-31T05:00:00.000Z",
+            reason: "line reconstruction",
+          },
+        ],
+      });
+
+      const zaneco = parseBrownoutbaHtml(html, {
+        providerSlug: "zaneco",
+        utilityId: "zaneco",
+        now: NOW,
+      });
+      expect(zaneco).toHaveLength(4);
+      expect(zaneco[0]).toMatchObject({
+        kind: "unscheduled",
+        state: "ongoing",
+        utilityId: "zaneco",
+        area: "Sibutad: Poblacion",
+        reason: "fault",
+        timesConsistent: true,
+      });
+      expect(zaneco[0].startsAt?.toISOString()).toBe(
+        "2026-12-30T11:36:56.000Z",
+      );
+      expect(zaneco[0].endsAt?.toISOString()).toBe("2026-12-30T15:36:56.000Z");
+
+      expect(zaneco[1]).toMatchObject({
+        kind: "unscheduled",
+        state: "ongoing",
+        area: "Liloy: Tapican",
+        endsAt: null,
+        timesConsistent: true,
+      });
+
+      expect(zaneco[2]).toMatchObject({
+        kind: "unscheduled",
+        state: "restored",
+        area: "Dipolog",
+        reason: "transformer repair",
+        timesConsistent: true,
+      });
+
+      expect(zaneco[3]).toMatchObject({
+        kind: "scheduled",
+        state: "scheduled",
+        area: "Liloy: Tapican, Baybay (Pob.)",
+        reason: "maintenance",
+        timesConsistent: true,
+      });
+
+      const dagupan = parseBrownoutbaHtml(html, {
+        providerSlug: "dagupan-electric",
+        utilityId: "dagupan-electric",
+        now: NOW,
+      });
+      expect(dagupan).toHaveLength(1);
+      expect(dagupan[0]).toMatchObject({
+        kind: "scheduled",
+        area: "Santa Barbara: Balingueo",
+      });
+
+      const meralco = parseBrownoutbaHtml(html, {
+        providerSlug: "meralco",
+        utilityId: "meralco",
+        now: NOW,
+      });
+      expect(meralco).toHaveLength(1);
+      expect(meralco[0]).toMatchObject({
+        kind: "scheduled",
+        area: "Quezon City: Bagong Silangan",
+        reason: "line reconstruction",
+      });
+    });
+
+    it("handles escaped quotes and brackets inside strings without truncating JSON", () => {
+      const html = buildHomeHtml({
+        outages: [
+          {
+            id: "quote-test",
+            type: "ongoing",
+            startTime: "2026-12-30T11:00:00.000Z",
+            endTime: null,
+            reason: 'Emergency "line" repair [Phase 1]',
+            provider: "ZANECO",
+            city: "Dipolog",
+            barangay: "Central",
+          },
+        ],
+        utilityAdvisories: [],
+        meralcoAdvisories: [],
+      });
+      const [outage] = parseBrownoutbaHtml(html, {
+        providerSlug: "zaneco",
+        utilityId: "zaneco",
+        now: NOW,
+      });
+      expect(outage).toMatchObject({
+        kind: "unscheduled",
+        state: "ongoing",
+        reason: 'Emergency "line" repair [Phase 1]',
+      });
+    });
+  });
 });

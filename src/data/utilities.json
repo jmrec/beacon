@@ -60,7 +60,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -114,7 +114,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -145,7 +145,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -182,7 +182,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -207,7 +207,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -235,7 +235,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -378,7 +378,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -410,7 +410,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -457,7 +457,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -487,7 +487,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -513,7 +513,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -545,7 +545,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -589,7 +589,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -615,7 +615,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -642,7 +642,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -684,7 +684,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -711,7 +711,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -730,7 +730,7 @@
     "municipalities": ["0330100000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -769,7 +769,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -801,7 +801,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -836,7 +836,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -870,7 +870,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -900,7 +900,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -919,7 +919,7 @@
     "municipalities": ["0702209000", "0702228000", "0702244000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -938,7 +938,7 @@
     "municipalities": ["1705902000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -970,7 +970,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -996,7 +996,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1028,7 +1028,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1066,7 +1066,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1093,7 +1093,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1112,7 +1112,7 @@
     "municipalities": ["1705307000", "1705309000", "1705313000", "1705322000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1158,7 +1158,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1199,7 +1199,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1228,7 +1228,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1260,7 +1260,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1300,7 +1300,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1325,7 +1325,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1356,7 +1356,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1375,7 +1375,7 @@
     "municipalities": ["1907003000", "1907008000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1405,7 +1405,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1432,7 +1432,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1461,7 +1461,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1499,7 +1499,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1532,7 +1532,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1557,7 +1557,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1576,7 +1576,7 @@
     "municipalities": ["0702236000", "0702238000", "0702242000", "0702253000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1611,7 +1611,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1630,7 +1630,7 @@
     "municipalities": ["1004324000", "1004326000", "1030500000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1649,7 +1649,7 @@
     "municipalities": ["1705905000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1681,7 +1681,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1706,7 +1706,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1741,7 +1741,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1768,7 +1768,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1797,7 +1797,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1828,7 +1828,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1861,7 +1861,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1904,7 +1904,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1937,7 +1937,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1968,7 +1968,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -1987,7 +1987,7 @@
     "municipalities": ["0401010000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2018,7 +2018,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2053,7 +2053,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2088,7 +2088,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2121,7 +2121,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2140,7 +2140,7 @@
     "municipalities": ["1030900000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2183,7 +2183,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2217,7 +2217,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2258,7 +2258,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2287,7 +2287,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2324,7 +2324,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2382,7 +2382,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2401,7 +2401,7 @@
     "municipalities": ["0803705000", "0803739000", "0831600000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2430,7 +2430,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2456,7 +2456,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2475,7 +2475,7 @@
     "municipalities": ["1705103000", "1705104000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2517,7 +2517,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2562,7 +2562,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2588,7 +2588,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2624,7 +2624,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2643,7 +2643,7 @@
     "municipalities": ["0702220000", "0731100000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2662,7 +2662,7 @@
     "municipalities": ["0807807000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2690,7 +2690,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2718,7 +2718,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2748,7 +2748,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2778,7 +2778,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2811,7 +2811,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2836,7 +2836,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2864,7 +2864,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2894,7 +2894,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2919,7 +2919,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2956,7 +2956,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -2985,7 +2985,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3017,7 +3017,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3047,7 +3047,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3081,7 +3081,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3115,7 +3115,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3144,7 +3144,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3179,7 +3179,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3218,7 +3218,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3247,7 +3247,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3284,7 +3284,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3310,7 +3310,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3336,7 +3336,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3362,7 +3362,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3381,7 +3381,7 @@
     "municipalities": ["1705903000", "1705908000", "1705910000", "1705913000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3400,7 +3400,7 @@
     "municipalities": ["0304926000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3430,7 +3430,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3466,7 +3466,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3485,7 +3485,7 @@
     "municipalities": ["0305416000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3514,7 +3514,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3533,7 +3533,7 @@
     "municipalities": ["1906612000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3563,7 +3563,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3593,7 +3593,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3632,7 +3632,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3660,7 +3660,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3687,7 +3687,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3722,7 +3722,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3749,7 +3749,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3781,7 +3781,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3806,7 +3806,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3840,7 +3840,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3876,7 +3876,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3901,7 +3901,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3930,7 +3930,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3960,7 +3960,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3979,7 +3979,7 @@
     "municipalities": ["0504104000", "0504114000", "0504118000", "0504119000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -3998,7 +3998,7 @@
     "municipalities": ["0931700000"],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -4024,7 +4024,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -4050,7 +4050,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -4094,7 +4094,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -4137,7 +4137,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,
@@ -4177,7 +4177,7 @@
     ],
     "capabilities": {
       "feeders": false,
-      "unscheduled": false
+      "unscheduled": true
     },
     "schedule": "*/15 * * * *",
     "active": true,

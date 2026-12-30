@@ -4,13 +4,18 @@ import type { Advisory, AdvisorySource } from "../../outages/advisory/types.ts";
 import type { OutagePeriod } from "../../outages/types.ts";
 import { parseBrownoutbaHtml } from "./parser.ts";
 
-export const BROWNOUTBA_DEFAULT_URL = "https://brownoutba.com/advisories";
+export const BROWNOUTBA_DEFAULT_URL = "https://brownoutba.com/";
+export const BROWNOUTBA_USER_AGENT =
+  "Beacon/1.0 (+https://beacon.jmrecondo.com)";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const HTML_CACHE_TTL_MS = 2 * 60_000;
 
-const htmlCache = new Map<string, { html: string; at: number }>();
+const htmlCache = new Map<
+  string,
+  { html: string; at: number; etag?: string; lastModified?: string }
+>();
 const htmlInFlight = new Map<
   string,
   { promise: Promise<string>; controller: AbortController }
@@ -26,14 +31,16 @@ export function clearBrownoutbaHtmlCache(): void {
   htmlInFlight.clear();
 }
 
-function getSharedHtml(url: string, fetchImpl: typeof fetch): Promise<string> {
+function getSharedHtml(
+  url: string,
+  fetchImpl: typeof fetch,
+  userAgent: string,
+): Promise<string> {
   const cached = htmlCache.get(url);
-  if (cached) {
-    if (Date.now() - cached.at < HTML_CACHE_TTL_MS) {
-      return Promise.resolve(cached.html);
-    }
-    htmlCache.delete(url);
+  if (cached && Date.now() - cached.at < HTML_CACHE_TTL_MS) {
+    return Promise.resolve(cached.html);
   }
+  const stale = cached;
   const pending = htmlInFlight.get(url);
   if (pending) return pending.promise;
 
@@ -46,7 +53,24 @@ function getSharedHtml(url: string, fetchImpl: typeof fetch): Promise<string> {
   task.promise = (async () => {
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const requestSignal = AbortSignal.any([controller.signal, timeout]);
-    const response = await fetchImpl(url, { signal: requestSignal });
+    const headers: Record<string, string> = {
+      "user-agent": userAgent,
+      accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+    };
+    if (stale?.etag) headers["if-none-match"] = stale.etag;
+    if (stale?.lastModified) {
+      headers["if-modified-since"] = stale.lastModified;
+    }
+    const response = await fetchImpl(url, { signal: requestSignal, headers });
+    if (response.status === 304 && stale) {
+      stale.at = Date.now();
+      const etag = response.headers.get("etag");
+      if (etag) stale.etag = etag;
+      const lastModified = response.headers.get("last-modified");
+      if (lastModified) stale.lastModified = lastModified;
+      if (generation === cacheGeneration) htmlCache.set(url, stale);
+      return stale.html;
+    }
     if (!response.ok) {
       throw new Error(`brownoutba: HTTP ${response.status}`);
     }
@@ -71,7 +95,12 @@ function getSharedHtml(url: string, fetchImpl: typeof fetch): Promise<string> {
       );
     }
     if (generation === cacheGeneration) {
-      htmlCache.set(url, { html, at: Date.now() });
+      htmlCache.set(url, {
+        html,
+        at: Date.now(),
+        etag: response.headers.get("etag") ?? undefined,
+        lastModified: response.headers.get("last-modified") ?? undefined,
+      });
     }
     return html;
   })().finally(() => {
@@ -91,10 +120,11 @@ function abortReason(signal: AbortSignal): unknown {
 async function fetchSharedHtml(
   url: string,
   fetchImpl: typeof fetch,
+  userAgent: string,
   signal?: AbortSignal,
 ): Promise<string> {
   if (signal?.aborted) throw abortReason(signal);
-  const shared = getSharedHtml(url, fetchImpl);
+  const shared = getSharedHtml(url, fetchImpl, userAgent);
   if (!signal) return shared;
   let onAbort: (() => void) | undefined;
   try {
@@ -115,6 +145,7 @@ export interface BrownoutbaClientOptions {
   providerSlug: string;
   utilityId: string;
   url?: string;
+  userAgent?: string;
   fetchImpl?: typeof fetch;
   clock?: Clock;
 }
@@ -123,6 +154,7 @@ export class BrownoutbaClient implements AdvisorySource {
   private readonly providerSlug: string;
   private readonly utilityId: string;
   private readonly url: string;
+  private readonly userAgent: string;
   private readonly fetchImpl: typeof fetch;
   private readonly clock: Clock;
 
@@ -130,6 +162,7 @@ export class BrownoutbaClient implements AdvisorySource {
     this.providerSlug = options.providerSlug;
     this.utilityId = options.utilityId;
     this.url = options.url ?? BROWNOUTBA_DEFAULT_URL;
+    this.userAgent = options.userAgent ?? BROWNOUTBA_USER_AGENT;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.clock = options.clock ?? new SystemClock();
   }
@@ -138,7 +171,12 @@ export class BrownoutbaClient implements AdvisorySource {
     _period: OutagePeriod,
     signal?: AbortSignal,
   ): Promise<Advisory[]> {
-    const html = await fetchSharedHtml(this.url, this.fetchImpl, signal);
+    const html = await fetchSharedHtml(
+      this.url,
+      this.fetchImpl,
+      this.userAgent,
+      signal,
+    );
     return parseBrownoutbaHtml(html, {
       providerSlug: this.providerSlug,
       utilityId: this.utilityId,
