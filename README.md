@@ -2,21 +2,27 @@
 
 > Disclaimer
 >
-> Beacon is not affiliated with BENECO or the University of the Cordilleras.
+> Beacon is an independent, non-commercial personal project. It is not affiliated with, endorsed by, or sponsored by any electric cooperative or distribution utility (including BENECO), [brownoutba.com](https://brownoutba.com/), [BetterGov.ph](https://bettergov.ph/), or the University of the Cordilleras.
 
 ## Overview
 
 Beacon was the name of my group's capstone project at the University of the Cordilleras. For that project, BENECO (Benguet Electric Cooperative) was our industry partner. Benguet's electrical grid, including Baguio City, is managed by BENECO. In interviews with the cooperative, they mentioned that one of the gaps in their systems is on the customer-facing side — the public can't easily see what an outage means for their area.
 
-The site is my own version of that idea, rebuilt as a solo project to **make BENECO's outage data more accessible and easier to understand**. The name carried over — Beacon is just derived from BENECO.
+The site is my solo rebuild of that idea, expanded from Benguet to **133 electric cooperatives and distribution utilities across the Philippines** to **make power outage data more accessible and easier to understand**. The name carried over — Beacon is derived from BENECO.
 
 ## How it works
 
 Every outage on the site goes through three steps:
 
-1. **Collect** — the Worker's Cron Trigger (`*/5 * * * *`) dispatches GitHub Actions `poll.yml`, which runs `pnpm poll:once` on Node 24. It fetches BENECO's unscheduled and scheduled advisories for this week and last week (and the brownoutba.com page for other active utilities) and keeps them in Cloudflare D1. History is never deleted, so the uptime page can look back over months.
-2. **Resolve** — turn each advisory's written area into barangays. Code reads it first, using a list of BENECO's barangays and known place names. Only the names code can't read go to an AI model, and its answer is checked: the barangay must exist, be in the named municipality, be on the advisory's feeder, and be named in the text. Anything that fails is kept as `unresolved`. If nothing can be read, every barangay on the advisory's feeder is shown, marked approximate. The poller saves the result as a pre-computed placement in D1.
-3. **Display** — the Cloudflare Worker at `https://beacon.jmrecondo.com` reads the pre-computed placements (falling back to live placement when one is missing or stale), shades the affected barangays, municipalities, and provinces on the map, and lists the same outages by status: `ongoing`, `scheduled`, `cancelled`, and `restored`. Areas placed by AI are labelled "AI-matched".
+1. **Collect** — the Worker's Cron Trigger (`*/5 * * * *`) dispatches GitHub Actions `poll.yml`, which runs `pnpm poll:once` on Node 24. Each utility is gated by its cron `schedule` in `src/data/utilities.json`: BENECO's direct ADMS feed (`this_week` and `last_week` unscheduled and scheduled advisories) polls every 5 minutes, while the 132 nationwide utilities backed by [brownoutba.com](https://brownoutba.com/) poll every 15 minutes through a single shared fetch of `https://brownoutba.com/` (identifying `User-Agent`, conditional `ETag`/`Last-Modified` revalidation) covering both unscheduled outages and scheduled advisories. History is never deleted, so the uptime and analytics pages can look back over months.
+2. **Resolve** — turn each advisory's written area into 10-digit PSGC barangays using a national gazetteer (PSA / BetterGov `Q2_2024` PSGC) and utility-specific mappings/aliases where available. Code reads it first; where AI fallback is enabled, only the names code can't read go to an AI model, and its answer is checked: the barangay must exist, be in the named municipality, match the advisory's feeder when known, and be named in the text. Anything that fails is kept as `unresolved`. If nothing can be read for a feeder-mapped utility, every barangay on the advisory's feeder is shown, marked approximate. The poller saves the result as a pre-computed placement in D1.
+3. **Display** — the Cloudflare Worker at `https://beacon.jmrecondo.com` reads the pre-computed placements (falling back to live placement when one is missing or stale), shades the affected barangays, municipalities, and provinces on the map, lists outages by status (`ongoing`, `scheduled`, `cancelled`, and `restored`), and exposes read-only JSON endpoints under `/api/v1`. Areas placed by AI are labelled "AI-matched".
+
+## Data sources
+
+- **Outage data:** Direct utility feeds where available (such as BENECO ADMS), and [brownoutba.com](https://brownoutba.com/) for unscheduled and scheduled outage data nationwide.
+- **Administrative codes & boundaries:** PSA / [BetterGov](https://statistics.bettergov.ph/) `Q2_2024` PSGC and NAMRIA/OCHA administrative boundaries.
+- **Basemap:** [OpenFreeMap](https://openfreemap.org/) / OpenStreetMap contributors.
 
 ## Architecture
 
@@ -58,7 +64,8 @@ pnpm poll:once
 For a local SQLite copy instead (used by CLI/eval scripts, not the Worker):
 
 ```sh
-SQLITE_FILE=beacon.db pnpm poll:once --local
+SQLITE_FILE=beacon.db pnpm poll:once --local          # respects per-utility cron schedules
+SQLITE_FILE=beacon.db pnpm poll:once --local --force  # polls every active utility immediately
 ```
 
 ### Mock data
@@ -364,3 +371,8 @@ The resolver's output: each barangay gets a scope (whole vs. included areas) and
   ]
 }
 ```
+
+## License
+
+Beacon's source code is licensed under the [MIT License](LICENSE). Third-party outage feeds, geographic datasets, and utility trademarks remain under their own licenses and terms — see [NOTICE](NOTICE) for full attributions (`brownoutba.com` CC BY 4.0, BENECO ADMS, PSA / BetterGov PSGC & NAMRIA/OCHA boundaries, and OpenFreeMap / OpenStreetMap ODbL 1.0).
+

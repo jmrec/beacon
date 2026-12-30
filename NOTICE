@@ -1,0 +1,50 @@
+Beacon
+Copyright (c) 2026 Juan Miguel Recondo
+
+Beacon's source code is licensed under the MIT License (see LICENSE).
+The MIT License applies to the software in this repository only; it does not
+grant rights to third-party outage data, geographic datasets, or trademarks
+referenced or displayed by the application.
+
+Third-Party Data Sources and Attributions
+-----------------------------------------
+
+1. brownoutba.com
+   Source: https://brownoutba.com/
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+   Notes: Nationwide unscheduled and scheduled utility outage data for
+          non-BENECO utilities is sourced from brownoutba.com. Beacon
+          transforms and adapts these records by mapping affected areas to
+          10-digit PSGC barangays and aggregating historical uptime metrics.
+          Beacon is not affiliated with or endorsed by brownoutba.com.
+
+2. Benguet Electric Cooperative (BENECO)
+   Source: https://www.beneco.com.ph / https://api.beneco.com.ph/
+   Notes: Public outage advisories and barangay-feeder mappings for Benguet
+          and Baguio City are fetched from BENECO's public ADMS endpoints for
+          non-commercial informational display. All rights remain with BENECO.
+          Beacon is not affiliated with, endorsed by, or sponsored by BENECO.
+
+3. Philippine Standard Geographic Code (PSGC) & Administrative Boundaries
+   Sources:
+   - Philippine Statistics Authority (PSA) / BetterGov.ph (Q2_2024 PSGC)
+     https://statistics.bettergov.ph/
+   - NAMRIA / UN OCHA Common Operational Datasets (COD-AB)
+   Notes: Repository files (including src/data/utilities.json,
+          src/data/geo-test-fixture.json, and crosswalk fixtures) and runtime
+          geo bundles reference administrative codes and boundaries derived
+          from these datasets, which remain subject to their respective terms.
+          Beacon is not affiliated with BetterGov.ph, PSA, NAMRIA, or OCHA.
+
+4. Basemap Tiles
+   Source: OpenFreeMap (https://openfreemap.org/) / OpenStreetMap contributors
+   License: Open Data Commons Open Database License (ODbL) 1.0
+            https://opendatacommons.org/licenses/odbl/
+
+Trademarks
+----------
+All electric cooperative and distribution utility names and acronyms (including
+BENECO, MERALCO, VECO, and others listed in src/data/utilities.json) are
+trademarks or service marks of their respective owners and are used strictly
+for identification.
