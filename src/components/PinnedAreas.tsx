@@ -1,33 +1,47 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { Link, useHydrated, useSearch } from "@tanstack/react-router";
+import { cn } from "cn";
 import { MapPin, PinOff, Plus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import HomeAreaDialog from "#/components/HomeAreaDialog.tsx";
 import {
+  areaUtilityIds,
   type HomeArea,
-  isAreaForUtility,
   MAX_PINNED_AREAS,
   pinArea,
+  preferredUtilityForArea,
   readPinnedAreas,
   unpinArea,
   useHomeAreaPcode,
   usePinnedAreas,
 } from "#/components/home-area.ts";
 import { areaLevelOf, type SheetNode } from "#/components/sheet.ts";
-import { areaStatus, WINDOW_TEXT } from "#/components/summary.ts";
+import {
+  areaStatus,
+  areaStatusText,
+  areaSubline,
+  combineAreaStatus,
+  pickUptimeReport,
+  WINDOW_TEXT,
+} from "#/components/summary.ts";
 import { Button } from "#/components/ui/button.tsx";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+} from "#/components/ui/empty.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
-import { useUtilityGeo } from "#/components/use-utility-geo.ts";
 import {
   getBarangayUptime,
   getOutageOverlay,
+  getUtilityGeo,
 } from "#/outages/outage.functions.ts";
 import type { UptimeWindow } from "#/outages/uptime.ts";
 import { uptimeLabel } from "#/outages/uptime-format.ts";
-import { getUtility } from "#/outages/utilities";
+import { getUtility } from "#/outages/utilities.ts";
 
 const LINK =
-  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]";
+  "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-(--ed-red) hover:underline";
 
 function mapLink(area: HomeArea): string {
   const node: SheetNode = { kind: "area", ...area };
@@ -36,12 +50,7 @@ function mapLink(area: HomeArea): string {
 
 export default function PinnedAreas({ window }: { window: UptimeWindow }) {
   const hydrated = useHydrated();
-  const utilityId = useSearch({ from: "__root__", select: (s) => s.u });
   const allPins = usePinnedAreas();
-  const pins = useMemo(
-    () => allPins.filter((area) => isAreaForUtility(area, utilityId)),
-    [allPins, utilityId],
-  );
   const [adding, setAdding] = useState(false);
   const full = allPins.length >= MAX_PINNED_AREAS;
   const [message, setMessage] = useState("");
@@ -63,7 +72,7 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
         )
       : null;
     (row ?? addRef.current ?? noteRef.current)?.focus();
-  }, [pins]);
+  }, [allPins]);
 
   // Clear first, then set on the next frame, so identical text is spoken again.
   const announce = (set: (text: string) => void, text: string) => {
@@ -72,8 +81,8 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
   };
 
   const unpin = (area: HomeArea) => {
-    const i = pins.findIndex((a) => a.pcode === area.pcode);
-    const rest = pins.filter((a) => a.pcode !== area.pcode);
+    const i = allPins.findIndex((a) => a.pcode === area.pcode);
+    const rest = allPins.filter((a) => a.pcode !== area.pcode);
     // Only move focus when this click really removed a row.
     const present = readPinnedAreas().some((a) => a.pcode === area.pcode);
     if (unpinArea(area.pcode)) {
@@ -118,17 +127,21 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
 
       {!hydrated ? (
         <Skeleton aria-hidden="true" className="h-16 w-full" />
-      ) : pins.length === 0 ? (
-        <p className="rounded-none border border-dashed border-(--line) px-4 py-6 text-center text-sm text-(--sea-ink-soft)">
-          Pin the places you care about, like family or work, to see their
-          outages here.
-        </p>
+      ) : allPins.length === 0 ? (
+        <Empty className="rounded-none border border-dashed border-(--line) p-6 md:p-6">
+          <EmptyHeader>
+            <EmptyDescription>
+              Pin the places you care about, like family or work, to see their
+              outages here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul
           ref={listRef}
           className="flex flex-col divide-y divide-(--line) rounded-none border border-(--line) bg-(--surface-strong)"
         >
-          {pins.map((area) => (
+          {allPins.map((area) => (
             <PinnedRow
               key={area.pcode}
               area={area}
@@ -151,7 +164,7 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
       <HomeAreaDialog
         open={adding}
         title="Pin an area"
-        description="Pick a barangay or municipality to keep an eye on. It will show on this page."
+        description="Pick a barangay, municipality, or province to keep an eye on. It will show on this page."
         changing
         error={error}
         // The Add button disappears when the 20th pin fills the list.
@@ -163,10 +176,7 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
         }}
         onChoose={(area) => {
           const name = area.labels.primary;
-          const result = pinArea({
-            ...area,
-            utilityId: area.utilityId ?? utilityId,
-          });
+          const result = pinArea(area);
           if (result === "failed" || result === "full") {
             announce(setError, `Couldn't pin ${name}. Try again.`);
             return;
@@ -193,42 +203,71 @@ function PinnedRow({
   window: UptimeWindow;
 }) {
   const currentPcode = useHomeAreaPcode();
-  const utilityId = useSearch({ from: "__root__", select: (s) => s.u });
-  // Same key as the current-area block, so the overlay is fetched once.
-  const overlay = useQuery({
-    queryKey: ["outage-overlay", "today", utilityId],
-    queryFn: () => getOutageOverlay({ data: { period: "today", utilityId } }),
+  const selectedUtilityId = useSearch({ from: "__root__", select: (s) => s.u });
+  const utilityIds = areaUtilityIds(area);
+  const overlayResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["outage-overlay", "today", id],
+      queryFn: () =>
+        getOutageOverlay({ data: { period: "today", utilityId: id } }),
+    })),
   });
-  const geo = useUtilityGeo(utilityId);
+  const geoResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["utility-geo", id],
+      queryFn: () => getUtilityGeo({ data: { utilityId: id } }),
+      staleTime: 60 * 60_000,
+      gcTime: 24 * 60 * 60_000,
+    })),
+  });
   const isBarangay = areaLevelOf(area.pcode) === "barangay";
-  const history = useQuery({
-    queryKey: ["barangay-uptime", window, area.pcode, utilityId],
-    queryFn: () =>
-      getBarangayUptime({
-        data: { window, pcode: area.pcode, utilityId },
-      }),
-    enabled: isBarangay,
+  const historyResults = useQueries({
+    queries: utilityIds.map((id) => ({
+      queryKey: ["barangay-uptime", window, area.pcode, id],
+      queryFn: () =>
+        getBarangayUptime({
+          data: { window, pcode: area.pcode, utilityId: id },
+        }),
+      enabled: isBarangay && utilityIds.length > 0,
+    })),
   });
 
-  const status = overlay.data
-    ? areaStatus(overlay.data, area.pcode, geo.data?.barangaysByCity)
-    : null;
+  const combined = combineAreaStatus(
+    utilityIds.flatMap((utilityId, i) => {
+      const overlay = overlayResults[i]?.data;
+      if (!overlay) return [];
+      return [
+        {
+          utilityId,
+          status: areaStatus(
+            overlay,
+            area.pcode,
+            geoResults[i]?.data?.barangaysByCity,
+          ),
+        },
+      ];
+    }),
+  );
+  const pending =
+    utilityIds.length > 0 && overlayResults.some((r) => r.isPending);
+  const failed =
+    utilityIds.length === 0 || overlayResults.some((r) => r.isError);
   const scheduledOnly =
-    getUtility(utilityId)?.capabilities.unscheduled === false;
-  const statusText = overlay.isError
-    ? "Status unavailable"
-    : !status
-      ? null
-      : status.ongoing.length > 0
-        ? "Outage now"
-        : status.restored.length > 0
-          ? "Restored"
-          : scheduledOnly
-            ? "No scheduled outage"
-            : "No outage";
-  const uptime = history.data?.uptimePct;
+    utilityIds.length > 0 &&
+    utilityIds.every(
+      (id) => getUtility(id)?.capabilities.unscheduled === false,
+    );
+  const statusText = areaStatusText({
+    ongoing: combined.ongoing.length,
+    restored: combined.restored.length,
+    pending,
+    failed,
+    scheduledOnly,
+  });
+  const uptime = pickUptimeReport(historyResults)?.report.uptimePct ?? null;
   const name = area.labels.primary;
   const fullName = [name, area.labels.secondary].filter(Boolean).join(", ");
+  const mapUtilityId = preferredUtilityForArea(area, selectedUtilityId);
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
@@ -244,17 +283,18 @@ function PinnedRow({
           )}
         </span>
         <span className="break-words text-xs text-(--sea-ink-soft)">
-          {area.labels.secondary ?? "Municipality"}
+          {areaSubline(area.labels, area.pcode)}
         </span>
       </div>
       <div className="flex flex-col text-sm tabular-nums">
         {statusText ? (
           <span
-            className={`font-semibold ${
+            className={cn(
+              "font-semibold",
               statusText === "Outage now"
-                ? "text-rose-700 dark:text-rose-300"
-                : "text-(--sea-ink)"
-            }`}
+                ? "text-destructive"
+                : "text-(--sea-ink)",
+            )}
           >
             {statusText}
           </span>
@@ -271,7 +311,10 @@ function PinnedRow({
       <div className="ml-auto flex items-center gap-3">
         <Link
           to="/map"
-          search={{ v: mapLink(area) }}
+          search={{
+            v: mapLink(area),
+            ...(mapUtilityId ? { u: mapUtilityId } : {}),
+          }}
           aria-label={`Map for ${fullName}`}
           className={LINK}
         >

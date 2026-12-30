@@ -4,6 +4,7 @@ import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import { normalizeLegacyPcode } from "../lib/psgc.ts";
 import type { OutageAnalytics } from "./analytics.ts";
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
+import { type AreaSearchResult, searchAreaCatalog } from "./area-search.ts";
 import { getOutageServices } from "./composition.ts";
 import {
   ensureGeoBundleLoaded,
@@ -193,6 +194,20 @@ export const getUtilityGeo = createServerFn({ method: "GET" })
       };
     }
   });
+
+const searchAreasInput = z.object({
+  query: z.string().max(100),
+  limit: z.number().int().min(1).max(25).optional(),
+});
+
+export const searchAreas = createServerFn({ method: "GET" })
+  .validator((data: { query: string; limit?: number }) =>
+    searchAreasInput.parse(data),
+  )
+  .handler(
+    async ({ data }): Promise<AreaSearchResult[]> =>
+      searchAreaCatalog(data.query, data.limit ?? 10),
+  );
 
 export const getOutageAnalytics = createServerFn({ method: "GET" })
   .validator((data: { window: AnalyticsWindow; utilityId?: string }) =>

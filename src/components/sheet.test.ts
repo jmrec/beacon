@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
-import type { MunicipalityScope } from "#/resolver/area-types.ts";
+import type {
+  MunicipalityAffect,
+  MunicipalityScope,
+} from "#/resolver/area-types.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import {
   affectedAreasOf,
@@ -273,5 +276,144 @@ describe("whole-municipality barangay rows", () => {
         aiMatched: false,
       },
     ]);
+  });
+});
+
+describe("province fan-out and excluded cities", () => {
+  const muni = (
+    id: number,
+    name: string,
+    pcode: string,
+    scope: MunicipalityScope,
+  ): MunicipalityAffect => ({ id, name, pcode, confidence: "high", scope });
+  const outageOf = (
+    municipalities: MunicipalityAffect[],
+  ): AreaOverlayOutage => ({
+    key: "unscheduled:1",
+    kind: "unscheduled",
+    outageId: 1,
+    ongoing: true,
+    resolvedRecently: false,
+    placedBy: "rules",
+    unresolved: [],
+    municipalities,
+  });
+
+  it("returns every province the outage touches, in insertion order", () => {
+    const o = outageOf([
+      muni(1, "Cebu City", "0730600000", { kind: "whole" }),
+      muni(2, "Tagbilaran City", "0701201000", { kind: "whole" }),
+    ]);
+    expect(affectedAreasOf(o, "province", "Region VII")).toEqual([
+      {
+        level: "province",
+        pcode: "0702200000",
+        name: "Region VII",
+        whole: true,
+        aiMatched: false,
+      },
+      {
+        level: "province",
+        pcode: "0701200000",
+        name: "Region VII",
+        whole: true,
+        aiMatched: false,
+      },
+    ]);
+    expect([...affectedPcodesOf(o, "province")]).toEqual([
+      "0702200000",
+      "0701200000",
+    ]);
+  });
+
+  it("computes whole per province and dedupes municipalities in the same province", () => {
+    const o = outageOf([
+      muni(1, "Cebu City", "0730600000", { kind: "whole" }),
+      muni(2, "Consolacion", "0702201000", {
+        kind: "included",
+        barangays: [
+          {
+            id: 3,
+            name: "Nangka",
+            pcode: "0702201002",
+            confidence: "high",
+            scope: { kind: "whole" },
+          },
+        ],
+      }),
+      muni(4, "Tagbilaran City", "0701201000", { kind: "whole" }),
+      muni(5, "Baclayon", "0701202000", { kind: "whole" }),
+    ]);
+    expect(affectedAreasOf(o, "province", "Region VII")).toEqual([
+      {
+        level: "province",
+        pcode: "0702200000",
+        name: "Region VII",
+        whole: false,
+        aiMatched: false,
+      },
+      {
+        level: "province",
+        pcode: "0701200000",
+        name: "Region VII",
+        whole: true,
+        aiMatched: false,
+      },
+    ]);
+  });
+
+  it("treats an excluded municipality in a province as not whole", () => {
+    const o = outageOf([
+      muni(1, "Cebu City", "0730600000", { kind: "whole" }),
+      muni(2, "Bohol town", "0701201000", {
+        kind: "excluded",
+        barangays: [
+          {
+            id: 3,
+            name: "Poblacion",
+            pcode: "0701201002",
+            confidence: "high",
+            scope: { kind: "whole" },
+          },
+        ],
+      }),
+    ]);
+    expect(
+      affectedAreasOf(o, "province", "Region VII").map((a) => [
+        a.pcode,
+        a.whole,
+      ]),
+    ).toEqual([
+      ["0702200000", true],
+      ["0701200000", false],
+    ]);
+  });
+
+  it("keeps an excluded municipality as a partial city row", () => {
+    const o = outageOf([
+      muni(1, "Baguio City", "1430300000", {
+        kind: "excluded",
+        barangays: [
+          {
+            id: 2,
+            name: "Asin",
+            pcode: "1430300002",
+            confidence: "high",
+            scope: { kind: "whole" },
+          },
+        ],
+      }),
+    ]);
+    expect(affectedAreasOf(o, "city")).toEqual([
+      {
+        level: "city",
+        pcode: "1430300000",
+        name: "Baguio City",
+        whole: false,
+        aiMatched: false,
+      },
+    ]);
+    expect([...affectedPcodesOf(o, "city")]).toEqual(["1430300000"]);
+    expect(outagesAffecting([o], "city", "1430300000")).toEqual([o]);
   });
 });

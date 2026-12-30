@@ -138,7 +138,6 @@ export function affectedAreasOf(
 
   if (level === "city") {
     for (const mun of outage.municipalities) {
-      if (mun.scope.kind === "excluded") continue;
       // Prefer the municipality's own pcode, else derive it from its barangays.
       const fromBarangays = includedBarangays(mun)[0]?.barangay.pcode;
       const pcode =
@@ -162,38 +161,23 @@ export function affectedAreasOf(
   }
 
   // province
-  const seenProv = new Set<string>();
-  const anyWhole = outage.municipalities.every(
-    (mun) => mun.scope.kind === "whole",
-  );
+  const provinces = new Map<string, boolean>();
   for (const mun of outage.municipalities) {
-    const pcode = pcodeAtLevel(mun.pcode, "province");
-    if (pcode) {
-      if (seenProv.has(pcode)) continue;
-      seenProv.add(pcode);
-      result.push({
-        level: "province",
-        pcode,
-        name: provinceName,
-        whole: anyWhole,
-        aiMatched: false,
-      });
-      return result;
-    }
     const first = includedBarangays(mun)[0]?.barangay.pcode;
-    const derived = pcodeAtLevel(first, "province");
-    if (derived) {
-      if (seenProv.has(derived)) continue;
-      seenProv.add(derived);
-      result.push({
-        level: "province",
-        pcode: derived,
-        name: provinceName,
-        whole: anyWhole,
-        aiMatched: false,
-      });
-      return result;
-    }
+    const pcode =
+      pcodeAtLevel(mun.pcode, "province") ?? pcodeAtLevel(first, "province");
+    if (!pcode) continue;
+    const whole = mun.scope.kind === "whole";
+    provinces.set(pcode, (provinces.get(pcode) ?? true) && whole);
+  }
+  for (const [pcode, whole] of provinces) {
+    result.push({
+      level: "province",
+      pcode,
+      name: provinceName,
+      whole,
+      aiMatched: false,
+    });
   }
   return result;
 }

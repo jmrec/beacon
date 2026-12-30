@@ -10,6 +10,7 @@ import type { AreaOverlayOutage } from "../components/area-overlay.ts";
 import HomeAreaDialog from "../components/HomeAreaDialog.tsx";
 import {
   isAreaForUtility,
+  preferredUtilityForArea,
   readHomeArea,
   SHOW_HOME_AREA,
   saveHomeArea,
@@ -114,13 +115,17 @@ function MapPage() {
       if (!home) return;
       fitTo(home.pcode);
       void navigate({
-        search: (prev) => ({
-          ...prev,
-          scope: undefined,
-          v: JSON.stringify([
-            { kind: "area", pcode: home.pcode, labels: home.labels },
-          ]),
-        }),
+        search: (prev) => {
+          const preferred = preferredUtilityForArea(home, prev.u);
+          return {
+            ...prev,
+            ...(preferred ? { u: preferred } : {}),
+            scope: undefined,
+            v: JSON.stringify([
+              { kind: "area", pcode: home.pcode, labels: home.labels },
+            ]),
+          };
+        },
       });
     };
     window.addEventListener(SHOW_HOME_AREA, show);
@@ -228,9 +233,12 @@ function MapPage() {
       <HomeAreaDialog
         open={asking && !isNational}
         onChoose={(area) => {
-          saveHomeArea({ ...area, utilityId: area.utilityId ?? u });
-          setAsking(false);
+          saveHomeArea(area);
+          const preferred = preferredUtilityForArea(area, u);
+          if (preferred && preferred !== u)
+            void navigate({ search: (prev) => ({ ...prev, u: preferred }) });
           fitTo(area.pcode);
+          setAsking(false);
         }}
         onSkip={() => {
           skipHomeArea();

@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  areaChoices,
+  areaUtilityIds,
   canBeHomeArea,
-  findAreas,
-  homeAreaUtilityId,
   isAreaForUtility,
   MAX_PINNED_AREAS,
   parsePinnedAreas,
   pinArea,
+  preferredUtilityForArea,
   readHomeArea,
   readPinnedAreas,
   saveHomeArea,
+  servingUtilityIds,
   shouldAskForHomeArea,
   skipHomeArea,
   unpinArea,
@@ -32,10 +32,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("home area", () => {
-  it("accepts a barangay or a municipality, not the province", () => {
+  it("accepts a barangay, a city or a province, but not an invalid pcode", () => {
     expect(canBeHomeArea("1401104009")).toBe(true);
     expect(canBeHomeArea("1401104000")).toBe(true);
-    expect(canBeHomeArea("1401100000")).toBe(false);
+    expect(canBeHomeArea("1401100000")).toBe(true);
+    expect(canBeHomeArea("140110000")).toBe(false);
+    expect(canBeHomeArea("not a pcode")).toBe(false);
   });
 
   it("saves, reads and clears the area", () => {
@@ -51,7 +53,7 @@ describe("home area", () => {
     expect(readHomeArea()).toBeNull();
     window.localStorage.setItem(
       "beacon:home-area",
-      JSON.stringify({ pcode: "1401100000", labels: { primary: "Benguet" } }),
+      JSON.stringify({ pcode: "140110000", labels: { primary: "Benguet" } }),
     );
     expect(readHomeArea()).toBeNull();
   });
@@ -76,21 +78,6 @@ describe("home area", () => {
     expect(readHomeArea()?.pcode).toBe("1430300000");
   });
 
-  it("defaults legacy entries to BENECO and checks the utility", () => {
-    expect(homeAreaUtilityId(gambang)).toBe("beneco");
-    expect(isAreaForUtility(gambang, "beneco")).toBe(true);
-    expect(isAreaForUtility(gambang, "aleco")).toBe(false);
-
-    const alecoArea = {
-      pcode: "0500501000",
-      labels: { primary: "Bacacay" },
-      utilityId: "aleco",
-    };
-    expect(homeAreaUtilityId(alecoArea)).toBe("aleco");
-    expect(isAreaForUtility(alecoArea, "aleco")).toBe(true);
-    expect(isAreaForUtility(alecoArea, "beneco")).toBe(false);
-  });
-
   it("keeps the utility with a saved area", () => {
     const alecoArea = {
       pcode: "0500501000",
@@ -100,47 +87,110 @@ describe("home area", () => {
     saveHomeArea(alecoArea);
     expect(readHomeArea()).toEqual(alecoArea);
   });
-});
-
-describe("area chooser", () => {
-  const choices = areaChoices([
-    {
-      name: "Gambang",
-      benecoName: "Proper Bagtangan Gambang",
-      municipality: "Bakun",
-      pcode: "1401104009",
-    },
-    {
-      name: "Poblacion",
-      benecoName: "Poblacion",
-      municipality: "Bakun",
-      pcode: "1401104010",
-    },
-    { name: "Nowhere", benecoName: "Nowhere", municipality: "Bakun" },
-  ]);
-
-  it("offers each barangay with a pcode and its municipality once", () => {
-    expect(choices.map((c) => [c.kind, c.pcode])).toEqual([
-      ["municipality", "1401104000"],
-      ["barangay", "1401104009"],
-      ["barangay", "1401104010"],
-    ]);
-  });
-
-  it("finds by name, BENECO's name, or municipality, municipality first", () => {
-    expect(findAreas(choices, "bak").map((c) => c.pcode)).toEqual([
-      "1401104000",
-      "1401104009",
-      "1401104010",
-    ]);
-    expect(findAreas(choices, "gambang")[0].pcode).toBe("1401104009");
-    expect(findAreas(choices, "  ")).toEqual([]);
-  });
 
   it("stops asking once skipped or chosen", () => {
     expect(shouldAskForHomeArea()).toBe(true);
     skipHomeArea();
     expect(shouldAskForHomeArea()).toBe(false);
+  });
+});
+
+describe("serving utilities", () => {
+  it("derives utilities from the utility catalog for every level", () => {
+    expect(servingUtilityIds("1401104009")).toEqual(["beneco"]);
+    expect(servingUtilityIds("0305405000")).toEqual(["meralco", "pelco-i"]);
+    const cebu = servingUtilityIds("0702200000");
+    expect(cebu).toHaveLength(7);
+    expect(cebu).toEqual([
+      "veco",
+      "banelco",
+      "cebeco-i",
+      "cebeco-ii",
+      "cebeco-iii",
+      "celco",
+      "meco",
+    ]);
+    expect(servingUtilityIds("1381300000")).toEqual(["meralco"]);
+  });
+
+  it("uses the fallback only when no active utility serves the pcode", () => {
+    expect(servingUtilityIds("1600101000")).toEqual([]);
+    expect(servingUtilityIds("1600101000", "beneco")).toEqual(["beneco"]);
+    expect(servingUtilityIds("not-a-pcode", "beneco")).toEqual(["beneco"]);
+    expect(servingUtilityIds("not-a-pcode", "no-such-utility")).toEqual([]);
+    expect(servingUtilityIds("1401104009", "aleco")).toEqual(["beneco"]);
+    expect(servingUtilityIds("0305405000", "beneco")).toEqual([
+      "meralco",
+      "pelco-i",
+    ]);
+  });
+
+  it("areaUtilityIds uses the saved utilityId only as a fallback", () => {
+    expect(areaUtilityIds(gambang)).toEqual(["beneco"]);
+    expect(areaUtilityIds({ ...gambang, utilityId: "aleco" })).toEqual([
+      "beneco",
+    ]);
+    expect(
+      areaUtilityIds({
+        pcode: "1600101000",
+        labels: { primary: "Nowhere" },
+        utilityId: "aleco",
+      }),
+    ).toEqual(["aleco"]);
+  });
+
+  it("isAreaForUtility checks membership in the serving utilities", () => {
+    expect(isAreaForUtility(gambang, "beneco")).toBe(true);
+    expect(isAreaForUtility(gambang, "aleco")).toBe(false);
+    const shared = {
+      pcode: "0305405000",
+      labels: { primary: "San Simon" },
+      utilityId: "beneco",
+    };
+    expect(isAreaForUtility(shared, "beneco")).toBe(false);
+    expect(isAreaForUtility(shared, "meralco")).toBe(true);
+    expect(isAreaForUtility(shared, "pelco-i")).toBe(true);
+    const alecoArea = {
+      pcode: "0500501000",
+      labels: { primary: "Bacacay" },
+      utilityId: "aleco",
+    };
+    expect(isAreaForUtility(alecoArea, "aleco")).toBe(true);
+    expect(isAreaForUtility(alecoArea, "beneco")).toBe(false);
+  });
+
+  it("preferredUtilityForArea keeps a serving selection, else picks the first", () => {
+    expect(preferredUtilityForArea(gambang)).toBe("beneco");
+    expect(preferredUtilityForArea(gambang, "beneco")).toBe("beneco");
+    expect(preferredUtilityForArea(gambang, "aleco")).toBe("beneco");
+    const shared = { pcode: "0305405000", labels: { primary: "San Simon" } };
+    expect(preferredUtilityForArea(shared)).toBe("meralco");
+    expect(preferredUtilityForArea(shared, "pelco-i")).toBe("pelco-i");
+    expect(preferredUtilityForArea(shared, "beneco")).toBe("meralco");
+    const fallbackArea = {
+      pcode: "1600101000",
+      labels: { primary: "Nowhere" },
+      utilityId: "aleco",
+    };
+    expect(preferredUtilityForArea(fallbackArea)).toBe("aleco");
+    expect(preferredUtilityForArea(fallbackArea, "beneco")).toBe("aleco");
+    const noUtility = { pcode: "1600101000", labels: { primary: "Nowhere" } };
+    expect(preferredUtilityForArea(noUtility)).toBeUndefined();
+    expect(preferredUtilityForArea(noUtility, "beneco")).toBe("beneco");
+  });
+
+  it("treats an inactive fallback utility as unavailable", async () => {
+    vi.resetModules();
+    vi.doMock("#/outages/utilities.ts", () => ({
+      getUtility: (id: string) =>
+        id === "dormant" ? { id, active: false } : undefined,
+      listActiveUtilities: () => [],
+    }));
+    const mod = await import("./home-area.ts");
+    expect(mod.servingUtilityIds("not-a-pcode", "dormant")).toEqual([]);
+    expect(mod.servingUtilityIds("not-a-pcode", "beneco")).toEqual([]);
+    vi.doUnmock("#/outages/utilities.ts");
+    vi.resetModules();
   });
 });
 
@@ -157,7 +207,7 @@ describe("pinned areas", () => {
     const raw = JSON.stringify([
       gambang,
       gambang,
-      { pcode: "1401100000", labels: { primary: "Province" } },
+      { pcode: "140110000", labels: { primary: "Invalid" } },
       { pcode: "1401104000", labels: {} },
       "nope",
     ]);
@@ -189,10 +239,14 @@ describe("pinned areas", () => {
     expect(readPinnedAreas()).toHaveLength(MAX_PINNED_AREAS);
   });
 
-  it("refuses an area that is not a barangay or municipality", () => {
-    expect(
-      pinArea({ pcode: "1401100000", labels: { primary: "Province" } }),
-    ).toBe("failed");
+  it("accepts a province pin and rejects an invalid pcode", () => {
+    const cebu = { pcode: "0702200000", labels: { primary: "Cebu" } };
+    expect(parsePinnedAreas(JSON.stringify([cebu]))).toEqual([cebu]);
+    expect(pinArea(cebu)).toBe("added");
+    expect(readPinnedAreas()).toEqual([cebu]);
+    expect(pinArea({ pcode: "140110000", labels: { primary: "Nope" } })).toBe(
+      "failed",
+    );
   });
 
   it("stores the utility with pins and preserves other utilities when unpinning", () => {

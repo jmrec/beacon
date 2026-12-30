@@ -2,7 +2,12 @@ import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, MapPin } from "lucide-react";
 import { useState } from "react";
 import HomeAreaDialog from "./HomeAreaDialog.tsx";
-import { saveHomeArea, showHomeArea, useHomeArea } from "./home-area.ts";
+import {
+  preferredUtilityForArea,
+  saveHomeArea,
+  showHomeArea,
+  useHomeArea,
+} from "./home-area.ts";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -25,11 +30,13 @@ export default function HomeAreaChip() {
 
   const showOnMap = () => {
     showHomeArea();
-    if (!onMap)
+    if (!onMap) {
+      const preferred = home ? preferredUtilityForArea(home, u) : undefined;
       void navigate({
         to: "/map",
         search: (prev) => ({
           ...prev,
+          ...(preferred !== undefined ? { u: preferred } : {}),
           v: home
             ? JSON.stringify([
                 { kind: "area", pcode: home.pcode, labels: home.labels },
@@ -37,6 +44,7 @@ export default function HomeAreaChip() {
             : undefined,
         }),
       });
+    }
   };
 
   return (
@@ -84,7 +92,7 @@ export default function HomeAreaChip() {
         open={choosing}
         changing
         onChoose={(area) => {
-          saveHomeArea({ ...area, utilityId: area.utilityId ?? u });
+          saveHomeArea(area);
           setChoosing(false);
           if (onMap) showHomeArea();
         }}

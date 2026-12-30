@@ -49,10 +49,10 @@ model {
           per-utility R2 geo JSON (`geo/utilities/<id>.json`), keeping large
           geo JSON out of the browser bundle. Outlines the user's current area with a
           dashed line and zooms to it on open (a setting); the current area is
-          a barangay or municipality picked by hand and kept in the browser's
+          a barangay, municipality, or province picked by hand and kept in the browser's
           localStorage, as is a list of pinned areas, and on first
-          visit a dialog asks for it, searching the barangay list from
-          `listUptimeBarangays`. The header shows it as where the user is now and can change or clear
+          visit a dialog asks for it, searching all three levels through
+          `searchAreas`. The header shows it as where the user is now and can change or clear
           it. Hovering an area shows its outage status; a click opens the
           area sheet. Phones have no hover, so a tap shows a quick-look card
           (status, Details, Power history) and Details opens the sheet.
@@ -272,6 +272,24 @@ model {
           it, unclear, or elsewhere). Coverage start is tracked per utility.
           `listUptimeBarangays()`: each barangay once with its pcode and
           feeders, for the search.
+        '''
+      }
+
+      areaSearch = component "Area search" {
+        technology "server function"
+        description '''
+          `searchAreas({ query, limit? })`: searches every province, city or
+          municipality, and barangay served by an active utility, for the
+          current-area and pinned-area dialogs. Reads the PSGC gazetteer (`loadPsgcGazetteer`)
+          and the active utilities registry, builds a module-level index
+          (cached by gazetteer identity), and returns up to `limit` (1–25,
+          default 10) `AreaSearchResult`s (`level`, `pcode`, `labels`,
+          `utilityIds` in utilities order). A city or barangay lists every
+          utility serving it; a province exists only when it has a
+          province-level PSGC and a gazetteer name (NCR has none). Matching
+          folds case and diacritics; prefix matches rank ahead of substring
+          and place matches. Query is at most 100 characters; a blank query
+          returns `[]`.
         '''
       }
 
@@ -724,6 +742,12 @@ model {
   beacon.web.map -> beacon.server.uptimeFn "listUptimeBarangays() for feeder coverage" {
     technology "TanStack Start server function"
   }
+  beacon.web.map -> beacon.server.areaSearch "searchAreas({ query, limit? }) in the current-area dialog" {
+    technology "TanStack Start server function"
+  }
+  beacon.web.summaryPage -> beacon.server.areaSearch "searchAreas({ query, limit? }) in the current-area and pinned-area dialogs" {
+    technology "TanStack Start server function"
+  }
 
   beacon.web.rangeSelector -> beacon.web.map "selected date range"
   beacon.web.rangeSelector -> beacon.web.outageList "selected date range"
@@ -820,6 +844,9 @@ model {
     technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
   }
   beacon.server.openDataApi -> geoBundle "expand whole-municipality pcodes from pre-sliced gazetteer slice"
+  beacon.server.areaSearch -> geoBundle "load the PSGC gazetteer for the area index (cached)" {
+    technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
+  }
   beacon.server.uptimeFn -> beacon.server.areaMatcher "fallback: judge notices per barangay"
   beacon.poller.run -> beacon.server.areaMatcher "find notices it cannot fully read"
   beacon.poller.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"

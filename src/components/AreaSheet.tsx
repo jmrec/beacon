@@ -576,11 +576,7 @@ export default function AreaSheet({
                         saveHomeArea(
                           homePcode === top.pcode
                             ? null
-                            : {
-                                pcode: top.pcode,
-                                labels: top.labels,
-                                utilityId: u,
-                              },
+                            : { pcode: top.pcode, labels: top.labels },
                         )
                           ? null
                           : top.pcode,
@@ -610,7 +606,6 @@ export default function AreaSheet({
                         : pinArea({
                             pcode: top.pcode,
                             labels: top.labels,
-                            utilityId: u,
                           }) !== "failed";
                       setFailed(ok ? null : top.pcode);
                     }}
