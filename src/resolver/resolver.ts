@@ -50,6 +50,7 @@ Text patterns
 - "Mun: A, B, C" => that municipality "included" with A, B, C.
 - "Whole of Mun" => "whole". "Whole of Mun except X, Y, parts of Z" => "excluded" (X whole, Y whole, Z partial).
 - "Parts of <barangay>" => that barangay "partial". "<barangay> (a, b)" => "included", areas [a, b].
+- A parenthetical that only qualifies the name ("(Pob.)", "(Poblacion)", "(Proper)", "(Centro)") is not a sub-area list: that barangay is "whole".
 - Prefer "whole"/"excluded" when a municipality is wholly affected (don't enumerate every barangay).
 
 confidence: high=verbatim; medium=parts-of/parenthetical/loose spelling; low=uncertain.

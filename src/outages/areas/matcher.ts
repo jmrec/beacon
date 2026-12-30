@@ -647,6 +647,18 @@ function scopeOf(item: ParsedItem): BarangayScope {
   return { kind: "whole" };
 }
 
+const NAME_QUALIFIER_WORDS = new Set(["pob", "poblacion", "proper", "centro"]);
+
+// "Baybay (Pob.)" names the poblacion barangay Baybay, not sitio "Pob" inside
+// it. A parenthetical made only of these qualifier words describes the
+// barangay's name, so it must not turn the scope into "included".
+function isNameQualifier(inner: string): boolean {
+  const words = normalizePlace(inner).split(" ").filter(Boolean);
+  return (
+    words.length > 0 && words.every((word) => NAME_QUALIFIER_WORDS.has(word))
+  );
+}
+
 export function parseItem(raw: string): ParsedItem {
   const trimmed = raw.trim().replace(/[.\s]+$/g, "");
   const paren = /^(.*?)\s*\(([\s\S]*)\)$/.exec(trimmed);
@@ -670,7 +682,7 @@ export function parseItem(raw: string): ParsedItem {
     const excepted = /^except\s+/i.exec(inner);
     if (excepted) {
       except = splitList(inner.slice(excepted[0].length));
-    } else {
+    } else if (!isNameQualifier(inner)) {
       areas = splitList(
         inner.replace(/^(?:including|incl\.?|along|via)\s+/i, ""),
       );

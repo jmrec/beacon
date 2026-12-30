@@ -124,6 +124,84 @@ describe("AreaMatcher utility scoping", () => {
   });
 });
 
+describe("AreaMatcher parenthetical names", () => {
+  const liloyTiles: TileBarangay[] = [
+    {
+      pcode: "0907206031",
+      barangay: "Tapican",
+      cityPcode: "0907206000",
+      city: "Liloy",
+    },
+    {
+      pcode: "0907206002",
+      barangay: "Baybay",
+      cityPcode: "0907206000",
+      city: "Liloy",
+    },
+  ];
+  const liloy = new AreaMatcher({
+    pairs: [],
+    crosswalk: buildCrosswalk([], liloyTiles),
+    tiles: liloyTiles,
+    municipalities: ["0907206000"],
+  });
+
+  it("treats (Pob.) as a barangay name qualifier, not a sub-area", () => {
+    const result = liloy.match({
+      feeder: null,
+      text: "Liloy: Tapican, Baybay (Pob.)",
+    });
+    expect(result.complete).toBe(true);
+    expect(result.resolution.municipalities).toEqual([
+      {
+        id: 907206000,
+        name: "Liloy",
+        pcode: "0907206000",
+        confidence: "high",
+        scope: {
+          kind: "included",
+          barangays: [
+            {
+              id: 907206031,
+              name: "Tapican",
+              pcode: "0907206031",
+              confidence: "high",
+              scope: { kind: "whole" },
+            },
+            {
+              id: 907206002,
+              name: "Baybay",
+              pcode: "0907206002",
+              confidence: "high",
+              scope: { kind: "whole" },
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("keeps sitio lists in parentheses as included sub-areas", () => {
+    const result = liloy.match({
+      feeder: null,
+      text: "Liloy: Baybay (Purok 2, Purok 3)",
+    });
+    expect(result.complete).toBe(true);
+    expect(result.resolution.municipalities[0]).toMatchObject({
+      name: "Liloy",
+      scope: {
+        kind: "included",
+        barangays: [
+          {
+            name: "Baybay",
+            scope: { kind: "included", areas: ["Purok 2", "Purok 3"] },
+          },
+        ],
+      },
+    });
+  });
+});
+
 describe("AreaMatcher fuzzy fallback", () => {
   const baguio = matcher(["1430300000"]);
 
