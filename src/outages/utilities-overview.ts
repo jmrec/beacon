@@ -10,9 +10,8 @@ import {
   isFullGeoBundleLoaded,
   loadNationalGeoIndex,
 } from "./geo-bundle.ts";
-import { periodSpan } from "./periods.ts";
+import { type OutageQuery, querySpan } from "./outage-range.ts";
 import type { OutageStore } from "./store/types.ts";
-import type { OutagePeriod } from "./types.ts";
 import {
   DEFAULT_UTILITY_ID,
   listActiveUtilities,
@@ -40,7 +39,7 @@ export interface UtilityOverviewItem {
 }
 
 export interface UtilitiesOverview {
-  period: OutagePeriod;
+  period: OutageQuery;
   generatedAt: string;
   utilities: UtilityOverviewItem[];
   cityNames?: Record<string, string>;
@@ -78,9 +77,9 @@ export class UtilitiesOverviewService {
     this.clock = options.clock ?? new SystemClock();
   }
 
-  async getOverview(period: OutagePeriod): Promise<UtilitiesOverview> {
+  async getOverview(period: OutageQuery): Promise<UtilitiesOverview> {
     const now = this.clock.now();
-    const advisories = await this.store.listAdvisories(periodSpan(period, now));
+    const advisories = await this.store.listAdvisories(querySpan(period, now));
     let cities: Record<string, string>;
     let provinces: Record<string, string>;
     let centers: Record<string, [number, number] | null>;

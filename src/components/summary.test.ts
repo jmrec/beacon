@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rangePresetSearch } from "#/outages/outage-range.ts";
 import type { FeederUptime } from "#/outages/uptime.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import { areaStatus, leastReliable, summaryWindow } from "./summary.ts";
@@ -45,10 +46,27 @@ const feeder = (id: string, uptimePct: number | null, outages: number) =>
   ({ feeder: id, uptimePct, outages, bars: [], downtimeMs: 0 }) as FeederUptime;
 
 describe("summaryWindow", () => {
-  it("uses 24 hours for today and 7 days for either week", () => {
-    expect(summaryWindow("today")).toBe("24h");
-    expect(summaryWindow("this_week")).toBe("7d");
-    expect(summaryWindow("last_week")).toBe("7d");
+  const NOW = new Date("2026-12-31T12:00:00+08:00");
+
+  it("uses 24 hours for Today and 7 days for every other range", () => {
+    expect(summaryWindow({}, NOW)).toBe("24h");
+    expect(summaryWindow({ from: "2026-12-31", to: "2026-12-31" }, NOW)).toBe(
+      "24h",
+    );
+    expect(summaryWindow(rangePresetSearch("today", NOW), NOW)).toBe("24h");
+    expect(summaryWindow(rangePresetSearch("last_7_days", NOW), NOW)).toBe(
+      "7d",
+    );
+    expect(summaryWindow(rangePresetSearch("last_14_days", NOW), NOW)).toBe(
+      "7d",
+    );
+    expect(summaryWindow(rangePresetSearch("last_month", NOW), NOW)).toBe("7d");
+    expect(summaryWindow(rangePresetSearch("last_year", NOW), NOW)).toBe("7d");
+    expect(summaryWindow({ range: "all" }, NOW)).toBe("7d");
+    expect(summaryWindow({ from: "2026-12-01", to: "2026-12-10" }, NOW)).toBe(
+      "7d",
+    );
+    expect(summaryWindow({ from: "2026-01-01" }, NOW)).toBe("7d");
   });
 });
 

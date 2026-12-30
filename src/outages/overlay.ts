@@ -6,10 +6,9 @@ import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache } from "./areas/reach.ts";
 import { isFullGeoBundleLoaded, loadUtilityGeoSlice } from "./geo-bundle.ts";
-import { periodSpan } from "./periods.ts";
+import { type OutageQuery, querySpan } from "./outage-range.ts";
 import { placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
-import type { OutagePeriod } from "./types.ts";
 import { DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 export interface OverlayServiceOptions {
@@ -28,12 +27,12 @@ export class OverlayService {
   }
 
   async getOverlay(
-    period: OutagePeriod,
+    query: OutageQuery,
     utilityId?: string,
   ): Promise<AreaOverlayOutage[]> {
     const now = this.clock.now();
     const [advisories, pairSet] = await Promise.all([
-      this.store.listAdvisories(periodSpan(period, now), utilityId),
+      this.store.listAdvisories(querySpan(query, now), utilityId),
       this.store.loadPairs(),
     ]);
     if (!isFullGeoBundleLoaded()) {

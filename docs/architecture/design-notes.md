@@ -110,12 +110,12 @@ and `overrides.json` pins 34 names that do not match.
   layer of every tile at zoom 11, 13, and 14 with `@maplibre/mlt` and collect
   `adm4_pcode`, `adm4_name`, `adm3_pcode`, `adm3_name`.
 
-`getOutageOverlay({ period })` returns the shape the map already consumes
+`getOutageOverlay({ from, to, range })` (legacy `period` still accepted) returns the shape the map already consumes
 (`AreaOverlayOutage`), one entry per advisory:
 
 - `ongoing` is true while the advisory is downtime now. This includes a
   scheduled advisory inside its window. `resolvedRecently` is true for a
-  restored unscheduled advisory overlapping the period; completed scheduled
+  restored unscheduled advisory overlapping the selected date range; completed scheduled
   ones are not shaded.
 - Each entry carries `placedBy`: `rules` (code matcher read the full area
   text and shades only the named barangays with their scope), `ai` (saved AI
@@ -123,8 +123,11 @@ and `overrides.json` pins 34 names that do not match.
   placed only by AI), or `feeder` fallback (every barangay on the feeder as
   scope `partial` and confidence `medium`, marked approximate). Unmapped
   feeders and unmatched names go to `unresolved`.
-- The period is the selected range in Philippine time (`today`, Monday-based
-  `this_week`, previous Monday to Sunday for `last_week`).
+- The selected date range is in Philippine time as inclusive calendar days:
+  no `from`/`to` means Today; `from` alone is open into the future; `to` alone
+  is open into the past; `range: "all"` covers all time. Presets are Today,
+  Last 7 days, Last 14 days, Last month, Last year, and All. Scheduled
+  advisories are included when they overlap the selected range.
 
 ## SQLite
 

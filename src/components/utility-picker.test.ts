@@ -67,7 +67,9 @@ describe("nextUtilitySearch", () => {
     expect(
       nextUtilitySearch(
         {
-          period: "this_week",
+          from: "2026-12-01",
+          to: "2026-12-07",
+          range: undefined,
           u: "beneco",
           scope: "national",
           v: "foo",
@@ -77,7 +79,17 @@ describe("nextUtilitySearch", () => {
         "aleco",
       ),
     ).toEqual({
-      period: "this_week",
+      from: "2026-12-01",
+      to: "2026-12-07",
+      range: undefined,
+      u: "aleco",
+      scope: undefined,
+    });
+  });
+
+  it("keeps an all-time range when switching utilities", () => {
+    expect(nextUtilitySearch({ range: "all", u: "beneco" }, "aleco")).toEqual({
+      range: "all",
       u: "aleco",
       scope: undefined,
     });

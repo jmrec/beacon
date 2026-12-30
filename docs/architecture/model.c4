@@ -3,7 +3,8 @@ model {
     summary "Residents and businesses checking whether their area is affected."
     description '''
       The public user of Beacon. They browse the map by admin level
-      (province, city/municipality, barangay) and the outage list by period.
+      (province, city/municipality, barangay) and the outage list by date
+      range (Philippine time).
 
       There is no account, no login, and no write path from the user.
     '''
@@ -30,8 +31,9 @@ model {
       technology "React 19 · TanStack Router · TanStack Query · MapLibre GL · AG Grid · Tailwind/shadcn"
       description '''
         Browser client. The map shades admin boundaries by pcode; the list
-        shows advisories by period and status. Both share the selected period
-        and utility (`u`, default `beneco`), kept in the URL and sent to the
+        shows advisories by date range and status. Both share the selected
+        PHT date range (`from`, `to`, `range` in the root URL search) and
+        utility (`u`, default `beneco`), kept in the URL and sent to the
         server functions.
       '''
 
@@ -69,7 +71,7 @@ model {
 
       outageList = component "Outage list" {
         technology "AG Grid Community"
-        description "Filterable, searchable table of unscheduled and scheduled advisories."
+        description "Filterable, searchable table of unscheduled and scheduled advisories in the selected date range."
       }
 
       areaSheet = component "Area sheet" {
@@ -100,8 +102,8 @@ model {
           `/summary`, the default start page. Says whether the user's current
           area has an outage now, its uptime bars and next planned outage
           (barangays only), then shows a compact card per pinned area (status
-          now, uptime for barangays), then ranks the least reliable feeders. Uptime has
-          no "last week" window, so both weekly periods use the last 7 days.
+          now, uptime for barangays), then ranks the least reliable feeders.
+          Uptime uses a 24h window for the today range and 7d otherwise.
         '''
       }
 
@@ -145,14 +147,14 @@ model {
         technology "TanStack Router · TanStack Query"
         description '''
           `/utilities`: the national directory of all 133 active electric
-          utilities, loaded with `getUtilitiesOverview({ period })`. Shows a
-          summary strip (utilities tracked, utilities with notices, total
-          notices), search by short name, full name or id, island filter
-          (All/Luzon/Visayas/Mindanao), and a "with notices only" toggle.
-          Each card shows LGU count, capability badge (live + scheduled or
-          scheduled only), period notice count, and links to the utility's
-          map, outages and uptime pages. Links to the national map view at
-          `/map?scope=national`.
+          utilities, loaded with `getUtilitiesOverview({ from, to, range })`.
+          Shows a summary strip (utilities tracked, utilities with notices,
+          total notices), search by short name, full name or id, island
+          filter (All/Luzon/Visayas/Mindanao), and a "with notices only"
+          toggle. Each card shows LGU count, capability badge (live +
+          scheduled or scheduled only), notice count in the selected date
+          range, and links to the utility's map, outages and uptime pages.
+          Links to the national map view at `/map?scope=national`.
         '''
       }
 
@@ -170,9 +172,16 @@ model {
         '''
       }
 
-      periodStore = component "Period selector" {
-        technology "URL search param · TanStack Router"
-        description "today / this_week / last_week and utility `u` (any active utility id), kept in the URL and shared across the header, map, list and pages."
+      rangeSelector = component "Date range selector" {
+        technology "URL search params · TanStack Router"
+        description '''
+          PHT date range in the root search (`from`, `to`, `range`) and
+          utility `u` (any active utility id), kept in the URL and shared
+          across the header, map, list and pages. Presets: Today, Last 7 days,
+          Last 14 days, Last month, Last year, All. No range params = Today;
+          `from` only is open future; `to` only is open past; `range=all` is
+          all time.
+        '''
       }
     }
 
@@ -204,12 +213,15 @@ model {
       feed = component "Outage feed service" {
         technology "server function"
         description '''
-          `getOutageFeed({ period })` for the list and the area sheet. Reads the
-          period's advisories from the store, merges a scheduled outage with the
-          unscheduled report of the same event, and derives each status from the
-          downtime rule, so a scheduled outage inside its window is "ongoing".
-          Times go out as ISO 8601 (+08:00); outage-time.ts formats them for
-          every view.
+          `getOutageFeed({ from, to, range })` for the list and the area sheet
+          (legacy `period` still accepted for compatibility). Reads the
+          advisories overlapping the selected PHT date range from the store,
+          including scheduled advisories by default, merges a scheduled outage
+          with the unscheduled report of the same event, and derives each
+          status from the downtime rule, so a scheduled outage inside its
+          window is "ongoing". The feed service accepts `OutageQuery`
+          (`OutagePeriod | RangeSearch`). Times go out as ISO 8601 (+08:00);
+          outage-time.ts formats them for every view.
         '''
       }
 
@@ -224,10 +236,11 @@ model {
       overlayFn = component "Map overlay" {
         technology "server function"
         description '''
-          `getOutageOverlay({ period, utilityId? })`, `getUtilityGeo({ utilityId? })`,
-          and `getUtilitiesOverview({ period })` (per-utility notice counts,
-          island, LGU count, capabilities and map center for the directory and
-          national map):
+          `getOutageOverlay({ from, to, range, utilityId? })` (legacy `period`
+          still accepted), `getUtilityGeo({ utilityId? })`, and
+          `getUtilitiesOverview({ from, to, range })` (per-utility notice
+          counts, island, LGU count, capabilities and map center for the
+          directory and national map):
           `getUtilityGeo` returns bounds, city names, province names, and
           centroids for the requested utility from its pre-sliced R2 geo file
           (`geo/utilities/<id>.json`); `getUtilitiesOverview` reads the
@@ -239,8 +252,11 @@ model {
           missing or stale does it fall back to live placement (code area
           matcher in `src/outages/areas/`, gated saved AI answers, then every
           barangay on a mapped feeder). `ongoing` while it is downtime,
-          `resolvedRecently` when restored within the period. Scheduled outages
-          count as downtime only inside their window.
+          `resolvedRecently` when restored within the selected range.
+          Scheduled advisories are included by default when they overlap the
+          range, and scheduled outages count as downtime only inside their
+          window. The overlay and overview services accept `OutageQuery`
+          (`OutagePeriod | RangeSearch`).
         '''
       }
 
@@ -267,7 +283,8 @@ model {
           envelope (`version: "v1"`, `generatedAt`, `psgcVersion: "Q2_2024"`,
           attribution). `GET /api/v1/utilities` lists active utilities with
           their franchise metadata (cache 1 h / 1 day). `GET
-          /api/v1/outages?utility=&period=` returns the normalized advisories
+          /api/v1/outages?utility=&period=` (`period` stays the legacy
+          today / this_week / last_week) returns the normalized advisories
           plus overlay-resolved 10-digit PSGC areas and unresolved count
           (60 s / 300 s / stale-while-revalidate 600 s). `GET
           /api/v1/uptime?utility=&window=&pcode=` returns the utility uptime
@@ -664,26 +681,26 @@ model {
   user -> beacon.web.utilitiesPage "browses electric utilities"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"
 
-  beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ period })" {
+  beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? })" {
     technology "TanStack Start server function"
   }
-  beacon.web.map -> beacon.server.overlayFn "getUtilitiesOverview({ period }) in national scope" {
+  beacon.web.map -> beacon.server.overlayFn "getUtilitiesOverview({ from, to, range }) in national scope" {
     technology "TanStack Start server function"
   }
-  beacon.web.utilitiesPage -> beacon.server.overlayFn "getUtilitiesOverview({ period })" {
+  beacon.web.utilitiesPage -> beacon.server.overlayFn "getUtilitiesOverview({ from, to, range })" {
     technology "TanStack Start server function"
   }
   beacon.web.utilitiesPage -> beacon.web.map "links to a utility (?u=) or national map (?scope=national)"
-  beacon.web.map -> beacon.server.feed "getOutageFeed({ period })" {
+  beacon.web.map -> beacon.server.feed "getOutageFeed({ from, to, range })" {
     technology "TanStack Start server function"
   }
-  beacon.web.outageList -> beacon.server.feed "getOutageFeed({ period })" {
+  beacon.web.outageList -> beacon.server.feed "getOutageFeed({ from, to, range })" {
     technology "TanStack Start server function"
   }
-  beacon.web.summaryPage -> beacon.server.overlayFn "getOutageOverlay({ period })" {
+  beacon.web.summaryPage -> beacon.server.overlayFn "getOutageOverlay({ from, to, range })" {
     technology "TanStack Start server function"
   }
-  beacon.web.summaryPage -> beacon.server.feed "getOutageFeed({ period })" {
+  beacon.web.summaryPage -> beacon.server.feed "getOutageFeed({ from, to, range })" {
     technology "TanStack Start server function"
   }
   beacon.web.summaryPage -> beacon.server.uptimeFn "getUptime({ window }), getBarangayUptime({ window, pcode })" {
@@ -708,8 +725,8 @@ model {
     technology "TanStack Start server function"
   }
 
-  beacon.web.periodStore -> beacon.web.map "selected period"
-  beacon.web.periodStore -> beacon.web.outageList "selected period"
+  beacon.web.rangeSelector -> beacon.web.map "selected date range"
+  beacon.web.rangeSelector -> beacon.web.outageList "selected date range"
 
   beacon.web.map -> beacon.web.areaSheet "opens drill-down"
   beacon.web.areaSheet -> beacon.web.map "highlights affected pcodes"

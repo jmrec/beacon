@@ -12,6 +12,11 @@ import {
   loadUtilityGeoSlice,
   type UtilityGeoData,
 } from "./geo-bundle.ts";
+import {
+  isValidDateString,
+  type OutageQuery,
+  type RangeSearch,
+} from "./outage-range.ts";
 import type { OutageFeed, OutagePeriod } from "./types.ts";
 import type {
   BarangayUptime,
@@ -38,10 +43,47 @@ const utilityId = z
   )
   .optional();
 
-const periodInput = z.object({
-  period: z.enum(["today", "this_week", "last_week"]),
-  utilityId,
-});
+const rangeFields = {
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidDateString, "Invalid calendar date")
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidDateString, "Invalid calendar date")
+    .optional(),
+  range: z.literal("all").optional(),
+  period: z.enum(["today", "this_week", "last_week"]).optional(),
+};
+
+interface OutageQueryInput extends RangeSearch {
+  period?: OutagePeriod;
+  utilityId?: string;
+}
+
+const queryInput = z.object({ ...rangeFields, utilityId });
+
+function toOutageQuery(data: {
+  from?: string;
+  to?: string;
+  range?: "all";
+  period?: OutagePeriod;
+}): OutageQuery {
+  if (
+    data.from !== undefined ||
+    data.to !== undefined ||
+    data.range === "all"
+  ) {
+    const search: RangeSearch = {};
+    if (data.from !== undefined) search.from = data.from;
+    if (data.to !== undefined) search.to = data.to;
+    if (data.range === "all") search.range = "all";
+    return search;
+  }
+  return data.period ?? {};
+}
 
 const windowInput = z.object({
   window: z.enum(UPTIME_WINDOW_VALUES),
@@ -49,24 +91,23 @@ const windowInput = z.object({
 });
 
 export const getOutageOverlay = createServerFn({ method: "GET" })
-  .validator((data: { period: OutagePeriod; utilityId?: string }) =>
-    periodInput.parse(data),
-  )
+  .validator((data: OutageQueryInput) => queryInput.parse(data))
   .handler(async ({ data }): Promise<AreaOverlayOutage[]> => {
     const { overlay } = await getOutageServices();
     return overlay.getOverlay(
-      data.period,
+      toOutageQuery(data),
       data.utilityId ?? DEFAULT_UTILITY_ID,
     );
   });
 
 export const getOutageFeed = createServerFn({ method: "GET" })
-  .validator((data: { period: OutagePeriod; utilityId?: string }) =>
-    periodInput.parse(data),
-  )
+  .validator((data: OutageQueryInput) => queryInput.parse(data))
   .handler(async ({ data }): Promise<OutageFeed> => {
     const { feed } = await getOutageServices();
-    return feed.getFeed(data.period, data.utilityId ?? DEFAULT_UTILITY_ID);
+    return feed.getFeed(
+      toOutageQuery(data),
+      data.utilityId ?? DEFAULT_UTILITY_ID,
+    );
   });
 
 export const barangayWindowInput = windowInput.extend({
@@ -115,15 +156,13 @@ const analyticsInput = z.object({
   utilityId,
 });
 
-const overviewInput = z.object({
-  period: z.enum(["today", "this_week", "last_week"]),
-});
+const overviewInput = z.object(rangeFields);
 
 export const getUtilitiesOverview = createServerFn({ method: "GET" })
-  .validator((data: { period: OutagePeriod }) => overviewInput.parse(data))
+  .validator((data: OutageQueryInput) => overviewInput.parse(data))
   .handler(async ({ data }): Promise<UtilitiesOverview> => {
     const { overview } = await getOutageServices();
-    return overview.getOverview(data.period);
+    return overview.getOverview(toOutageQuery(data));
   });
 
 export const getUtilityGeo = createServerFn({ method: "GET" })

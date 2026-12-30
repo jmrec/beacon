@@ -1,12 +1,15 @@
 import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
-import type { OutagePeriod } from "#/outages/types.ts";
+import { type RangeSearch, rangePresetFor } from "#/outages/outage-range.ts";
 import type { FeederUptime, UptimeWindow } from "#/outages/uptime.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import { affectedAreasOf, areaLevelOf, pcodeAtLevel } from "./sheet.ts";
 
-/** Uptime has no "last week" window, so both weekly periods use the last 7 days. */
-export function summaryWindow(period: OutagePeriod): UptimeWindow {
-  return period === "today" ? "24h" : "7d";
+/** Uptime keeps a 24 h window only for Today; every other range uses the last 7 days. */
+export function summaryWindow(
+  search: RangeSearch,
+  now: Date = new Date(),
+): UptimeWindow {
+  return rangePresetFor(search, now) === "today" ? "24h" : "7d";
 }
 
 export const WINDOW_TEXT: Record<

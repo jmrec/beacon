@@ -203,6 +203,81 @@ describe("UtilitiesOverviewService", () => {
     expect(spy.mock.calls[0]).toHaveLength(1);
   });
 
+  it("reads the store once with the PHT span for a range query", async () => {
+    const store = await seededStore();
+    const spy = vi.spyOn(store, "listAdvisories");
+    const service = new UtilitiesOverviewService({ store, clock });
+
+    const overview = await service.getOverview({
+      from: "2026-12-29",
+      to: "2026-12-29",
+    });
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({
+      from: new Date("2026-12-28T16:00:00.000Z"),
+      to: new Date("2026-12-29T15:59:59.999Z"),
+    });
+    expect(spy.mock.calls[0]).toHaveLength(1);
+    expect(overview.period).toEqual({
+      from: "2026-12-29",
+      to: "2026-12-29",
+    });
+    const byId = (id: string) =>
+      overview.utilities.find((utility) => utility.id === id);
+    expect(byId("beneco")?.counts).toEqual({
+      total: 2,
+      ongoing: 1,
+      scheduled: 0,
+      unscheduled: 2,
+    });
+    expect(byId("veco")?.counts).toEqual({
+      total: 2,
+      ongoing: 2,
+      scheduled: 2,
+      unscheduled: 0,
+    });
+    expect(byId("aleco")?.counts).toEqual({
+      total: 0,
+      ongoing: 0,
+      scheduled: 0,
+      unscheduled: 0,
+    });
+    expect(overview.totals).toEqual({
+      utilities: listActiveUtilities().length,
+      utilitiesWithNotices: 2,
+      notices: 4,
+      ongoing: 3,
+    });
+  });
+
+  it("includes distant notices for range=all and echoes the range", async () => {
+    const store = await seededStore();
+    await store.upsertAdvisories([
+      advisory({
+        id: 30,
+        utilityId: "aleco",
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: iso("2027-06-01T00:00:00Z"),
+        endsAt: iso("2027-06-01T08:00:00Z"),
+      }),
+    ]);
+    const service = new UtilitiesOverviewService({ store, clock });
+    const week = await service.getOverview("this_week");
+    const all = await service.getOverview({ range: "all" });
+
+    expect(all.period).toEqual({ range: "all" });
+    const alecoWeek = week.utilities.find((u) => u.id === "aleco")?.counts;
+    const alecoAll = all.utilities.find((u) => u.id === "aleco")?.counts;
+    expect(alecoAll?.total).toBe((alecoWeek?.total ?? 0) + 1);
+    expect(
+      (await service.getOverview({ from: "2026-12-29" })).utilities.find(
+        (u) => u.id === "aleco",
+      )?.counts.total,
+    ).toBe((alecoWeek?.total ?? 0) + 1);
+  });
+
   it("counts notices, folds twins, and excludes cancelled and withdrawn", async () => {
     const store = await seededStore();
     const service = new UtilitiesOverviewService({ store, clock });

@@ -21,7 +21,7 @@ import type {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { repairMojibake } from "#/lib/mojibake.ts";
 import { psgcToTileId, tileIdToPsgc, tilePsgcFor } from "#/lib/psgc.ts";
-import type { OutageFeed, OutagePeriod } from "#/outages/types.ts";
+import type { OutageFeed } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { getUtility } from "../outages/utilities";
 import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
@@ -2253,7 +2253,6 @@ function BoundaryLayers({
 export default function OutageMap({
   resolvedAreas,
   utilityId = "beneco",
-  period: _period,
   outages,
   nodes,
   onNodesChange,
@@ -2272,7 +2271,6 @@ export default function OutageMap({
 }: {
   resolvedAreas?: AreaOverlayOutage[];
   utilityId?: string;
-  period: OutagePeriod;
   outages?: OutageFeed;
   nodes: SheetNode[];
   onNodesChange: (nodes: SheetNode[]) => void;
@@ -3203,7 +3201,7 @@ export default function OutageMap({
                 {nationalOverview && (
                   <p className="text-xs text-muted-foreground tabular-nums">
                     {nationalOverview.totals.notices === 0
-                      ? "No notices in this period."
+                      ? "No notices in this range."
                       : `${nationalOverview.totals.notices} notices across ${nationalOverview.totals.utilitiesWithNotices} utilities.`}
                   </p>
                 )}

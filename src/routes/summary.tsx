@@ -36,7 +36,7 @@ import {
   getUptime,
 } from "#/outages/outage.functions.ts";
 import { dateTimeText } from "#/outages/outage-time.ts";
-import type { Outage, OutageFeed, OutagePeriod } from "#/outages/types.ts";
+import type { Outage, OutageFeed } from "#/outages/types.ts";
 import type { BarangayUptime, UptimeWindow } from "#/outages/uptime.ts";
 import { feederLabel, uptimeLabel } from "#/outages/uptime-format.ts";
 import { getUtility } from "#/outages/utilities.ts";
@@ -50,9 +50,9 @@ const LINK =
   "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]";
 
 function SummaryPage() {
-  const { period } = Route.useSearch();
+  const { from, to, range } = Route.useSearch();
   const { u } = useSearch({ from: "__root__" });
-  const window = summaryWindow(period);
+  const window = summaryWindow({ from, to, range });
 
   return (
     <main id="main-content">
@@ -66,7 +66,7 @@ function SummaryPage() {
       <div className="page-wrap px-4 py-10 sm:py-14">
         <div className="flex max-w-3xl flex-col gap-10">
           <PinnedAreas window={window} />
-          <ReliabilitySection period={period} window={window} utilityId={u} />
+          <ReliabilitySection window={window} utilityId={u} />
         </div>
       </div>
     </main>
@@ -469,11 +469,9 @@ function HomeHistory({
 }
 
 function ReliabilitySection({
-  period,
   window,
   utilityId,
 }: {
-  period: OutagePeriod;
   window: UptimeWindow;
   utilityId: string;
 }) {
@@ -502,11 +500,7 @@ function ReliabilitySection({
           Least reliable feeders
         </h2>
         <p className="text-sm text-(--sea-ink-soft)">
-          Share of the {text.label} with power
-          {period === "last_week"
-            ? ", since uptime is kept as a rolling window"
-            : ""}
-          .
+          Share of the {text.label} with power.
         </p>
       </div>
 

@@ -11,7 +11,7 @@ export const Route = createFileRoute("/")({
     }
     throw redirect({
       to: startPath(readStartPage()),
-      search: { period: search.period },
+      search: { from: search.from, to: search.to, range: search.range },
       replace: true,
     });
   },
