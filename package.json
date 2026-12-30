@@ -25,6 +25,7 @@
     "c4:check": "node .agents/hooks/likec4-docs/hook.mjs --all",
     "sync:bettergov": "tsx scripts/sync-bettergov.ts",
     "geo:slice": "tsx scripts/slice-geo-bundle.ts",
+    "areas:seed": "tsx scripts/seed-area-catalog.ts",
     "seed:mock": "tsx scripts/seed-mock.ts",
     "poll:once": "tsx scripts/poll-once.ts",
     "dedupe:advisories": "tsx scripts/dedupe-advisories.ts",

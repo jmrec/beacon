@@ -87,7 +87,7 @@ describe("D1OutageStore", () => {
     fake.sqlite.close();
   });
 
-  it("applies migrations/0001_initial.sql cleanly", () => {
+  it("applies migrations cleanly", () => {
     const tables = fake.sqlite
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -97,6 +97,12 @@ describe("D1OutageStore", () => {
     expect(tables).toEqual([
       "advisories",
       "advisory_placements",
+      "area_catalog",
+      "area_catalog_fts",
+      "area_catalog_fts_config",
+      "area_catalog_fts_data",
+      "area_catalog_fts_docsize",
+      "area_catalog_fts_idx",
       "area_resolutions",
       "cause_categories",
       "gaps",
@@ -113,6 +119,7 @@ describe("D1OutageStore", () => {
       "advisories_ends_at",
       "advisories_state",
       "advisories_utility_starts_at",
+      "area_catalog_seed_batch",
       "gaps_utility_at",
     ]);
   });

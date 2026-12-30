@@ -1,6 +1,11 @@
 import { llmEnv } from "../resolver/env.ts";
 import { resolveArea } from "../resolver/resolver.ts";
 import { AnalyticsService } from "./analytics.ts";
+import {
+  type AreaSearchService,
+  createD1AreaSearch,
+  searchAreaCatalog,
+} from "./area-search.ts";
 import { OutageFeedService } from "./feed-service.ts";
 import { ensureGeoBundleLoaded } from "./geo-bundle.ts";
 import { OverlayService } from "./overlay.ts";
@@ -8,6 +13,7 @@ import { ResolverInspector } from "./resolver-inspector.ts";
 import {
   createBindingD1Executor,
   type D1DatabaseLike,
+  type D1Executor,
   D1OutageStore,
 } from "./store/d1-store.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
@@ -17,6 +23,7 @@ import { UtilitiesOverviewService } from "./utilities-overview.ts";
 
 interface Runtime {
   store: OutageStore;
+  areaSearch: AreaSearchService;
   overlay: OverlayService;
   feed: OutageFeedService;
   uptime: UptimeService;
@@ -25,14 +32,22 @@ interface Runtime {
   inspector: ResolverInspector;
 }
 
+interface StoreRuntime {
+  store: OutageStore;
+  d1?: D1Executor;
+}
+
 let runtime: Runtime | undefined;
 
-async function createStore(): Promise<OutageStore> {
+async function createStore(): Promise<StoreRuntime> {
   if (typeof process === "undefined" || !process.env.VITEST) {
     try {
       const { env } = await import("cloudflare:workers");
       const db = (env as unknown as { DB?: D1DatabaseLike }).DB;
-      if (db) return new D1OutageStore(createBindingD1Executor(db));
+      if (db) {
+        const d1 = createBindingD1Executor(db);
+        return { store: new D1OutageStore(d1), d1 };
+      }
     } catch {
       // Node scripts and tests have no cloudflare:workers module; fall through.
     }
@@ -40,14 +55,22 @@ async function createStore(): Promise<OutageStore> {
   console.warn(
     "[outages] no D1 binding available: using an in-memory store, history is lost on restart",
   );
-  return new InMemoryOutageStore();
+  return { store: new InMemoryOutageStore() };
+}
+
+function createAreaSearch(d1?: D1Executor): AreaSearchService {
+  if (d1) return createD1AreaSearch(d1);
+  return {
+    search: (query, limit) => searchAreaCatalog(query, limit),
+  };
 }
 
 async function getRuntime(): Promise<Runtime> {
   if (runtime) return runtime;
-  const store = await createStore();
+  const { store, d1 } = await createStore();
   runtime = {
     store,
+    areaSearch: createAreaSearch(d1),
     overlay: new OverlayService({ store }),
     feed: new OutageFeedService({ store }),
     uptime: new UptimeService({ store }),
@@ -62,7 +85,10 @@ async function getRuntime(): Promise<Runtime> {
 }
 
 export async function getOutageServices(): Promise<
-  Pick<Runtime, "overlay" | "feed" | "uptime" | "analytics" | "overview">
+  Pick<
+    Runtime,
+    "overlay" | "feed" | "uptime" | "analytics" | "overview" | "areaSearch"
+  >
 > {
   const current = await getRuntime();
   return {
@@ -71,6 +97,7 @@ export async function getOutageServices(): Promise<
     uptime: current.uptime,
     analytics: current.analytics,
     overview: current.overview,
+    areaSearch: current.areaSearch,
   };
 }
 

@@ -330,20 +330,35 @@ model {
       }
 
       areaSearch = component "Area search" {
-        technology "server function"
+        technology "server function · D1 FTS5"
         description '''
           `searchAreas({ query, limit? })`: searches every province, city or
           municipality, and barangay served by an active utility, for the
-          current-area and pinned-area dialogs. Reads the PSGC gazetteer (`loadPsgcGazetteer`)
-          and the active utilities registry, builds a module-level index
-          (cached by gazetteer identity), and returns up to `limit` (1–25,
-          default 10) `AreaSearchResult`s (`level`, `pcode`, `labels`,
+          current-area and pinned-area dialogs. On the Worker with a D1
+          binding, `createD1AreaSearch` queries the `area_catalog_fts` FTS5
+          table (joined to `area_catalog`) with quoted prefix tokens, so the
+          42k-barangay gazetteer JSON is never loaded for search. Matching is
+          token-prefix AND in both D1 and the in-memory index: the folded
+          query splits into alphanumeric tokens and every token must be a
+          prefix of at least one token in `folded_primary` or `folded_place`,
+          so mid-word substrings do not match; the in-memory index pre-splits
+          entry tokens at build time. Ranking is identical in both paths:
+          the whole folded query as a primary prefix uses `rank_bonus`,
+          primary substring uses 2.0 + `rank_bonus`, and every other token
+          match uses 4.0, ordered by rank then insertion/rowid order. A blank
+          query returns `[]` without touching D1. D1 runs the FTS5 query
+          first and returns any rows immediately; only on 0 rows does it
+          check `SELECT 1 FROM area_catalog LIMIT 1` to tell a genuine
+          0-match (return `[]`, no gazetteer load) from an empty or missing
+          table, in which case it falls back transparently to the in-memory
+          index built from `loadPsgcGazetteer` and the active utilities
+          registry (cached by gazetteer identity). Returns up to `limit`
+          (1–25, default 10) `AreaSearchResult`s (`level`, `pcode`, `labels`,
           `utilityIds` in utilities order). A city or barangay lists every
           utility serving it; a province exists only when it has a
           province-level PSGC and a gazetteer name (NCR has none). Matching
-          folds case and diacritics; prefix matches rank ahead of substring
-          and place matches. Query is at most 100 characters; a blank query
-          returns `[]`.
+          folds case and diacritics. Query is at most 100 characters; a blank
+          query returns `[]`. Seed the catalog with `pnpm areas:seed`.
         '''
       }
 
@@ -421,6 +436,25 @@ model {
           for this.
           Takes pairs from SQLITE_FILE or BENECO's mapping; writes a report
           to evals/reports/.
+        '''
+      }
+
+      seedAreaCatalog = component "Area catalog seeder" {
+        technology "tsx script (pnpm areas:seed)"
+        description '''
+          Builds the deduplicated area catalog rows shared with the in-memory
+          index (`buildAreaCatalogRows`) from the PSGC gazetteer
+          (`--source <dir>` or `--base-url`, default `GEO_BUNDLE_BASE_URL` /
+          assets.jmrecondo.com) and active utilities, rejecting an invalid or
+          empty gazetteer and an empty catalog. With `--sql-out <file>` it
+          emits idempotent, zero-downtime seed SQL: chunked multi-row upserts
+          into `area_catalog` tagged with a run `seed_batch`, synced to
+          `area_catalog_fts` by triggers, followed at the end by pruning rows
+          whose `seed_batch` differs (an interrupted run leaves old rows
+          searchable). With `--remote` it pushes the same upserts and final
+          prune through the D1 HTTP API using CLOUDFLARE_ACCOUNT_ID,
+          CLOUDFLARE_D1_DATABASE_ID, and CLOUDFLARE_API_TOKEN with <= 90
+          bound parameters per statement.
         '''
       }
 
@@ -633,7 +667,7 @@ model {
     }
 
     d1 = database "Cloudflare D1 (beacon-db)" {
-      technology "Cloudflare D1 (SQLite) · env.DB binding · migrations/0001_initial.sql"
+      technology "Cloudflare D1 (SQLite) · env.DB binding · migrations/0001_initial.sql · migrations/0002_area_search_fts.sql"
       description '''
         Database `beacon-db`, bound to the Worker as `DB`. Tables `advisories`
         (utility_id, kind, id, state, starts_at, ends_at, JSON data),
@@ -642,8 +676,16 @@ model {
         placedBy, affected scopes, optional AI pcodes, unresolved — and
         updated_at), `pairs`, `gaps`, `area_resolutions` (saved AI
         answers keyed by feeder + area hash), `cause_categories` (AI category
-        per cause wording; editable by hand), and `meta` (pairs refresh time,
-        per-utility coverage start). History is never deleted, except exact
+        per cause wording; editable by hand), `meta` (pairs refresh time,
+        per-utility coverage start), and `area_catalog` (deduplicated
+        province/city/barangay search rows with folded labels, JSON utility
+        ids, rank bonus, and seed_batch for zero-downtime upsert-then-prune
+        seeding, indexed on seed_batch) with its external-content FTS5 table
+        `area_catalog_fts` (folded_primary, folded_place, unicode61)
+        kept in sync by INSERT/DELETE/UPDATE triggers on `area_catalog`.
+        The catalog is seeded by `pnpm areas:seed` (SQL or `--remote`); area
+        search falls back to the in-memory gazetteer index when the table is
+        empty or unavailable. History is never deleted, except exact
         content-equivalent duplicate advisory rows (and their placements)
         removed by the poller's id-churn reconciliation or
         `pnpm dedupe:advisories`; the poller writes the fetched canonical row
@@ -974,13 +1016,15 @@ model {
     technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
   }
   beacon.server.openDataApi -> geoBundle "expand whole-municipality pcodes from pre-sliced gazetteer slice"
-  beacon.server.areaSearch -> geoBundle "load the PSGC gazetteer for the area index (cached)" {
+  beacon.server.areaSearch -> beacon.d1 "query area_catalog_fts (fallback: in-memory gazetteer)"
+  beacon.server.areaSearch -> geoBundle "fallback: load the PSGC gazetteer for the area index (cached)" {
     technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
   }
   beacon.server.uptimeFn -> beacon.server.areaMatcher "fallback: judge notices per barangay"
   beacon.poller.run -> beacon.server.areaMatcher "find notices it cannot fully read"
   beacon.poller.resolver -> beacon.server.areaMatcher "gazetteer for the prompt and the checks"
   beacon.server.seedMock -> beacon.d1 "emit seed SQL for local D1 (--sql-out)"
+  beacon.server.seedAreaCatalog -> beacon.d1 "seed area_catalog (--sql-out or --remote)"
   beacon.server.pendingAliases -> beacon.server.areaMatcher "names not yet in aliases.json"
 
   beacon.web.resolverDevPage -> beacon.server.resolverInspector "inspectResolver / tryResolver"

@@ -45,10 +45,19 @@ Requires Node 24 and pnpm 12.1.
 cp .env.example .env.local   # optional; every setting is optional locally
 pnpm install
 pnpm exec wrangler d1 migrations apply beacon-db --local
+pnpm areas:seed --sql-out /tmp/beacon-areas.sql
+pnpm exec wrangler d1 execute beacon-db --local --file=/tmp/beacon-areas.sql
 pnpm seed:mock --sql-out /tmp/beacon-seed.sql
 pnpm exec wrangler d1 execute beacon-db --local --file=/tmp/beacon-seed.sql
 pnpm dev                      # http://localhost:3000, local D1 persisted in .wrangler/state
 ```
+
+`pnpm areas:seed` fills the D1 FTS5 area search catalog (`area_catalog` +
+`area_catalog_fts`) from the PSGC gazetteer and active utilities, fetching
+the gazetteer from `GEO_BUNDLE_BASE_URL` by default; pass `--source <dir>` to
+read a local gazetteer directory. `searchAreas` queries D1 FTS5 when the
+catalog is populated and falls back transparently to the in-memory gazetteer
+index when D1 is unavailable, unseeded, or has no `area_catalog` table.
 
 The Worker never polls in local dev, so seeded mock advisories stay until you run a poll or re-seed. LLM features are off without `LLM_API_KEY` in `.env.local`.
 
@@ -120,6 +129,27 @@ pnpm exec wrangler d1 migrations apply beacon-db --remote
 ```
 
 The deploy workflow also runs the remote migration step before every deploy.
+
+Seed the D1 FTS5 area search catalog after migrating (and again after a PSGC
+gazetteer refresh). Either push directly with the D1 HTTP API credentials:
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=... \
+CLOUDFLARE_D1_DATABASE_ID=... \
+CLOUDFLARE_API_TOKEN=... \
+pnpm areas:seed --remote
+```
+
+or emit idempotent SQL and apply it with Wrangler:
+
+```sh
+pnpm areas:seed --sql-out /tmp/beacon-areas.sql
+pnpm exec wrangler d1 execute beacon-db --remote --file=/tmp/beacon-areas.sql
+```
+
+Add `--source <dir>` to read the gazetteer from a local directory instead of
+the default `GEO_BUNDLE_BASE_URL`. Until the catalog is seeded, `searchAreas`
+falls back to the in-memory gazetteer index.
 
 ### 2. Slice the geo bundle and upload it to R2
 

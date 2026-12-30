@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { D1Executor, D1Statement } from "./d1-store.ts";
 
-const migrationSql = readFileSync(
-  new URL("../../../migrations/0001_initial.sql", import.meta.url),
-  "utf8",
-);
+const migrationsDir = new URL("../../../migrations/", import.meta.url);
+const migrationSql = readdirSync(migrationsDir)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => readFileSync(new URL(name, migrationsDir), "utf8"))
+  .join("\n");
 
 type SqlValue = string | number | null | Uint8Array;
 
