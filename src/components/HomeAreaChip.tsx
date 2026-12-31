@@ -93,6 +93,13 @@ export default function HomeAreaChip() {
         changing
         onChoose={(area) => {
           saveHomeArea(area);
+          const preferred = preferredUtilityForArea(area, u);
+          if (preferred && preferred !== u) {
+            void navigate({
+              to: ".",
+              search: (prev) => ({ ...prev, u: preferred }),
+            });
+          }
           setChoosing(false);
           if (onMap) showHomeArea();
         }}

@@ -58,6 +58,7 @@ import {
 } from "./feeders.ts";
 import { saveHomeArea } from "./home-area.ts";
 import {
+  geolocationErrorMessage,
   type LocatedAreaResolution,
   type PolygonFeatureLike,
   resolveLocatedArea,
@@ -2603,29 +2604,7 @@ export default function OutageMap({
   };
 
   const handleLocateError = (error: GeolocationPositionError | Error) => {
-    const code = "code" in error ? error.code : undefined;
-    if (code === 1) {
-      setLocateError(
-        "Location access was denied. Enable it in your browser settings.",
-      );
-      return;
-    }
-    if (code === 3) {
-      setLocateError(
-        "Location timed out. Try again or check your device's location services.",
-      );
-      return;
-    }
-    if (code === 2) {
-      setLocateError(
-        "Location unavailable. Check that Location Services are enabled for your browser in device/OS settings.",
-      );
-      return;
-    }
-    setLocateError(
-      error.message ||
-        "Couldn't get your location. Check your device's location services.",
-    );
+    setLocateError(geolocationErrorMessage(error));
   };
 
   const openDetails = (area: PeekedArea | null) => {

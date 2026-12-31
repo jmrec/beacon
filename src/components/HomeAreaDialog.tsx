@@ -1,11 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
-import { Building2, Landmark, MapPin } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useLocation, useSearch } from "@tanstack/react-router";
+import { Building2, Landmark, Loader2, Locate, MapPin } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AreaSearchResult } from "#/outages/area-search.ts";
 import { searchAreas } from "#/outages/outage.functions.ts";
+import { DEFAULT_UTILITY_ID } from "#/outages/utilities.ts";
+import { env } from "../env.ts";
 import { areaContextLabel, areaKindLabel } from "./area-result-label.ts";
 import type { HomeArea } from "./home-area.ts";
+import {
+  geolocationErrorMessage,
+  locateAreaFromPmtiles,
+} from "./locate-area.ts";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
 import {
@@ -48,6 +54,7 @@ export default function HomeAreaDialog({
   onChoose,
   onSkip,
   changing = false,
+  allowLocate = true,
   title,
   description,
   error,
@@ -60,11 +67,30 @@ export default function HomeAreaDialog({
   description?: string;
   open: boolean;
   changing?: boolean;
+  allowLocate?: boolean;
   onChoose: (area: HomeArea) => void;
   onSkip: () => void;
 }) {
   const id = useId();
   const [query, setQuery] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const locateRequest = useRef(0);
+  const locateAbort = useRef<AbortController | null>(null);
+  const { u } = useSearch({ from: "__root__" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset locate state whenever the dialog opens or closes
+  useEffect(() => {
+    locateRequest.current += 1;
+    locateAbort.current?.abort();
+    locateAbort.current = null;
+    setLocating(false);
+    setLocateError(null);
+    return () => {
+      locateRequest.current += 1;
+      locateAbort.current?.abort();
+      locateAbort.current = null;
+    };
+  }, [open]);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -100,6 +126,75 @@ export default function HomeAreaDialog({
     search.isError &&
     !search.isFetching;
 
+  const handleLocate = () => {
+    if (!allowLocate || locating) return;
+    setLocateError(null);
+    if (!("geolocation" in navigator)) {
+      setLocateError(
+        geolocationErrorMessage(
+          new Error("Geolocation is not supported by this browser."),
+        ),
+      );
+      return;
+    }
+    if (!window.isSecureContext) {
+      setLocateError(
+        geolocationErrorMessage(
+          new Error("Location requires a secure connection (HTTPS)."),
+        ),
+      );
+      return;
+    }
+    locateAbort.current?.abort();
+    const controller = new AbortController();
+    locateAbort.current = controller;
+    const request = ++locateRequest.current;
+    setLocating(true);
+    const isAbort = (failure: unknown) =>
+      typeof failure === "object" &&
+      failure !== null &&
+      "name" in failure &&
+      (failure as { name?: unknown }).name === "AbortError";
+    const fail = (failure: unknown) => {
+      if (request !== locateRequest.current || isAbort(failure)) return;
+      setLocating(false);
+      setLocateError(geolocationErrorMessage(failure));
+    };
+    try {
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          if (request !== locateRequest.current) return;
+          const coords = {
+            longitude: position.coords.longitude,
+            latitude: position.coords.latitude,
+          };
+          try {
+            const resolution = await locateAreaFromPmtiles(coords, {
+              pmtilesUrl: env.VITE_BOUNDARY_PMTILES_URL,
+              currentUtilityId: u ?? DEFAULT_UTILITY_ID,
+              signal: controller.signal,
+            });
+            if (request !== locateRequest.current) return;
+            setLocating(false);
+            if (resolution) {
+              onChoose(resolution.homeArea);
+              return;
+            }
+            setLocateError(
+              "Could not find a Philippine barangay or city at your location.",
+            );
+          } catch (failure) {
+            fail(failure);
+          }
+        },
+        fail,
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      );
+    } catch (failure) {
+      fail(failure);
+    }
+  };
+
   return (
     <Dialog
       open={open}
@@ -123,6 +218,34 @@ export default function HomeAreaDialog({
               "Pick your barangay, municipality, or province. Beacon will open on it each time, with its outages. You can change it later from the header."}
           </DialogDescription>
         </DialogHeader>
+
+        {allowLocate && (
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleLocate}
+              disabled={locating}
+              aria-busy={locating}
+              aria-label={
+                locating ? "Finding your location" : "Use my location"
+              }
+              className="h-11 w-full cursor-pointer sm:h-10"
+            >
+              {locating ? (
+                <Loader2 aria-hidden="true" className="animate-spin" />
+              ) : (
+                <Locate aria-hidden="true" />
+              )}
+              {locating ? "Finding your location…" : "Use my location"}
+            </Button>
+            {locateError && (
+              <Alert variant="destructive" className="w-auto">
+                <AlertDescription>{locateError}</AlertDescription>
+              </Alert>
+            )}
+          </div>
+        )}
 
         <Command
           shouldFilter={false}

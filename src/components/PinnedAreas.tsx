@@ -166,6 +166,7 @@ export default function PinnedAreas({ window }: { window: UptimeWindow }) {
         title="Pin an area"
         description="Pick a barangay, municipality, or province to keep an eye on. It will show on this page."
         changing
+        allowLocate={false}
         error={error}
         // The Add button disappears when the 20th pin fills the list.
         onCloseAutoFocus={(e) => {

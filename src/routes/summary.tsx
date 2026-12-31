@@ -3,6 +3,7 @@ import {
   createFileRoute,
   Link,
   useHydrated,
+  useNavigate,
   useSearch,
 } from "@tanstack/react-router";
 import { cn } from "cn";
@@ -87,6 +88,7 @@ function HomeSection({
 }) {
   const hydrated = useHydrated();
   const home = useHomeArea();
+  const navigate = useNavigate();
   const [choosing, setChoosing] = useState(false);
 
   if (!hydrated) return <HomeSkeleton />;
@@ -117,6 +119,13 @@ function HomeSection({
         open={choosing}
         onChoose={(area) => {
           saveHomeArea(area);
+          const preferred = preferredUtilityForArea(area, utilityId);
+          if (preferred && preferred !== utilityId) {
+            void navigate({
+              to: ".",
+              search: (prev) => ({ ...prev, u: preferred }),
+            });
+          }
           setChoosing(false);
         }}
         onSkip={() => setChoosing(false)}

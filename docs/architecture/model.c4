@@ -47,9 +47,11 @@ model {
         description '''
           Header control shown on every page: labels the current area
           ("Current area: <name>") or offers "Set current area". Its menu
-          shows the area on the map, opens "Change current area…" through
-          `HomeAreaDialog` (backed by `searchAreas`), or clears it. Setting
-          an area while not on the map navigates to `/map?u=<utility>&v=area`.
+          shows the area on the map (navigating to `/map?u=<utility>&v=area`
+          when not already on the map), opens "Change current area…" through
+          `HomeAreaDialog` (backed by `searchAreas` plus a "Use my location"
+          button that resolves browser geolocation against `PH_Adm_Boundaries.pmtiles`
+          and updates the current area and `u` in-place), or clears it.
         '''
       }
 
