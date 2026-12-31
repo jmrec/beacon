@@ -1,3 +1,4 @@
+import { formatError } from "../../lib/errors.ts";
 import type { FeederBarangayPair } from "../adms/types.ts";
 import type { Advisory } from "../advisory/types.ts";
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
@@ -84,56 +85,107 @@ interface D1HttpBody {
   errors?: { message?: string }[];
 }
 
+function isRetryableStatement(sql: string): boolean {
+  const normalized = sql.trim().replace(/\s+/g, " ").toUpperCase();
+  if (/^(SELECT|DELETE)\b/.test(normalized)) return true;
+  if (!/^INSERT\b/.test(normalized)) return false;
+  return (
+    /\bON CONFLICT\b/.test(normalized) ||
+    /^INSERT OR (IGNORE|REPLACE)\b/.test(normalized)
+  );
+}
+
+function wait(ms: number): Promise<void> {
+  return ms > 0
+    ? new Promise((resolve) => setTimeout(resolve, ms))
+    : Promise.resolve();
+}
+
 export function createHttpD1Executor(config: {
   accountId: string;
   databaseId: string;
   apiToken: string;
   fetch?: typeof fetch;
+  timeoutMs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
 }): D1Executor {
   const fetchImpl = config.fetch ?? globalThis.fetch;
+  const timeoutMs = config.timeoutMs ?? 30_000;
+  const maxRetries = config.maxRetries ?? 3;
+  const retryDelayMs = config.retryDelayMs ?? 250;
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}/d1/database/${encodeURIComponent(config.databaseId)}/query`;
 
   async function execute(stmt: D1Statement): Promise<unknown[]> {
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${config.apiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ sql: stmt.sql, params: stmt.params ?? [] }),
-    });
-    const text = await response.text();
-    let body: D1HttpBody | null = null;
-    try {
-      body = JSON.parse(text) as D1HttpBody;
-    } catch {
-      body = null;
+    const retryableSql = isRetryableStatement(stmt.sql);
+    for (let attempt = 0; ; attempt += 1) {
+      const retry = async () => {
+        if (!retryableSql || attempt >= maxRetries) return false;
+        await wait(retryDelayMs * 2 ** attempt);
+        return true;
+      };
+      let response: Response;
+      let text: string;
+      try {
+        response = await fetchImpl(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${config.apiToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ sql: stmt.sql, params: stmt.params ?? [] }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        text = await response.text();
+      } catch (error) {
+        if (await retry()) continue;
+        throw new Error(`D1 HTTP fetch failed: ${formatError(error)}`, {
+          cause: error,
+        });
+      }
+      let body: D1HttpBody | null = null;
+      try {
+        body = JSON.parse(text) as D1HttpBody;
+      } catch {
+        body = null;
+      }
+      const detail = body?.errors
+        ?.map((error) => error.message)
+        .filter((message): message is string => Boolean(message))
+        .join("; ");
+      if (!response.ok) {
+        const structuredErrors =
+          Array.isArray(body?.errors) && body.errors.length > 0;
+        const retryable =
+          response.status === 429 ||
+          response.status === 502 ||
+          response.status === 503 ||
+          response.status === 504 ||
+          (response.status === 500 && !structuredErrors);
+        if (retryable && (await retry())) continue;
+        throw new Error(
+          `D1 HTTP query failed (${response.status} ${response.statusText})${detail ? `: ${detail}` : text ? `: ${text}` : ""}`,
+        );
+      }
+      if (!body || body.success !== true) {
+        throw new Error(
+          `D1 HTTP query was not successful${detail ? `: ${detail}` : body ? ": success=false" : ": invalid JSON response"}`,
+        );
+      }
+      if (!Array.isArray(body.result)) {
+        throw new Error(
+          "D1 HTTP query failed: response result is not an array",
+        );
+      }
+      const first = body.result[0] as { results?: unknown } | null | undefined;
+      const results = first?.results;
+      if (first !== undefined && !Array.isArray(results)) {
+        throw new Error(
+          "D1 HTTP query failed: response result[0].results is not an array",
+        );
+      }
+      return Array.isArray(results) ? results : [];
     }
-    const detail = body?.errors
-      ?.map((error) => error.message)
-      .filter((message): message is string => Boolean(message))
-      .join("; ");
-    if (!response.ok) {
-      throw new Error(
-        `D1 HTTP query failed (${response.status} ${response.statusText})${detail ? `: ${detail}` : text ? `: ${text}` : ""}`,
-      );
-    }
-    if (!body || body.success !== true) {
-      throw new Error(
-        `D1 HTTP query was not successful${detail ? `: ${detail}` : body ? ": success=false" : ": invalid JSON response"}`,
-      );
-    }
-    if (!Array.isArray(body.result)) {
-      throw new Error("D1 HTTP query failed: response result is not an array");
-    }
-    const first = body.result[0] as { results?: unknown } | null | undefined;
-    const results = first?.results;
-    if (first !== undefined && !Array.isArray(results)) {
-      throw new Error(
-        "D1 HTTP query failed: response result[0].results is not an array",
-      );
-    }
-    return Array.isArray(results) ? results : [];
   }
 
   return {

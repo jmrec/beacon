@@ -4,6 +4,7 @@
 import { pathToFileURL } from "node:url";
 import { Cron } from "croner";
 import { env } from "../src/env.ts";
+import { formatError } from "../src/lib/errors.ts";
 import { classifyCauses } from "../src/resolver/cause-llm.ts";
 import { llmEnv } from "../src/resolver/env.ts";
 import { getActiveLlm } from "../src/resolver/llm-client.ts";
@@ -35,6 +36,7 @@ import { BrownoutbaClient } from "../src/providers/brownoutba/client.ts";
 import { resolutionKey } from "../src/resolver/resolution-key.ts";
 
 export const DEFAULT_SCHEDULE_WINDOW_MS = 5 * 60_000;
+export const DEFAULT_POLL_CONCURRENCY = 6;
 
 export interface PollOnceSummary {
   frozen: boolean;
@@ -46,8 +48,7 @@ export interface PollOnceSummary {
   gaps?: number;
 }
 
-const describe = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+export const describe = formatError;
 
 export function isUtilityDue(
   schedule: string,
@@ -169,7 +170,10 @@ async function savePlacementsFor(
   if (advisories.size === 0) return 0;
 
   const list = [...advisories.values()];
-  const pairSet = await store.loadPairs();
+  const pairSet =
+    outcome.utility.sourceType === "beneco-adms"
+      ? await store.loadPairs()
+      : null;
   const pairs = pairSet?.pairs ?? [];
   const reference = buildUtilityReference(outcome.utility.id, pairs);
   const version = reference.matcher.version();
@@ -234,6 +238,7 @@ export async function runPollOnce(options: {
   now?: Date;
   respectSchedule?: boolean;
   scheduleWindowMs?: number;
+  concurrency?: number;
 }): Promise<PollOnceSummary> {
   if (options.frozen) return { frozen: true, utilitiesPolled: 0 };
 
@@ -264,11 +269,23 @@ export async function runPollOnce(options: {
       } => entry.poller !== undefined,
     );
 
-  const outcomes = await Promise.all(
-    pollers.map(async ({ utility, poller }): Promise<PollOutcome> => {
+  const outcomes = new Array<PollOutcome>(pollers.length);
+  const requestedConcurrency = options.concurrency ?? DEFAULT_POLL_CONCURRENCY;
+  const concurrency = Math.max(
+    1,
+    Number.isFinite(requestedConcurrency)
+      ? Math.floor(requestedConcurrency)
+      : DEFAULT_POLL_CONCURRENCY,
+  );
+  let next = 0;
+  const worker = async () => {
+    while (next < pollers.length) {
+      const index = next;
+      next += 1;
+      const { utility, poller } = pollers[index];
       try {
         const result = await poller.runOnce();
-        return {
+        outcomes[index] = {
           utility,
           fetched: [...result.fetched],
           changed: [...result.changed],
@@ -276,21 +293,32 @@ export async function runPollOnce(options: {
         };
       } catch (error) {
         const reason = describe(error);
-        await store.recordGap({
-          at: now,
-          source: "advisories",
-          reason,
-          utilityId: utility.id,
-        });
+        try {
+          await store.recordGap({
+            at: now,
+            source: "advisories",
+            reason,
+            utilityId: utility.id,
+          });
+        } catch (gapError) {
+          console.error(
+            `[poll-once] ${utility.id} recordGap failed: ${describe(gapError)}`,
+          );
+        }
         console.error(`[poll-once] ${utility.id} poll failed: ${reason}`);
-        return {
+        outcomes[index] = {
           utility,
           fetched: [],
           changed: [],
           gaps: 1,
         };
       }
-    }),
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, pollers.length) }, () =>
+      worker(),
+    ),
   );
 
   const areaRuns = outcomes
@@ -402,7 +430,7 @@ const entry = process.argv[1]
   : undefined;
 if (entry === import.meta.url) {
   main().catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(describe(error));
     process.exit(1);
   });
 }

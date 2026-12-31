@@ -3,9 +3,14 @@ import type { UtilityConfig } from "../src/outages/utilities.ts";
 import mappingFixture from "../src/outages/adms/fixtures/barangay-mapping.json" with { type: "json" };
 import { AreaFallback } from "../src/outages/area-fallback.ts";
 import { CauseClassifier } from "../src/outages/cause-classifier.ts";
+import { OutagePoller } from "../src/outages/poller.ts";
 import { placementKey } from "../src/outages/store/codec.ts";
 import { InMemoryOutageStore } from "../src/outages/store/memory-store.ts";
-import { isUtilityDue, runPollOnce } from "./poll-once.ts";
+import {
+  describe as describeError,
+  isUtilityDue,
+  runPollOnce,
+} from "./poll-once.ts";
 
 vi.mock("../src/resolver/env.ts", () => ({
   llmEnv: {
@@ -337,5 +342,93 @@ describe("runPollOnce schedule gating", () => {
       input instanceof Request ? input.url : String(input),
     );
     expect(urls.some((url) => url.includes("brownoutba"))).toBe(true);
+  });
+});
+
+describe("runPollOnce concurrency and failures", () => {
+  it("bounds utility polling to the configured concurrency", async () => {
+    const utilities = Array.from({ length: 8 }, (_, index): UtilityConfig => ({
+      ...aleco,
+      id: `aleco-${index}`,
+      name: `ALECO ${index}`,
+      providerSlug: `aleco-${index}`,
+    }));
+    let active = 0;
+    let maxActive = 0;
+    vi.spyOn(OutagePoller.prototype, "runOnce").mockImplementation(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      return {
+        ran: true,
+        advisories: 0,
+        open: 0,
+        gaps: 0,
+        withdrawn: 0,
+        mapping: "cached",
+        fetched: [],
+        changed: [],
+      };
+    });
+    const store = new InMemoryOutageStore();
+    const summary = await runPollOnce({
+      store,
+      utilities,
+      now: NOW,
+      concurrency: 2,
+    });
+    expect(summary.utilitiesPolled).toBe(8);
+    expect(maxActive).toBe(2);
+  });
+
+  it("survives a recordGap failure without aborting the run", async () => {
+    const cause = Object.assign(new Error("socket hang up"), {
+      code: "ECONNRESET",
+    });
+    vi.spyOn(OutagePoller.prototype, "runOnce").mockRejectedValue(
+      new TypeError("fetch failed", { cause }),
+    );
+    const store = new InMemoryOutageStore();
+    vi.spyOn(store, "recordGap").mockRejectedValue(
+      new Error("D1 HTTP fetch failed"),
+    );
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const summary = await runPollOnce({
+      store,
+      utilities: [beneco, aleco],
+      now: NOW,
+    });
+    expect(summary).toMatchObject({
+      frozen: false,
+      utilitiesPolled: 2,
+      gaps: 2,
+    });
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.stringContaining("recordGap failed"),
+    );
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "poll failed: fetch failed (ECONNRESET socket hang up)",
+      ),
+    );
+  });
+
+  it("formats an error with its cause code and message", () => {
+    const cause = Object.assign(new Error("socket hang up"), {
+      code: "ECONNRESET",
+    });
+    const fetchError = new TypeError("fetch failed", { cause });
+    expect(describeError(fetchError)).toBe(
+      "fetch failed (ECONNRESET socket hang up)",
+    );
+    expect(describeError(new Error("plain failure"))).toBe("plain failure");
+    expect(describeError(new Error("null cause", { cause: null }))).toBe(
+      "null cause",
+    );
+    const wrapped = new Error(`D1 HTTP fetch failed: ${describeError(fetchError)}`, {
+      cause: fetchError,
+    });
+    expect(describeError(wrapped)).toBe(wrapped.message);
   });
 });

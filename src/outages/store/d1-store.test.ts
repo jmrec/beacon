@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Advisory } from "../advisory/types.ts";
 import {
   createBindingD1Executor,
@@ -470,6 +470,267 @@ describe("D1 drivers", () => {
     });
     await expect(executor.query({ sql: "SELECT 1" })).rejects.toThrow(
       /D1 HTTP query failed: response result is not an array/,
+    );
+  });
+
+  it("createHttpD1Executor retries transient fetch failures and succeeds", async () => {
+    let calls = 0;
+    const fetchMock = (async () => {
+      calls += 1;
+      if (calls < 3) {
+        throw Object.assign(new TypeError("fetch failed"), {
+          cause: Object.assign(new Error("socket hang up"), {
+            code: "ECONNRESET",
+          }),
+        });
+      }
+      return Response.json({
+        success: true,
+        result: [{ results: [{ id: 11 }] }],
+      });
+    }) as typeof fetch;
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: fetchMock,
+      retryDelayMs: 0,
+    });
+    await expect(executor.query({ sql: "SELECT 11" })).resolves.toEqual([
+      { id: 11 },
+    ]);
+    expect(calls).toBe(3);
+  });
+
+  it.each([
+    429, 502, 503, 504,
+  ])("createHttpD1Executor retries HTTP %i responses and succeeds", async (status) => {
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response("busy", { status, statusText: "Transient" }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          result: [{ results: [{ id: 12 }] }],
+        }),
+      );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+    await expect(executor.query({ sql: "SELECT 12" })).resolves.toEqual([
+      { id: 12 },
+    ]);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("createHttpD1Executor retries a 500 without structured JSON errors", async () => {
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("gateway error", { status: 500 }))
+      .mockResolvedValueOnce(
+        Response.json({ success: true, result: [{ results: [] }] }),
+      );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+    await expect(executor.query({ sql: "SELECT 1" })).resolves.toEqual([]);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("createHttpD1Executor reports cause details after exhausting retries", async () => {
+    const rootCause = Object.assign(
+      new Error("getaddrinfo ENOTFOUND api.cloudflare.com"),
+      { code: "ENOTFOUND" },
+    );
+    const fetchError = Object.assign(new TypeError("fetch failed"), {
+      cause: rootCause,
+    });
+    const mock = vi.fn(async () => {
+      throw fetchError;
+    });
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      maxRetries: 2,
+      retryDelayMs: 0,
+    });
+    const caught = await executor.query({ sql: "SELECT 1" }).then(
+      () => {
+        throw new Error("expected the query to fail");
+      },
+      (error: unknown) => error,
+    );
+    expect(mock).toHaveBeenCalledTimes(3);
+    expect(caught).toBeInstanceOf(Error);
+    const error = caught as Error & { cause?: unknown };
+    expect(error.message).toContain("D1 HTTP fetch failed: fetch failed");
+    expect(error.message).toContain("ENOTFOUND");
+    expect(error.message).toContain("getaddrinfo ENOTFOUND");
+    expect(error.cause).toBe(fetchError);
+  });
+
+  it.each([
+    [400, { success: false, errors: [{ message: "bad request" }] }],
+    [500, { success: false, errors: [{ message: "no such table: missing" }] }],
+  ])("createHttpD1Executor does not retry HTTP %i with structured JSON errors", async (status, body) => {
+    const mock = vi.fn(async () =>
+      Response.json(body, { status, statusText: "Permanent" }),
+    );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+    await expect(executor.query({ sql: "SELECT 1" })).rejects.toThrow(
+      `D1 HTTP query failed (${status} Permanent)`,
+    );
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("createHttpD1Executor retries INSERT ... ON CONFLICT on fetch failure", async () => {
+    let calls = 0;
+    const fetchMock = (async () => {
+      calls += 1;
+      if (calls === 1) throw new TypeError("fetch failed");
+      return Response.json({ success: true, result: [{ results: [] }] });
+    }) as typeof fetch;
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: fetchMock,
+      retryDelayMs: 0,
+    });
+    await expect(
+      executor.query({
+        sql: `INSERT INTO advisories (utility_id, kind, id) VALUES (?, ?, ?)
+              ON CONFLICT (utility_id, kind, id) DO UPDATE SET id = excluded.id`,
+        params: ["beneco", "unscheduled", 1],
+      }),
+    ).resolves.toEqual([]);
+    expect(calls).toBe(2);
+  });
+
+  it.each([
+    "INSERT OR IGNORE INTO gaps (at) VALUES (?)",
+    "INSERT OR REPLACE INTO gaps (at) VALUES (?)",
+  ])("createHttpD1Executor retries %s on a 503 response", async (sql) => {
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ success: true, result: [{ results: [] }] }),
+      );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+    await expect(executor.query({ sql })).resolves.toEqual([]);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("createHttpD1Executor does not retry a plain INSERT on fetch failure", async () => {
+    const mock = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      maxRetries: 2,
+      retryDelayMs: 0,
+    });
+    await expect(
+      executor.query({
+        sql: "INSERT INTO gaps (at, source, reason, utility_id) VALUES (?, ?, ?, ?)",
+        params: [1, "advisories", "timeout", "beneco"],
+      }),
+    ).rejects.toThrow("D1 HTTP fetch failed: fetch failed");
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("createHttpD1Executor does not retry a plain INSERT on timeout", async () => {
+    const mock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+        }),
+    );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      timeoutMs: 5,
+      maxRetries: 2,
+      retryDelayMs: 0,
+    });
+    await expect(
+      executor.query({
+        sql: "INSERT INTO pairs (feeder, barangay_id, barangay, municipality) VALUES (?, ?, ?, ?)",
+        params: ["FEEDER_03", 1, "Asin", "BAGUIO CITY"],
+      }),
+    ).rejects.toThrow(/D1 HTTP fetch failed: .*timeout/i);
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("createHttpD1Executor does not retry a plain INSERT on a 503 response", async () => {
+    const mock = vi.fn(
+      async () => new Response("busy", { status: 503, statusText: "Busy" }),
+    );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      maxRetries: 2,
+      retryDelayMs: 0,
+    });
+    await expect(
+      executor.query({ sql: "INSERT INTO gaps (at) VALUES (?)", params: [1] }),
+    ).rejects.toThrow("D1 HTTP query failed (503 Busy)");
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("createHttpD1Executor aborts requests after timeoutMs", async () => {
+    const mock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+        }),
+    );
+    const executor = createHttpD1Executor({
+      accountId: "acct-1",
+      databaseId: "db-1",
+      apiToken: "token-1",
+      fetch: mock as unknown as typeof fetch,
+      timeoutMs: 5,
+      maxRetries: 0,
+    });
+    await expect(executor.query({ sql: "SELECT 1" })).rejects.toThrow(
+      /D1 HTTP fetch failed: .*timeout/i,
     );
   });
 });

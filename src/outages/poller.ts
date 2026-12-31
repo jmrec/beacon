@@ -195,15 +195,19 @@ export class OutagePoller {
         reason: string,
       ) => {
         gaps += 1;
-        await this.store.recordGap({
-          at: now,
-          source,
-          reason,
-          utilityId: this.utilityId,
-        });
+        try {
+          await this.store.recordGap({
+            at: now,
+            source,
+            reason,
+            utilityId: this.utilityId,
+          });
+        } catch (error) {
+          this.logger.error(`poll: failed to record ${source} gap`, error);
+        }
       };
 
-      const { fetched, changed, withdrawn } = await this.pollAdvisories(
+      const { fetched, changed, withdrawn, open } = await this.pollAdvisories(
         signal,
         recordGap,
       );
@@ -214,7 +218,8 @@ export class OutagePoller {
       return {
         ran: true,
         advisories: fetched.length,
-        open: (await this.store.listOpenAdvisories(this.utilityId)).length,
+        open:
+          open ?? (await this.store.listOpenAdvisories(this.utilityId)).length,
         gaps,
         withdrawn,
         mapping,
@@ -233,6 +238,7 @@ export class OutagePoller {
     fetched: Advisory[];
     changed: Advisory[];
     withdrawn: number;
+    open: number | undefined;
   }> {
     const results = await Promise.allSettled(
       this.periods.map((period) =>
@@ -325,13 +331,15 @@ export class OutagePoller {
     const byKey = new Map(
       chosen.map((advisory) => [advisoryKey(advisory), advisory]),
     );
-    const withdrawn = results.every((result) => result.status === "fulfilled")
+    const withdrawal = results.every((result) => result.status === "fulfilled")
       ? await this.withdrawMissing(byKey)
-      : [];
+      : null;
+    const withdrawn = withdrawal?.gone ?? [];
     return {
       fetched: chosen,
       changed: [...changed, ...withdrawn],
       withdrawn: withdrawn.length,
+      open: withdrawal?.open,
     };
   }
 
@@ -388,13 +396,13 @@ export class OutagePoller {
 
   private async withdrawMissing(
     seen: ReadonlyMap<string, Advisory>,
-  ): Promise<Advisory[]> {
+  ): Promise<{ gone: Advisory[]; open: number }> {
     const open = await this.store.listOpenAdvisories(this.utilityId);
     const gone = open
       .filter((a) => !seen.has(`${this.utilityId}:${a.kind}:${a.id}`))
       .map((a) => ({ ...a, state: "withdrawn" as const }));
     if (gone.length > 0) await this.store.upsertAdvisories(gone);
-    return gone;
+    return { gone, open: open.length - gone.length };
   }
 
   private async pollMapping(

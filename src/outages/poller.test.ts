@@ -111,6 +111,50 @@ describe("OutagePoller.runOnce", () => {
     expect(await store.listAdvisories(everything)).toHaveLength(2);
   });
 
+  it("does not abort the poll when recording a gap fails", async () => {
+    const store = new InMemoryOutageStore();
+    store.recordGap = async () => {
+      throw new Error("D1 down");
+    };
+    const errors: string[] = [];
+    const advisories = new FakeAdvisories({
+      this_week: [advisory({ id: 1 })],
+      last_week: [],
+    });
+    advisories.failing.add("last_week");
+    const poller = new OutagePoller({
+      advisories,
+      mapping: new FakeMapping(),
+      store,
+      clock: { now: () => NOW },
+      logger: {
+        info() {},
+        error: (message) => errors.push(message),
+      },
+    });
+
+    const result = await poller.runOnce();
+
+    expect(result).toMatchObject({ ran: true, advisories: 1, gaps: 1 });
+    expect(errors).toEqual(["poll: failed to record advisories gap"]);
+  });
+
+  it("queries open advisories only once on a fully successful poll", async () => {
+    const store = new InMemoryOutageStore();
+    let calls = 0;
+    const listOpen = store.listOpenAdvisories.bind(store);
+    store.listOpenAdvisories = async (utilityId?: string) => {
+      calls += 1;
+      return listOpen(utilityId);
+    };
+    const { poller } = setup({ store });
+
+    const result = await poller.runOnce();
+
+    expect(result.open).toBe(1);
+    expect(calls).toBe(1);
+  });
+
   it("covers everything back to the start of the earliest period fetched", async () => {
     const { poller, store } = setup();
     await poller.runOnce();
