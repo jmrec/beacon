@@ -67,7 +67,7 @@ function FeedersUnavailable({ shortName }: { shortName?: string }) {
             <p className="max-w-[60ch] text-(--sea-ink)">
               {shortName
                 ? `${shortName} does not publish a feeder-to-barangay directory, so feeder views are not available for ${shortName}.`
-                : "No tracked utility publishes a feeder-to-barangay directory, so feeder views are not available."}
+                : "Feeder views need a selected utility. Choose BENECO, the only tracked utility that publishes a feeder-to-barangay directory."}
             </p>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               <Link

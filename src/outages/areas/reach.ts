@@ -186,8 +186,8 @@ export function buildUtilityReference(
 
 /**
  * Reference for a query across every active utility: all served barangays and
- * municipalities in one matcher, with no feeder pairs (no active utility
- * currently publishes feeder mapping).
+ * municipalities in one matcher, without feeder pairs: feeder ids are only
+ * meaningful within the one utility that publishes them.
  */
 export function buildAllUtilitiesReference(): AreaReference {
   const municipalities = new Set(

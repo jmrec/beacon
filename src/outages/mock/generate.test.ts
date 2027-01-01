@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { normalizeFeederId } from "../adms/feeder.ts";
 import mappingFixture from "../adms/fixtures/barangay-mapping.json";
 import { BenecoMappingClient } from "../adms/mapping-client.ts";
@@ -13,23 +13,6 @@ import { InMemoryOutageStore } from "../store/memory-store.ts";
 import { SqliteOutageStore } from "../store/sqlite-store.ts";
 import { generateMockAdvisories, MOCK_ID_BASE } from "./generate.ts";
 import { existingAdvisories } from "./guard.ts";
-
-// These tests exercise the feeder path; BENECO itself is now a non-feeder source.
-vi.mock("../utilities.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../utilities.ts")>();
-  return {
-    ...actual,
-    getUtility: (id: string) => {
-      const utility = actual.getUtility(id);
-      return utility && id === "beneco"
-        ? {
-            ...utility,
-            capabilities: { ...utility.capabilities, feeders: true },
-          }
-        : utility;
-    },
-  };
-});
 
 const NOW = new Date("2026-11-28T05:00:00Z");
 const pairs = await new BenecoMappingClient({

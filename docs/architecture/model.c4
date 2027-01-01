@@ -13,20 +13,23 @@ model {
   }
 
   beacon = system "Beacon" {
-    summary "Public outage map and advisory list for 133 active utilities nationwide."
+    summary "Public outage map and advisory list for BENECO and 132 other active utilities nationwide."
     description '''
-      Beacon polls public outage advisories for 133 active electric
-      utilities nationwide through brownoutba.com. Advisories are placed on
-      the barangays named in the area text by the code matcher; there is no
-      active feeder mapping, so notices with unreadable areas stay unresolved.
-      The database keeps BENECO's historical feeder data, but BENECO now runs
-      with its feeder capability off. History lives in Cloudflare D1 and is
-      rendered on a MapLibre map and an AG Grid list.
+      Beacon polls public outage advisories for BENECO and 132 other active
+      electric utilities nationwide. BENECO advisories are placed on the
+      barangays named in the area text (read by the code matcher, with saved
+      AI answers for the names it cannot read, or else every barangay on a
+      mapped feeder). Brownoutba utilities have no feeder mapping, so their
+      advisories are placed by the rules only or stay unresolved. History
+      lives in Cloudflare D1 and is rendered on a MapLibre map and an AG Grid
+      list.
 
       The Worker at `beacon.jmrecondo.com` serves reads and its Cron Trigger
       dispatches GitHub Actions `poll.yml` every five minutes. The poll gates
-      each utility by its own UTC cron schedule (all 133 utilities every 15
-      minutes). Pre-computed `advisory_placements` are saved in D1.
+      each utility by its own UTC cron schedule (BENECO every 5 minutes, the
+      132 brownoutba utilities every 15). Checked AI answers and pre-computed
+      `advisory_placements` are saved in D1, and the map adds the answers to
+      the matcher's reading.
     '''
 
     web = container "Web app" {
@@ -197,9 +200,8 @@ model {
         technology "TanStack Router · React Query"
         description '''
           `/feeders`: the feeder–barangay mapping for the selected utility.
-          All active utilities now have feeder mapping disabled, so the page
-          explains that feeder views are unavailable (BENECO's historical
-          feeder rows remain in storage). One row per feeder with the barangays and
+          Only BENECO has feeder data; other utilities show that feeder
+          mapping is unavailable. One row per feeder with the barangays and
           municipalities it reaches, searchable by feeder, barangay, or
           municipality. Built client-side from `listUptimeBarangays({ utilityId? })`.
           Links each feeder to the map (`/map?f=<feeder>`) and each barangay
@@ -544,8 +546,8 @@ model {
         credentials (`LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`), writing
         only changed advisories and pre-computed `advisory_placements` to D1.
         Each utility is polled only when its cron `schedule` (UTC) has an
-        occurrence in the preceding five-minute window: all 133 brownoutba
-        utilities, including BENECO, use `*/15`; `--force` bypasses gating. Also runnable
+        occurrence in the preceding five-minute window: BENECO `*/5`, the 132
+        brownoutba utilities `*/15`; `--force` bypasses gating. Also runnable
         locally against SQLite (`SQLITE_FILE` / `--local`).
       '''
 
@@ -554,10 +556,10 @@ model {
         description '''
           `scripts/poll-once.ts`; loads the national geo bundle once, builds
           one poller per active utility in `src/data/utilities.json` (one
-          utility's failure does not block another; all 133 active utilities,
-          including BENECO, use `BrownoutbaClient` with `this_week` only and no
-          mapping), refreshes feeder–barangay pairs only while a utility has
-          its feeder capability enabled, withdraws ongoing
+          utility's failure does not block another; `beneco-adms` utilities
+          use the advisory and mapping clients, brownoutba utilities use
+          `BrownoutbaClient` with `this_week` only and no mapping), refreshes
+          feeder–barangay pairs daily when mapped, withdraws ongoing
           advisories that vanished from the feeds, and records gaps on
           failures. Advisories, gaps, open-advisory queries and withdrawals
           are strictly scoped by `utilityId`. Each poll reconciles fetched
@@ -579,9 +581,8 @@ model {
           version, or has a saved AI resolution newer than the placement.
           With LLM configured and at least one fetched outcome, it awaits one
           shared `CauseClassifier` before computing placements; the
-          `AreaFallback` runs only for fetched outcomes from utilities with
-          feeders enabled (no active utility currently has feeders enabled;
-          LLM disabled when `LLM_MAX_PER_POLL`/`LLM_MAX_CAUSES_PER_POLL` is 0).
+          `AreaFallback` runs only for fetched `beneco-adms` outcomes (LLM
+          disabled when `LLM_MAX_PER_POLL`/`LLM_MAX_CAUSES_PER_POLL` is 0).
           Polling is gated per utility by its cron `schedule` in UTC: a
           utility is polled only when a cron occurrence falls in the preceding
           five-minute window (default `DEFAULT_SCHEDULE_WINDOW_MS`; invalid
@@ -592,26 +593,24 @@ model {
       }
 
       advisoryClient = component "Advisory client" {
-        #dormant
         technology "up-fetch · Zod"
         description '''
           Fetches the two BENECO advisory feeds (unscheduled and scheduled)
           for a period, parses the Philippine-time timestamps into start and
           end instants, and normalizes `feeder` to a mapping id (`Feeder 3A `
-          to `FEEDER_03A`). Dormant: no active utility selects this client.
+          to `FEEDER_03A`). Used only for `beneco-adms` utilities.
         '''
       }
 
       mappingClient = component "Mapping client" {
-        #dormant
         technology "up-fetch · Zod"
-        description "Fetches barangay.php for BENECO and splits the comma-separated `feeder` list into 431 feeder–barangay pairs. Dormant: no active utility enables feeder refresh."
+        description "Fetches barangay.php for BENECO and splits the comma-separated `feeder` list into 431 feeder–barangay pairs. Used only for `beneco-adms` utilities."
       }
 
       providers = component "Outage providers" {
         description '''
           Provider adapters for electric utilities. The brownoutba.com
-          adapter backs all 133 active utilities, including BENECO: within one poll
+          adapter backs the 132 active brownoutba utilities: within one poll
           run all brownoutba utilities share one run-scoped promise per URL
           that wraps the module-level single-flight + 2-minute TTL cache:
           within the TTL a run can make zero real requests, a stale entry
@@ -623,11 +622,11 @@ model {
           `ETag`/`Last-Modified` presence; failures too); a run that polls at
           least one brownoutba utility after schedule filtering logs one parse
           total after polling.
-          The legacy BENECO provider, advisory client, and mapping client are
-          dormant; no active utility selects them. The active seam is the
+          The legacy BENECO provider is unused since the poller's advisory and
+          mapping clients replaced it. The active seam is the
           `AdvisorySource` interface selected by `sourceType` in
-          `src/data/utilities.json`. No active utility currently enables
-          feeder mapping or LLM area resolution.
+          `src/data/utilities.json`; only `beneco-adms` utilities get feeder
+          mapping and LLM area resolution.
         '''
 
         beneco = component "BENECO adapter" {
@@ -684,9 +683,8 @@ model {
       resolver = component "LLM area resolver" {
         technology "@tanstack/ai · structured output"
         description '''
-          Dormant for active utilities: runs only for feeder-enabled
-          utilities with at least one fetched outcome (none currently
-          qualifies). One chat per unique unread area key with no tools. The
+          BENECO-only (`beneco-adms` utilities with at least one fetched
+          outcome): one chat per unique unread area key with no tools. The
           system prompt carries the rules plus the gazetteer (barangays with
           id, pcode and feeders, built by the area matcher) as a fixed prefix
           the provider can cache, and hardcodes the map-BENECO scope.
@@ -814,7 +812,6 @@ model {
   }
 
   benecoPublicApi = externalSystem "BENECO public outage API" {
-    #dormant
     description '''
       wballoutages.php and wbscheduledoutages.php, with `period` and a `_t`
       cache-buster. Each advisory has a structured `feeder`, start and restore
@@ -833,8 +830,8 @@ model {
       slug). The page also carries HTML cards grouped by electric cooperative
       (`section#provider-<slug>`), used as a fallback when the flight payload
       lacks those arrays. Only the root page is requested (never
-      `/advisories`). Used by all 133 active brownoutba utilities (including
-      BENECO) through the brownoutba.com adapter with one run-scoped promise per URL per
+      `/advisories`). Used by all active brownoutba utilities (currently 132)
+      through the brownoutba.com adapter with one run-scoped promise per URL per
       poll run that wraps the module-level single-flight + 2-minute TTL HTML
       cache: within the TTL a run can make zero real requests, a stale entry
       triggers conditional revalidation with `304` reuse, and at most one real
@@ -849,7 +846,6 @@ model {
 
   benecoBarangayApi = externalSystem "BENECO barangay–feeder mapping" {
     #external
-    #dormant
     technology "HTTPS/JSON · CORS open"
     description '''
       api.beneco.com.ph/cwp/barangay.php. 267 barangays with `barangayid`,
@@ -1043,6 +1039,14 @@ model {
     technology "AdvisorySource"
   }
 
+  beacon.poller.run -> beacon.poller.advisoryClient "fetch BENECO advisories for beneco-adms utilities"
+  beacon.poller.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php" {
+    technology "HTTPS/JSON"
+  }
+  beacon.poller.run -> beacon.poller.mappingClient "refresh BENECO pairs daily"
+  beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php" {
+    technology "HTTPS/JSON"
+  }
   beacon.poller.run -> beacon.d1 "upsert changed advisories, withdraw vanished ongoing advisories, delete duplicate content rows, pairs, gaps, coverage" {
     technology "D1 HTTP API · diff-only writes"
   }
@@ -1050,7 +1054,7 @@ model {
     technology "HTTPS JSON · GEO_BUNDLE_BASE_URL"
   }
 
-  beacon.poller.run -> beacon.poller.resolver "notices the code matcher could not fully read (feeder-enabled utilities only; none active)"
+  beacon.poller.run -> beacon.poller.resolver "notices the code matcher could not fully read (beneco-adms only)"
   beacon.poller.resolver -> beacon.d1 "save checked AI answers (area fallback)" {
     technology "D1 HTTP API"
   }
@@ -1102,7 +1106,9 @@ model {
   //
 
   user -> beacon "uses" { #overview }
-  beacon -> brownoutbaApi "fetches outage advisories" { #overview }
+  beacon -> benecoPublicApi "fetches advisories" { #overview }
+  beacon -> brownoutbaApi "fetches brownoutba advisories" { #overview }
+  beacon -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon -> boundaryTiles "loads admin boundaries" { #overview }
   beacon -> basemap "loads basemap style" { #overview }
   beacon -> geoBundle "loads pre-sliced geo JSON" { #overview }
@@ -1114,7 +1120,9 @@ model {
   beacon.server -> geoBundle "loads pre-sliced geo JSON" { #overview }
   githubActions -> beacon.d1 "migrates, polls, and backs up" { #overview }
   githubActions -> backupBucket "uploads nightly SQL backup" { #overview }
-  beacon.poller -> brownoutbaApi "fetches outage advisories" { #overview }
+  beacon.poller -> benecoPublicApi "fetches advisories" { #overview }
+  beacon.poller -> brownoutbaApi "fetches brownoutba advisories" { #overview }
+  beacon.poller -> benecoBarangayApi "fetches feeder–barangay mapping" { #overview }
   beacon.poller -> beacon.d1 "writes advisories, placements, and AI answers" { #overview }
   beacon.poller -> geoBundle "loads national geo bundle" { #overview }
   beacon.poller -> llmProvider "resolves unread names and cause categories" { #overview }
