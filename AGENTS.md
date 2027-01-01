@@ -14,7 +14,7 @@ entry point.
 
 ## How we work: project agents
 
-Project subagents are defined once in `.agents/agents/*.md` and generated for Claude Code (`.claude/agents/*.md`) and Codex (`.codex/agents/*.toml`) by `pnpm agents:sync`; Antigravity (`agy`) reads `.agents/agents/*.md` directly. Never hand-edit generated files — edit the source and run `pnpm agents:sync` (CI runs `pnpm agents:sync --check`). The main session orchestrates:
+Project subagents are defined once in `.agents/agents/*.md` and generated for Claude Code (`.claude/agents/*.md`) and Codex (`.codex/agents/*.toml`) by `pnpm agents:sync`; Antigravity (`agy`) reads `.agents/agents/*.md` directly. Never hand-edit generated files — edit the source, run `pnpm agents:sync`, and check with `pnpm agents:verify` (CI runs `pnpm agents:sync --check`). The main session orchestrates:
 it writes each agent a self-contained brief (goal, files it may touch, rules,
 what to report), checks results rather than relaying them, and leaves
 decisions on scope, naming, dependencies and anything outward-facing (commits,
@@ -24,14 +24,15 @@ pushes) to the user.
 |---|---|---|
 | `backend-engineer` | Builds src/outages, src/resolver, src/providers, src/server, scripts | Yes |
 | `frontend-engineer` | Builds src/components and src/routes | Yes |
-| `qa-engineer` | Reviews every change and runs the checks | No |
+| `qa-engineer` | Reviews non-trivial changes / branches and runs the checks | No |
 | `change-guide` | Explains a set of changes to the user | No |
 | `mutation-tester` | Plants bugs in a copy to find gaps in the tests | No |
 | `security-tester` | Attacks a local copy and server: prompt injection, inputs, secrets in the bundle, XSS | No |
 | `accessibility-tester` | Tests pages in a headless browser against WCAG 2.2 AA | No |
 
-- **Every change:** an engineer builds it, then `qa-engineer` reviews it.
-  Fixes go back to the engineer who wrote it, never to the reviewer.
+- **QA cadence:** run `qa-engineer` once per branch or non-trivial change
+  (skip for tiny 1–2 file fixes, docs, or renames where the lead already read
+  the diff). Fixes go back to the engineer who wrote it, never to the reviewer.
 - **Reviewers never edit.** `qa-engineer`, `change-guide`, and the testers
   report findings only; restrict their tools where the harness allows it. If a
   reviewer needs a shell anyway, the lead checks `git status` before and after
@@ -67,7 +68,7 @@ pushes) to the user.
 ### Antigravity (`agy`)
 
 - Subagent definitions: `.agents/agents/*.md` directly — edit agents only there.
-- **Model in Antigravity (`agy`):** invoke native project subagents with `Model: "Gemini Helium (High)"` unless the user asks for another model.
+- **Model in Antigravity (`agy`):** invoke native project subagents with `Model: "Gemini Helium (High)"` by default, and `qa-engineer` with `Model: "Gemini Helium (Medium)"` (escalate to `"Gemini Helium (High)"` only for high-risk diffs or a second round), unless the user asks for another model.
 - Tool limits come from each source file's `tools:` list.
 - Hooks: `.agents/hooks.json` (LikeC4 Stop) and `.agents/hooks/likec4-docs/` stay; `pnpm c4:check` is the manual/CI entry point.
 
@@ -79,7 +80,7 @@ The following applies only when delegating through the DeepSeek harness:
 - **Routing & escalation:**
   - **Backend (`backend-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-low.yml` → escalate to `~/.dsh/models/deepseek-v4.1-flash-high.yml`
   - **Frontend (`frontend-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-low.yml` + `--patch ~/.dsh/mcp/shadcn.yml` → escalate to parent session
-  - **Code/QA review (`qa-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-high.yml` (verify high-risk diffs directly in the parent session)
+  - **Code/QA review (`qa-engineer`):** `~/.dsh/models/deepseek-v4.1-flash-low.yml` → escalate to `~/.dsh/models/deepseek-v4.1-flash-high.yml` (or verify directly in the parent session) only for high-risk diffs or unresolved Must-fix rounds
   - **Testers (`mutation-tester`, `security-tester`, `accessibility-tester`):** `~/.dsh/models/deepseek-v4.1-flash-high.yml` (prepare a `mktemp -d` throwaway copy and launch `dsh --profile headless` with `cwd` inside that copy so `dsh`'s sandbox blocks writes to the repo; run with `BENECO_FEED_FROZEN=true` and mock data only; kill dev servers and remove `/tmp` dirs when done; parent verifies `git status` is clean)
 - **Escalation trigger:** escalate after 2 failed attempts (stop-loss) or upfront for complex cross-cutting state, concurrency, auth, or security changes.
 - **Role rule:** when delegating a project role (`.agents/agents/<role>.md`), instruct the executor to follow that role file directly and not delegate or invoke subagents.
