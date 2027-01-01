@@ -33,6 +33,14 @@ export function uptimeLabel(pct: number | null): string {
   return `${pct.toFixed(1)}%`;
 }
 
+/** For utilities without a complete outage record, where a percentage would mislead. */
+export function reportedOutagesLabel(count: number): string {
+  if (count === 0) return "No outages reported";
+  return `${count} ${count === 1 ? "outage" : "outages"} reported`;
+}
+
+export const PARTIAL_RECORD_NOTE = "Some may be missing.";
+
 export const BAR_STATE_LABEL: Record<BarState, string> = {
   powered: "Power on",
   outage: "Outage",

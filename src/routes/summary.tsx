@@ -44,8 +44,13 @@ import {
 import { dateTimeText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
 import type { BarangayUptime, UptimeWindow } from "#/outages/uptime.ts";
-import { feederLabel, uptimeLabel } from "#/outages/uptime-format.ts";
-import { getUtility } from "#/outages/utilities.ts";
+import {
+  feederLabel,
+  PARTIAL_RECORD_NOTE,
+  reportedOutagesLabel,
+  uptimeLabel,
+} from "#/outages/uptime-format.ts";
+import { getUtility, outageRecordOf } from "#/outages/utilities.ts";
 
 export const Route = createFileRoute("/summary")({
   head: () => ({ meta: [{ title: "Summary · Beacon" }] }),
@@ -106,8 +111,8 @@ function HomeSection({
             Is your current area affected?
           </h2>
           <p className="max-w-[60ch] text-(--sea-ink-soft)">
-            Set your current area to see whether it has an outage, how often it
-            has power, and its next planned outage.
+            Set your current area to see whether it has an outage, its recent
+            power history, and its next planned outage.
           </p>
           <Button onClick={() => setChoosing(true)}>
             <MapPin aria-hidden="true" />
@@ -235,6 +240,10 @@ function HomeStatus({
       (id) => getUtility(id)?.capabilities.unscheduled === false,
     );
 
+  const partialRecord = utilityIds.some(
+    (id) => outageRecordOf(id) === "partial",
+  );
+
   const outageUtilityIds = new Set(
     (combined.ongoing.length > 0 ? combined.ongoing : combined.restored).map(
       (item) => item.utilityId,
@@ -273,7 +282,9 @@ function HomeStatus({
         ? name
         : scheduledOnly
           ? `No scheduled outage in ${name} right now`
-          : `No outage in ${name} right now`;
+          : partialRecord
+            ? `No outage reported in ${name} right now`
+            : `No outage in ${name} right now`;
   const showIcon = ongoing || (!pending && !failed);
   const preferred = preferredUtilityForArea(home, selectedUtilityId);
 
@@ -488,16 +499,24 @@ function HomeHistory({
     );
   }
   const next = report.planned[0];
+  const partial = report.outageRecord === "partial";
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-(--sea-ink)">
           <span className="text-2xl font-bold tabular-nums tracking-[-0.02em]">
-            {uptimeLabel(report.uptimePct)}
+            {partial
+              ? reportedOutagesLabel(report.outages)
+              : uptimeLabel(report.uptimePct)}
           </span>{" "}
           <span className="text-sm text-(--sea-ink-soft)">
-            {report.uptimePct === null ? "" : "with power · "}
+            {partial
+              ? "in the "
+              : report.uptimePct === null
+                ? ""
+                : "with power · "}
             {text.label}
+            {partial ? `. ${PARTIAL_RECORD_NOTE}` : ""}
           </span>
         </p>
         <Link
@@ -513,10 +532,12 @@ function HomeHistory({
           <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
       </div>
-      <UptimeStrip
-        bars={report.bars}
-        label={`${name}, one bar per ${text.span}`}
-      />
+      {!partial && (
+        <UptimeStrip
+          bars={report.bars}
+          label={`${name}, one bar per ${text.span}`}
+        />
+      )}
       <p className="text-sm text-(--sea-ink-soft)">
         {next ? (
           <>

@@ -222,7 +222,9 @@ advisory. Reads reuse a saved placement from `advisory_placements` when fresh
     and an unresolved count. Whole or excluded municipality scopes expand to
     barangay pcodes.
   - `GET /api/v1/uptime` — defaults `utility=beneco`, `window=30d` (`7d`,
-    `30d`, `90d` only); optional `pcode` for a barangay view.
+    `30d`, `90d` only); optional `pcode` for a barangay view. `outageRecord`
+    is `complete` or `partial`; when partial, `uptimePct` is null and no bar is
+    `powered`.
   - `GET /api/v1/utilities` — the active utilities.
 - Errors: `400` `INVALID_UTILITY`, `INVALID_PERIOD`, `INVALID_WINDOW` or
   `INVALID_PCODE`; `404` `NOT_FOUND`; `500` `INTERNAL_ERROR`.
@@ -293,6 +295,17 @@ cause_categories     saved LLM cause category per normalized wording
   any downtime makes it an outage bar.
 - Uptime % is `1 - downtime / observed time`, where observed time excludes
   no-data time. It is null when nothing was observed.
+- Uptime % needs a complete outage record. `outageRecordOf` (`utilities.ts`)
+  says `complete` for `beneco-adms` and `partial` for everything else:
+  brownoutba only relays what utilities post publicly, so silence there doesn't
+  mean power was on. For partial records `UptimeService` returns a null
+  percentage and turns powered bars into no data, and the pages show "N outages
+  reported. Some may be missing." In All utilities scope a barangay served by a
+  complete-record utility gets that utility's own report; any other barangay
+  counts only notices from the utilities that serve its city.
+- Places are never ranked across utilities, because each source reports a
+  different share of its outages. Analytics hides its map, feeder ranking and
+  barangay ranking in All utilities scope.
 - Windows: `24h` (24 hourly bars), `7d` (28 six-hour bars), `30d` and `90d`
   (daily bars). Bars end at now. Weeks are Monday to Sunday in Philippine time,
   matching the feeds' `this_week` and `last_week`.

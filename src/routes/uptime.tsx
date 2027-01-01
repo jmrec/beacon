@@ -34,6 +34,8 @@ import type {
 import {
   durationLabel,
   feederLabel,
+  PARTIAL_RECORD_NOTE,
+  reportedOutagesLabel,
   uptimeLabel,
 } from "#/outages/uptime-format.ts";
 import { getUtility, type UtilityCapabilities } from "#/outages/utilities.ts";
@@ -159,8 +161,8 @@ function UptimePage() {
             </h1>
             <p className="max-w-[60ch] text-(--sea-ink-soft)">
               {utilityName
-                ? `How often a barangay lost power, from outage notices ${utilityName} posts.`
-                : "How often a barangay lost power, from outage notices posted by all tracked utilities."}
+                ? `Outages reported in a barangay, from ${utilityName}'s notices.`
+                : "Outages reported in a barangay, from the notices of the utility that serves it."}
             </p>
           </div>
         </div>
@@ -213,8 +215,8 @@ function UptimePage() {
             <HistorySkeleton />
           ) : b && history.data === null ? (
             <p className="text-(--sea-ink-soft)">
-              That barangay isn't in {utilityName}'s service list. Search for it
-              by name above.
+              That barangay isn't in {utilityName ?? "any tracked utility"}'s
+              service list. Search for it by name above.
             </p>
           ) : history.data ? (
             <BarangayHistory
@@ -407,6 +409,9 @@ function BarangayHistory({
 }) {
   const { barangay } = report;
   const mapUtilityId = utilityId ?? servingUtilityIds(barangay.pcode ?? "")[0];
+  const partial = report.outageRecord === "partial";
+  const sourceUtility = getUtility(mapUtilityId ?? "");
+  const sourceName = sourceUtility?.shortName ?? "this utility";
   const span = WINDOWS.find((x) => x.value === window)?.span ?? "";
   const first = report.bars[0]?.start;
   const startedLate =
@@ -474,59 +479,66 @@ function BarangayHistory({
             </button>
           ))}
         </fieldset>
-        <Legend />
+        {!partial && <Legend />}
       </div>
 
-      <div className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <p className="text-sm text-(--sea-ink-soft)">
-            {report.outages === 0
-              ? "No outages named this barangay"
-              : `${report.outages} ${report.outages === 1 ? "outage" : "outages"} · ${durationLabel(report.downtimeMs)} without power`}
-            {report.possibleOutages > 0 && (
-              <span className="block">
-                {report.possibleOutages} possible{" "}
-                {report.possibleOutages === 1 ? "outage" : "outages"}, not
-                counted
-              </span>
+      {partial ? (
+        <PartialRecord report={report} />
+      ) : (
+        <>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-4">
+              <p className="text-sm text-(--sea-ink-soft)">
+                {report.outages === 0
+                  ? "No outages named this barangay"
+                  : `${report.outages} ${report.outages === 1 ? "outage" : "outages"} · ${durationLabel(report.downtimeMs)} without power`}
+                {report.possibleOutages > 0 && (
+                  <span className="block">
+                    {report.possibleOutages} possible{" "}
+                    {report.possibleOutages === 1 ? "outage" : "outages"}, not
+                    counted
+                  </span>
+                )}
+              </p>
+              <p className="shrink-0 text-right">
+                <span className="block text-3xl font-bold tabular-nums tracking-[-0.02em] text-(--sea-ink)">
+                  {uptimeLabel(report.uptimePct)}
+                </span>
+                <span className="text-xs text-(--sea-ink-soft)">
+                  {report.uptimePct === null
+                    ? "nothing recorded"
+                    : "with power"}
+                </span>
+              </p>
+            </div>
+            <UptimeStrip
+              bars={report.bars}
+              label={`${barangay.name}, one bar per ${span}`}
+            />
+            <div className="-mt-1 flex justify-between text-xs tabular-nums text-(--sea-ink-soft)">
+              <span>{first ? shortDate.format(first) : ""}</span>
+              <span>Now · one bar per {span}</span>
+            </div>
+          </div>
+
+          <div className="flex max-w-[65ch] flex-col gap-1.5 text-sm text-(--sea-ink-soft)">
+            <p>
+              Based on {sourceName}'s outage notices, not meter readings. An
+              outage counts when a notice names {barangay.name}. Notices on its
+              feeders that don't say clearly which areas were hit show as
+              possible outages and are left out of the percentage. Notices that
+              name only other places aren't shown.
+            </p>
+            {startedLate && report.coverageStart && (
+              <p>
+                Beacon started keeping records on{" "}
+                {longDate.format(report.coverageStart)}. Earlier time shows as
+                no data and isn't counted.
+              </p>
             )}
-          </p>
-          <p className="shrink-0 text-right">
-            <span className="block text-3xl font-bold tabular-nums tracking-[-0.02em] text-(--sea-ink)">
-              {uptimeLabel(report.uptimePct)}
-            </span>
-            <span className="text-xs text-(--sea-ink-soft)">
-              {report.uptimePct === null ? "nothing recorded" : "with power"}
-            </span>
-          </p>
-        </div>
-        <UptimeStrip
-          bars={report.bars}
-          label={`${barangay.name}, one bar per ${span}`}
-        />
-        <div className="-mt-1 flex justify-between text-xs tabular-nums text-(--sea-ink-soft)">
-          <span>{first ? shortDate.format(first) : ""}</span>
-          <span>Now · one bar per {span}</span>
-        </div>
-      </div>
-
-      <div className="flex max-w-[65ch] flex-col gap-1.5 text-sm text-(--sea-ink-soft)">
-        <p>
-          {utilityName
-            ? `An outage counts when ${utilityName}'s notice names ${barangay.name}.`
-            : `An outage counts when a utility's notice names ${barangay.name}.`}{" "}
-          Notices on its feeders that don't say clearly which areas were hit
-          show as possible outages and are left out of the percentage. Notices
-          that name only other places aren't shown.
-        </p>
-        {startedLate && report.coverageStart && (
-          <p>
-            Beacon started keeping records on{" "}
-            {longDate.format(report.coverageStart)}. Earlier time shows as no
-            data and isn't counted.
-          </p>
-        )}
-      </div>
+          </div>
+        </>
+      )}
 
       <Notices notices={report.notices} showUtility={!utilityName} />
       <ComingUp
@@ -535,6 +547,31 @@ function BarangayHistory({
         showUtility={!utilityName}
       />
     </section>
+  );
+}
+
+/** Shown instead of a percentage and bars when the source misses outages. */
+function PartialRecord({ report }: { report: BarangayUptime }) {
+  return (
+    <div className="flex max-w-[65ch] flex-col gap-1.5 text-sm text-(--sea-ink-soft)">
+      <p>
+        <span className="block text-2xl font-bold tracking-[-0.02em] text-(--sea-ink)">
+          {reportedOutagesLabel(report.outages)}
+        </span>
+        {PARTIAL_RECORD_NOTE}
+      </p>
+      {report.possibleOutages > 0 && (
+        <p>
+          {report.possibleOutages} more possible{" "}
+          {report.possibleOutages === 1 ? "outage" : "outages"}, where the
+          notice didn't say clearly which areas were hit.
+        </p>
+      )}
+      <p>
+        Beacon doesn't receive every outage that happens here. No report doesn't
+        mean the power stayed on, so Beacon doesn't show an uptime percentage.
+      </p>
+    </div>
   );
 }
 

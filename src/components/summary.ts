@@ -71,6 +71,8 @@ export interface AreaStatusTextInput {
   pending?: boolean;
   failed?: boolean;
   scheduledOnly?: boolean;
+  /** A serving utility's source misses outages, so none reported is not none. */
+  partialRecord?: boolean;
 }
 
 /** Status line for a pinned row; null while the first overlay is still loading. */
@@ -80,13 +82,14 @@ export function areaStatusText({
   pending = false,
   failed = false,
   scheduledOnly = false,
+  partialRecord = false,
 }: AreaStatusTextInput): string | null {
   if (ongoing > 0) return "Outage now";
   if (pending) return null;
   if (failed) return "Status unavailable";
   if (restored > 0) return "Restored";
   if (scheduledOnly) return "No scheduled outage";
-  return "No outage";
+  return partialRecord ? "No outage reported" : "No outage";
 }
 
 export interface PickedUptimeReport {

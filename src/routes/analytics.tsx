@@ -43,7 +43,7 @@ import {
 } from "#/outages/outage.functions.ts";
 import { dateTimeText } from "#/outages/outage-time.ts";
 import { durationLabel, feederLabel } from "#/outages/uptime-format.ts";
-import { getUtility } from "#/outages/utilities.ts";
+import { getUtility, outageRecordOf } from "#/outages/utilities.ts";
 
 const DEFAULT_WINDOW: AnalyticsWindow = "30d";
 const WINDOW_LABEL: Record<AnalyticsWindow, string> = {
@@ -82,6 +82,7 @@ function AnalyticsPage() {
   const barangays = useQuery({
     queryKey: ["uptime-barangays", u],
     queryFn: () => listUptimeBarangays({ data: { utilityId: u } }),
+    enabled: !!u,
     staleTime: 60 * 60 * 1000,
   });
 
@@ -118,9 +119,9 @@ function AnalyticsPage() {
                 </>
               ) : (
                 <>
-                  Where and when power went out, counted from notices posted by
-                  all tracked utilities. Beacon is not run by any utility, and
-                  these figures are not official.
+                  When power went out, counted from the notices Beacon could
+                  collect for all tracked utilities. Beacon is not run by any
+                  utility, and these figures are not official.
                 </>
               )}
             </p>
@@ -173,15 +174,19 @@ function AnalyticsPage() {
             )}
             aria-busy={analytics.isFetching}
           >
-            <Coverage data={data} />
+            <Coverage data={data} utilityId={u || undefined} />
             <Kpis data={data} />
-            <AnalyticsMap
-              data={data}
-              view={view}
-              onViewChange={setView}
-              updating={analytics.isFetching}
-              utilityId={u || undefined}
-            />
+            {/* Places are only comparable within one utility: each source
+                reports a different share of its outages. */}
+            {u && (
+              <AnalyticsMap
+                data={data}
+                view={view}
+                onViewChange={setView}
+                updating={analytics.isFetching}
+                utilityId={u}
+              />
+            )}
             <div className="grid gap-6 lg:grid-cols-2">
               <DailyOutages data={data} />
               <DailyHours data={data} />
@@ -190,12 +195,9 @@ function AnalyticsPage() {
                 data={data}
                 utilityName={utilityName ?? "each utility"}
               />
-              <TopFeeders
-                data={data}
-                utilityName={utilityName ?? "each utility"}
-              />
+              {u && <TopFeeders data={data} utilityName={utilityName ?? u} />}
             </div>
-            <WorstHit data={data} names={barangays.data} />
+            {u && <WorstHit data={data} names={barangays.data} />}
             <p className="max-w-[65ch] text-sm text-(--sea-ink-soft)">
               Counting rules: an outage is counted once, on the day and hour it
               started, and only when it started inside the window. Its downtime
@@ -215,9 +217,24 @@ function AnalyticsPage() {
   );
 }
 
-function Coverage({ data }: { data: OutageAnalytics }) {
+function Coverage({
+  data,
+  utilityId,
+}: {
+  data: OutageAnalytics;
+  utilityId?: string;
+}) {
   const { coverage, totals } = data;
   const notes: string[] = [];
+  if (!utilityId) {
+    notes.push(
+      "Most utilities' outages are only partly reported, so a utility with more outages here may just be better tracked. Choose a utility to see where its outages were.",
+    );
+  } else if (outageRecordOf(utilityId) === "partial") {
+    notes.push(
+      `Beacon only sees some of ${getUtility(utilityId)?.shortName ?? "this utility"}'s outages. These figures count what was reported, and others may be missing.`,
+    );
+  }
   if (coverage.partial) {
     notes.push(
       coverage.since
@@ -232,7 +249,7 @@ function Coverage({ data }: { data: OutageAnalytics }) {
   }
   if (totals.unplaced > 0) {
     notes.push(
-      `${plural(totals.unplaced, "outage")} couldn't be placed on any barangay or municipality, so they are counted in the totals but not on the map.`,
+      `${plural(totals.unplaced, "outage")} couldn't be placed on any barangay or municipality, so they are counted in the totals but not by place.`,
     );
   }
   if (notes.length === 0) return null;

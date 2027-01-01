@@ -148,6 +148,72 @@ describe("UptimeService all-utilities mode", () => {
     expect(result?.planned[0].utilityId).toBe("aleco");
     expect(result?.downtimeMs).toBe(H);
     expect(result?.possibleOutages).toBe(1);
-    expect(result?.uptimePct).toBeCloseTo((1 - 1 / 22) * 100, 5);
+    expect(result?.outageRecord).toBe("partial");
+    expect(result?.uptimePct).toBeNull();
+  });
+
+  it.each([
+    "aleco",
+    ALL_UTILITIES_ID,
+  ])("never reports power on for a partial record in scope %s", async (scope) => {
+    const store = new InMemoryOutageStore();
+    await store.extendCoverage(at(-24 * 90), "aleco");
+    const result = await new UptimeService({ store, clock }).getBarangayUptime(
+      "24h",
+      ALOBO,
+      scope,
+    );
+    expect(result?.outageRecord).toBe("partial");
+    expect(result?.uptimePct).toBeNull();
+    expect(new Set(result?.bars.map((bar) => bar.state))).toEqual(
+      new Set(["no_data"]),
+    );
+  });
+
+  it("uses BENECO's own report and coverage for its barangays", async () => {
+    const store = await seededStore();
+    await store.savePairs({
+      pairs: [
+        {
+          feeder: "FEEDER_07",
+          barangayId: 137,
+          barangay: "West Quirino Hill",
+          municipality: "BAGUIO CITY",
+        },
+      ],
+      refreshedAt: NOW,
+    });
+    // Another utility's longer history must not count as BENECO coverage.
+    await store.extendCoverage(at(-24 * 90), "aleco");
+    const service = new UptimeService({ store, clock });
+    const [barangay] = await service.listBarangays("beneco");
+    const pcode = barangay?.pcode;
+    if (!pcode) throw new Error("fixture barangay missing");
+    const all = await service.getBarangayUptime("90d", pcode, ALL_UTILITIES_ID);
+    expect(all).toEqual(
+      await service.getBarangayUptime("90d", pcode, "beneco"),
+    );
+    expect(all?.outageRecord).toBe("complete");
+    expect(all?.uptimePct).not.toBeNull();
+    expect(all?.coverageStart).toEqual(at(-24 * 27));
+  });
+
+  it("leaves out unclear notices from utilities that don't serve the barangay", async () => {
+    const store = await seededStore();
+    const unclear = {
+      area: "Zzz unknown area",
+      startsAt: at(-8),
+      endsAt: at(-7),
+    };
+    await store.upsertAdvisories([
+      advisory({ id: 6, utilityId: "veco", ...unclear }),
+      advisory({ id: 7, utilityId: "aleco", ...unclear }),
+    ]);
+    const result = await new UptimeService({ store, clock }).getBarangayUptime(
+      "24h",
+      ALOBO,
+      ALL_UTILITIES_ID,
+    );
+    expect(result?.notices.map((notice) => notice.id)).toEqual([2, 5, 7]);
   });
 });

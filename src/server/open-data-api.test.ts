@@ -161,6 +161,7 @@ const report: UptimeReport = {
   to: new Date("2026-11-28T01:00:00Z"),
   bucketMs: 86_400_000,
   coverageStart: new Date("2026-10-01T00:00:00Z"),
+  outageRecord: "complete",
   feeders: [],
   pairs: [
     {
@@ -208,6 +209,7 @@ const barangayReport: BarangayUptime = {
   to: new Date("2026-11-28T01:00:00Z"),
   bucketMs: 86_400_000,
   coverageStart: new Date("2026-10-01T00:00:00Z"),
+  outageRecord: "complete",
   barangay: {
     id: 236,
     name: "Bangao",
@@ -827,6 +829,7 @@ describe("Open Data API", () => {
       expect(body.data).toMatchObject({
         utilityId: "beneco",
         window: "7d",
+        outageRecord: "complete",
         uptimePct: 100,
         outages: 2,
         possibleOutages: 5,

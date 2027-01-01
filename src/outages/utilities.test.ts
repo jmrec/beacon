@@ -8,9 +8,25 @@ import {
   getUtility,
   listActiveUtilities,
   loadUtilities,
+  outageRecordOf,
   type UtilityConfig,
   utilityConfigSchema,
 } from "./utilities.ts";
+
+describe("outageRecordOf", () => {
+  it("is complete only for BENECO's direct feed", () => {
+    expect(
+      listActiveUtilities()
+        .filter((u) => outageRecordOf(u.id) === "complete")
+        .map((u) => u.id),
+    ).toEqual(["beneco"]);
+  });
+
+  it("is partial for the all-utilities scope and unknown ids", () => {
+    expect(outageRecordOf(ALL_UTILITIES_ID)).toBe("partial");
+    expect(outageRecordOf("nope")).toBe("partial");
+  });
+});
 
 describe("utility franchise registry", () => {
   it("loads valid configs with 10-digit PSGC municipalities", () => {

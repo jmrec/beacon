@@ -215,6 +215,13 @@ describe("areaStatusText", () => {
     expect(areaStatusText({ ongoing: 0, restored: 0 })).toBe("No outage");
     expect(areaStatusText({ scheduledOnly: false })).toBe("No outage");
   });
+
+  it("says none was reported when the source misses outages", () => {
+    expect(areaStatusText({ partialRecord: true })).toBe("No outage reported");
+    expect(areaStatusText({ partialRecord: true, ongoing: 1 })).toBe(
+      "Outage now",
+    );
+  });
 });
 
 describe("areaSubline", () => {
@@ -263,6 +270,7 @@ function uptimeReport(uptimePct: number | null): BarangayUptime {
     to: new Date("2026-12-31T00:00:00Z"),
     bucketMs: 3_600_000,
     coverageStart: null,
+    outageRecord: "complete",
     barangay: {
       id: 1,
       name: "Irisan",

@@ -172,8 +172,9 @@ model {
           (`listUptimeBarangays({ utilityId? })`), then see one row of bars
           for it (power on, outage, possible outage, no data), uptime %, the
           notices behind the bars, and the next 14 days of planned outages.
-          With no utility selected it searches and aggregates across all
-          tracked utilities instead of being disabled.
+          Utilities with a partial outage record (all brownoutba ones) show a
+          count of reported outages instead of bars and uptime %. With no
+          utility selected it searches every tracked utility's barangays.
           Links to the barangay on the map; the area sheet links back. The
           page has its own 24h, 7d, 30d, and 90d windows and hides the header
           date-range selector. Opens on the user's current area when it is a
@@ -191,7 +192,9 @@ model {
           selected utility it loads per-utility bounds and names with
           `getUtilityGeo`, area names with `listUptimeBarangays`, and the
           metrics with `getOutageAnalytics`. With no utility selected it
-          aggregates every tracked utility over the full national geo bundle.
+          shows national totals and time charts only; the map and the feeder
+          and barangay rankings are hidden because sources report different
+          shares of their outages.
           Says when coverage is partial or polling had gaps.
         '''
       }
@@ -343,7 +346,8 @@ model {
         description '''
           `getUptime({ window, utilityId? })`: bars per feeder (powered,
           outage, no data; empty for non-feeder utilities and in all-utilities
-          scope), uptime % excluding no data, the pair list, unmapped outages,
+          scope), uptime % excluding no data (null, with no powered bars, when
+          `outageRecord` is `partial`), the pair list, unmapped outages,
           and upcoming planned outages. `getBarangayUptime({ window, pcode, utilityId? })`:
           one barangay's bars, judging each notice from its fresh saved
           placement first (falling back to the code area matcher; names it,

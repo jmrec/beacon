@@ -3195,6 +3195,10 @@ export default function OutageMap({
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
+                  Counts show what was reported, not which utility has more
+                  outages.
+                </p>
+                <p className="text-xs text-muted-foreground">
                   Click a utility to open its map.
                 </p>
               </>

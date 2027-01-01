@@ -447,6 +447,7 @@ export async function handleUptimeRequest(
           to: report.to,
           bucketMs: report.bucketMs,
           coverageStart: report.coverageStart,
+          outageRecord: report.outageRecord,
           barangay: {
             pcode: report.barangay.pcode,
             name: report.barangay.name,
@@ -476,6 +477,7 @@ export async function handleUptimeRequest(
         to: report.to,
         bucketMs: report.bucketMs,
         coverageStart: report.coverageStart,
+        outageRecord: report.outageRecord,
         feeders: report.feeders,
         planned: report.planned.map(publicPlanned),
         unmapped: report.unmapped.map(publicUnmapped),

@@ -117,7 +117,7 @@ describe("AI-matched and approximate rows", () => {
 
 describe("areaOutageSummary", () => {
   it("says there are no outages for an empty list", () => {
-    expect(areaOutageSummary([])).toBe("No outages affecting this area.");
+    expect(areaOutageSummary([])).toBe("No outages reported in this area.");
   });
 
   it("uses singular and plural for one bucket", () => {

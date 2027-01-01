@@ -225,7 +225,7 @@ export function overlayFallbackStatus(outage: AreaOverlayOutage): StatusKey {
 }
 
 export function areaOutageSummary(statuses: readonly StatusKey[]): string {
-  if (statuses.length === 0) return "No outages affecting this area.";
+  if (statuses.length === 0) return "No outages reported in this area.";
   let ongoing = 0;
   let scheduled = 0;
   let resolved = 0;

@@ -39,7 +39,7 @@ export function AreaStatusLine({
             "text-emerald-600 dark:text-emerald-400",
             "Power restored",
           ]
-        : [Zap, "text-(--lagoon-deep)", "No outage now"];
+        : [Zap, "text-(--lagoon-deep)", "No outage reported now"];
   return (
     <p className={`flex items-center gap-1.5 ${className}`}>
       <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${tone}`} />

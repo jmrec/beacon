@@ -318,10 +318,10 @@ function UtilityCard({
           to="/uptime"
           search={{ u: item.id, scope: undefined }}
           onClick={() => rememberUtility(item.id)}
-          aria-label={`${item.shortName} uptime`}
+          aria-label={`${item.shortName} power history`}
           className="inline-flex min-h-9 items-center rounded-none px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
         >
-          Uptime
+          Power history
         </Link>
       </div>
     </li>

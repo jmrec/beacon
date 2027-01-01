@@ -481,7 +481,7 @@ function Legend({ view, breaks }: { view: AnalyticsView; breaks: Breaks }) {
           className="size-3 rounded-none border border-(--line)"
           style={{ background: dark ? NO_OUTAGE.dark : NO_OUTAGE.light }}
         />
-        No outage
+        No outage reported
       </li>
       {labels.map((label, i) => (
         <li key={label} className="flex items-center gap-1.5">
@@ -540,7 +540,7 @@ function Details({
               " · Partial: no notice named the whole area, so only parts of it may have been affected"}
           </span>
         ) : (
-          <span className="block">No outages recorded in this window.</span>
+          <span className="block">No outages reported in this window.</span>
         )}
       </>
     );

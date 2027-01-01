@@ -63,6 +63,19 @@ export function getUtility(id: string): UtilityConfig | undefined {
   return utilities.find((utility) => utility.id === id);
 }
 
+/**
+ * How much of a utility's unscheduled outages its source reports. "complete"
+ * sources log every outage, so silence means power was on. "partial" sources
+ * only relay what was posted publicly, so silence means nothing.
+ */
+export type OutageRecord = "complete" | "partial";
+
+export function outageRecordOf(utilityId: string): OutageRecord {
+  return getUtility(utilityId)?.sourceType === "beneco-adms"
+    ? "complete"
+    : "partial";
+}
+
 export function filterActiveUtilities(
   list: readonly UtilityConfig[],
 ): UtilityConfig[] {

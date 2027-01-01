@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { durationLabel, feederLabel, uptimeLabel } from "./uptime-format.ts";
+import {
+  durationLabel,
+  feederLabel,
+  reportedOutagesLabel,
+  uptimeLabel,
+} from "./uptime-format.ts";
 
 describe("feederLabel", () => {
   it("turns mapping ids back into the names residents see", () => {
     expect(feederLabel("FEEDER_03A")).toBe("Feeder 3A");
     expect(feederLabel("CIRCUIT_04")).toBe("Circuit 4");
     expect(feederLabel("FEEDER_DALICNO")).toBe("Dalicno");
+  });
+});
+
+describe("reportedOutagesLabel", () => {
+  it("counts reports without claiming the power stayed on", () => {
+    expect(reportedOutagesLabel(0)).toBe("No outages reported");
+    expect(reportedOutagesLabel(1)).toBe("1 outage reported");
+    expect(reportedOutagesLabel(3)).toBe("3 outages reported");
   });
 });
 

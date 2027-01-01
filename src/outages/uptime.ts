@@ -1,3 +1,4 @@
+import { pcodeAtLevel } from "../lib/psgc.ts";
 import type { BarangayScope } from "../resolver/area-types.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, FeederBarangayPair } from "./adms/types.ts";
@@ -24,6 +25,9 @@ import {
   ALL_UTILITIES_ID,
   DEFAULT_UTILITY_ID,
   getUtility,
+  listActiveUtilities,
+  type OutageRecord,
+  outageRecordOf,
 } from "./utilities.ts";
 
 const MINUTE = 60_000;
@@ -87,6 +91,7 @@ export interface UptimeReport {
   to: Date;
   bucketMs: number;
   coverageStart: Date | null;
+  outageRecord: OutageRecord;
   feeders: FeederUptime[];
   pairs: FeederBarangayPair[];
   unmapped: UnmappedAdvisory[];
@@ -121,6 +126,8 @@ export interface BarangayUptime {
   to: Date;
   bucketMs: number;
   coverageStart: Date | null;
+  /** "partial" when the source misses outages: `uptimePct` is then null and no bar says "powered". */
+  outageRecord: OutageRecord;
   barangay: UptimeBarangay;
   bars: UptimeBar[];
   /** Share of observed time with power. Observed time leaves out no-data time and time covered only by unclear notices. */
@@ -208,6 +215,22 @@ function barsOf(
     });
   }
   return bars;
+}
+
+/** Without a complete record, a bar with no outage is unknown, not powered. */
+function withoutPowered(bars: UptimeBar[]): UptimeBar[] {
+  return bars.map((bar) =>
+    bar.state === "powered" ? { ...bar, state: "no_data" } : bar,
+  );
+}
+
+/** The active utilities whose service area includes this barangay's city. */
+function utilitiesServing(pcode: string): string[] {
+  const city = pcodeAtLevel(pcode, "city");
+  if (!city) return [];
+  return listActiveUtilities()
+    .filter((utility) => utility.municipalities.includes(city))
+    .map((utility) => utility.id);
 }
 
 export class UptimeService {
@@ -305,6 +328,7 @@ export class UptimeService {
       to: frame.now,
       bucketMs: frame.bucketMs,
       coverageStart,
+      outageRecord: outageRecordOf(utilityId ?? DEFAULT_UTILITY_ID),
       feeders,
       pairs,
       unmapped,
@@ -317,6 +341,17 @@ export class UptimeService {
     pcode: string,
     utilityId: string = DEFAULT_UTILITY_ID,
   ): Promise<BarangayUptime | null> {
+    const serving =
+      utilityId === ALL_UTILITIES_ID ? utilitiesServing(pcode) : [utilityId];
+    if (utilityId === ALL_UTILITIES_ID) {
+      const complete = serving.find((id) => outageRecordOf(id) === "complete");
+      const own = complete
+        ? await this.getBarangayUptime(window, pcode, complete)
+        : null;
+      // Null when the utility's feeder mapping leaves this barangay out.
+      if (own) return own;
+    }
+    const outageRecord = outageRecordOf(utilityId);
     const frame = this.frameOf(window);
     const range = { from: new Date(frame.from), to: frame.now };
     const all = utilityId === ALL_UTILITIES_ID;
@@ -353,6 +388,10 @@ export class UptimeService {
       })),
     );
     const reachFor = (advisory: Advisory): NoticeReach | null => {
+      // Another utility's unclear notice can't have reached this barangay.
+      if (!serving.includes(advisory.utilityId ?? DEFAULT_UTILITY_ID)) {
+        return null;
+      }
       const key = placementKey(
         advisory.utilityId ?? DEFAULT_UTILITY_ID,
         advisory.kind,
@@ -397,6 +436,9 @@ export class UptimeService {
     const observedMs =
       frame.to - frame.from - totalMs(merge([...noData, ...possible]));
 
+    const bars = barsOf(frame, down, possible, noData);
+    const complete = outageRecord === "complete";
+
     const planned = upcoming.flatMap((advisory) => {
       const reach = reachFor(advisory);
       return reach ? [{ ...toPlanned(advisory), reach }] : [];
@@ -408,9 +450,11 @@ export class UptimeService {
       to: frame.now,
       bucketMs: frame.bucketMs,
       coverageStart,
+      outageRecord,
       barangay,
-      bars: barsOf(frame, down, possible, noData),
-      uptimePct: observedMs > 0 ? (1 - downtimeMs / observedMs) * 100 : null,
+      bars: complete ? bars : withoutPowered(bars),
+      uptimePct:
+        complete && observedMs > 0 ? (1 - downtimeMs / observedMs) * 100 : null,
       downtimeMs,
       outages: down.length,
       possibleOutages: possible.length,

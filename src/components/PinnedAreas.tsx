@@ -37,8 +37,8 @@ import {
   getUtilityGeo,
 } from "#/outages/outage.functions.ts";
 import type { UptimeWindow } from "#/outages/uptime.ts";
-import { uptimeLabel } from "#/outages/uptime-format.ts";
-import { getUtility } from "#/outages/utilities.ts";
+import { reportedOutagesLabel, uptimeLabel } from "#/outages/uptime-format.ts";
+import { getUtility, outageRecordOf } from "#/outages/utilities.ts";
 
 const LINK =
   "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-(--ed-red) hover:underline";
@@ -264,8 +264,15 @@ function PinnedRow({
     pending,
     failed,
     scheduledOnly,
+    partialRecord: utilityIds.some((id) => outageRecordOf(id) === "partial"),
   });
-  const uptime = pickUptimeReport(historyResults)?.report.uptimePct ?? null;
+  const history = pickUptimeReport(historyResults)?.report;
+  const historyText =
+    history?.outageRecord === "partial"
+      ? reportedOutagesLabel(history.outages)
+      : history?.uptimePct != null
+        ? `${uptimeLabel(history.uptimePct)} with power`
+        : null;
   const name = area.labels.primary;
   const fullName = [name, area.labels.secondary].filter(Boolean).join(", ");
   const mapUtilityId = preferredUtilityForArea(area, selectedUtilityId);
@@ -302,10 +309,9 @@ function PinnedRow({
         ) : (
           <Skeleton className="h-5 w-20" />
         )}
-        {isBarangay && uptime != null && (
+        {isBarangay && historyText && (
           <span className="text-xs text-(--sea-ink-soft)">
-            {uptimeLabel(uptime)} with power ·{" "}
-            {WINDOW_TEXT[window as "24h" | "7d"].label}
+            {historyText} · {WINDOW_TEXT[window as "24h" | "7d"].label}
           </span>
         )}
       </div>
