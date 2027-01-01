@@ -19,7 +19,7 @@ export function isDowntimeAt(advisory: Advisory, at: Date): boolean {
     return at >= startsAt && at <= endsAt;
   }
   if (!startsAt || at < startsAt) return false;
-  return endsAt === null || at <= endsAt;
+  return endsAt === null || at < endsAt;
 }
 
 export function advisoryPhase(advisory: Advisory, now: Date): AdvisoryPhase {
