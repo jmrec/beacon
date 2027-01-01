@@ -1,3 +1,4 @@
+import { formatError } from "../../lib/errors.ts";
 import { SystemClock } from "../../outages/adms/clock.ts";
 import type { Clock } from "../../outages/adms/types.ts";
 import type { Advisory, AdvisorySource } from "../../outages/advisory/types.ts";
@@ -22,6 +23,11 @@ const htmlInFlight = new Map<
 >();
 let cacheGeneration = 0;
 
+export interface BrownoutbaRunContext {
+  attempts: Map<string, Promise<string>>;
+  parseTotalMs: number;
+}
+
 export function clearBrownoutbaHtmlCache(): void {
   cacheGeneration += 1;
   htmlCache.clear();
@@ -29,6 +35,52 @@ export function clearBrownoutbaHtmlCache(): void {
     pending.controller.abort();
   }
   htmlInFlight.clear();
+}
+
+type RequestLogStatus = number | "network_error";
+
+// Bytes reported in a request log. Successful HTML reads report the decoded
+// UTF-8 byte length after response.text(); 304 and network failures report 0.
+// Responses rejected before their body is read report this Content-Length
+// header value when it is a valid non-negative integer, otherwise 0.
+function contentLengthBytes(headers: Headers): number {
+  const raw = headers.get("content-length");
+  if (raw === null) return 0;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function safeLog(method: "info" | "warn", line: string): void {
+  try {
+    console[method](line);
+  } catch {
+    // Logging must never alter fetch or poll control flow.
+  }
+}
+
+function logRequest(entry: {
+  durationMs: number;
+  status: RequestLogStatus;
+  bytes: number;
+  etag: boolean;
+  lastModified: boolean;
+  error?: string;
+}): void {
+  const parts = [
+    "[brownoutba] request",
+    `duration_ms=${Math.max(0, Math.round(entry.durationMs))}`,
+    `status=${entry.status}`,
+    `bytes=${entry.bytes}`,
+    `etag=${entry.etag}`,
+    `last_modified=${entry.lastModified}`,
+  ];
+  if (entry.error !== undefined) {
+    const singleLine = entry.error.replace(/\s+/g, " ").trim();
+    parts.push(`error=${JSON.stringify(singleLine)}`);
+    safeLog("warn", parts.join(" "));
+    return;
+  }
+  safeLog("info", parts.join(" "));
 }
 
 function getSharedHtml(
@@ -51,58 +103,85 @@ function getSharedHtml(
     controller,
   };
   task.promise = (async () => {
-    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    const requestSignal = AbortSignal.any([controller.signal, timeout]);
-    const headers: Record<string, string> = {
-      "user-agent": userAgent,
-      accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-    };
-    if (stale?.etag) headers["if-none-match"] = stale.etag;
-    if (stale?.lastModified) {
-      headers["if-modified-since"] = stale.lastModified;
-    }
-    const response = await fetchImpl(url, { signal: requestSignal, headers });
-    if (response.status === 304 && stale) {
-      stale.at = Date.now();
-      const etag = response.headers.get("etag");
-      if (etag) stale.etag = etag;
-      const lastModified = response.headers.get("last-modified");
-      if (lastModified) stale.lastModified = lastModified;
-      if (generation === cacheGeneration) htmlCache.set(url, stale);
-      return stale.html;
-    }
-    if (!response.ok) {
-      throw new Error(`brownoutba: HTTP ${response.status}`);
-    }
-    const contentType = response.headers.get("content-type");
-    if (contentType && !contentType.toLowerCase().includes("text/html")) {
-      throw new Error(`brownoutba: unexpected content type "${contentType}"`);
-    }
-    const contentLength = response.headers.get("content-length");
-    if (contentLength !== null) {
-      const length = Number(contentLength);
-      if (Number.isFinite(length) && length > MAX_RESPONSE_BYTES) {
+    const startedAt = performance.now();
+    let status: RequestLogStatus = "network_error";
+    let bytes = 0;
+    let etag = false;
+    let lastModified = false;
+    let errorText: string | undefined;
+    try {
+      const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      const requestSignal = AbortSignal.any([controller.signal, timeout]);
+      const headers: Record<string, string> = {
+        "user-agent": userAgent,
+        accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+      };
+      if (stale?.etag) headers["if-none-match"] = stale.etag;
+      if (stale?.lastModified) {
+        headers["if-modified-since"] = stale.lastModified;
+      }
+      const response = await fetchImpl(url, { signal: requestSignal, headers });
+      status = response.status;
+      etag = response.headers.has("etag");
+      lastModified = response.headers.has("last-modified");
+      if (response.status === 304 && stale) {
+        bytes = 0;
+        stale.at = Date.now();
+        const responseEtag = response.headers.get("etag");
+        if (responseEtag) stale.etag = responseEtag;
+        const responseLastModified = response.headers.get("last-modified");
+        if (responseLastModified) stale.lastModified = responseLastModified;
+        if (generation === cacheGeneration) htmlCache.set(url, stale);
+        return stale.html;
+      }
+      bytes =
+        response.status === 304 ? 0 : contentLengthBytes(response.headers);
+      if (!response.ok) {
+        throw new Error(`brownoutba: HTTP ${response.status}`);
+      }
+      const contentType = response.headers.get("content-type");
+      if (contentType && !contentType.toLowerCase().includes("text/html")) {
+        throw new Error(`brownoutba: unexpected content type "${contentType}"`);
+      }
+      const contentLength = response.headers.get("content-length");
+      if (contentLength !== null) {
+        const length = Number(contentLength);
+        if (Number.isFinite(length) && length > MAX_RESPONSE_BYTES) {
+          throw new Error(
+            `brownoutba: response body too large (${length} bytes)`,
+          );
+        }
+      }
+      const html = await response.text();
+      const byteLength = new TextEncoder().encode(html).byteLength;
+      bytes = byteLength;
+      if (byteLength > MAX_RESPONSE_BYTES) {
         throw new Error(
-          `brownoutba: response body too large (${length} bytes)`,
+          `brownoutba: response body too large (${byteLength} bytes)`,
         );
       }
-    }
-    const html = await response.text();
-    const byteLength = new TextEncoder().encode(html).byteLength;
-    if (byteLength > MAX_RESPONSE_BYTES) {
-      throw new Error(
-        `brownoutba: response body too large (${byteLength} bytes)`,
-      );
-    }
-    if (generation === cacheGeneration) {
-      htmlCache.set(url, {
-        html,
-        at: Date.now(),
-        etag: response.headers.get("etag") ?? undefined,
-        lastModified: response.headers.get("last-modified") ?? undefined,
+      if (generation === cacheGeneration) {
+        htmlCache.set(url, {
+          html,
+          at: Date.now(),
+          etag: response.headers.get("etag") ?? undefined,
+          lastModified: response.headers.get("last-modified") ?? undefined,
+        });
+      }
+      return html;
+    } catch (error) {
+      errorText = formatError(error);
+      throw error;
+    } finally {
+      logRequest({
+        durationMs: performance.now() - startedAt,
+        status,
+        bytes,
+        etag,
+        lastModified,
+        error: errorText,
       });
     }
-    return html;
   })().finally(() => {
     if (htmlInFlight.get(url) === task) htmlInFlight.delete(url);
   });
@@ -117,14 +196,30 @@ function abortReason(signal: AbortSignal): unknown {
   );
 }
 
+function getRunSharedHtml(
+  run: BrownoutbaRunContext,
+  url: string,
+  fetchImpl: typeof fetch,
+  userAgent: string,
+): Promise<string> {
+  const existing = run.attempts.get(url);
+  if (existing) return existing;
+  const attempt = getSharedHtml(url, fetchImpl, userAgent);
+  run.attempts.set(url, attempt);
+  return attempt;
+}
+
 async function fetchSharedHtml(
   url: string,
   fetchImpl: typeof fetch,
   userAgent: string,
   signal?: AbortSignal,
+  run?: BrownoutbaRunContext,
 ): Promise<string> {
   if (signal?.aborted) throw abortReason(signal);
-  const shared = getSharedHtml(url, fetchImpl, userAgent);
+  const shared = run
+    ? getRunSharedHtml(run, url, fetchImpl, userAgent)
+    : getSharedHtml(url, fetchImpl, userAgent);
   if (!signal) return shared;
   let onAbort: (() => void) | undefined;
   try {
@@ -148,6 +243,7 @@ export interface BrownoutbaClientOptions {
   userAgent?: string;
   fetchImpl?: typeof fetch;
   clock?: Clock;
+  run?: BrownoutbaRunContext;
 }
 
 export class BrownoutbaClient implements AdvisorySource {
@@ -157,6 +253,7 @@ export class BrownoutbaClient implements AdvisorySource {
   private readonly userAgent: string;
   private readonly fetchImpl: typeof fetch;
   private readonly clock: Clock;
+  private readonly run?: BrownoutbaRunContext;
 
   constructor(options: BrownoutbaClientOptions) {
     this.providerSlug = options.providerSlug;
@@ -165,6 +262,7 @@ export class BrownoutbaClient implements AdvisorySource {
     this.userAgent = options.userAgent ?? BROWNOUTBA_USER_AGENT;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.clock = options.clock ?? new SystemClock();
+    this.run = options.run;
   }
 
   async fetchAdvisories(
@@ -176,11 +274,19 @@ export class BrownoutbaClient implements AdvisorySource {
       this.fetchImpl,
       this.userAgent,
       signal,
+      this.run,
     );
-    return parseBrownoutbaHtml(html, {
-      providerSlug: this.providerSlug,
-      utilityId: this.utilityId,
-      now: this.clock.now(),
-    });
+    const parseStartedAt = performance.now();
+    try {
+      return parseBrownoutbaHtml(html, {
+        providerSlug: this.providerSlug,
+        utilityId: this.utilityId,
+        now: this.clock.now(),
+      });
+    } finally {
+      if (this.run) {
+        this.run.parseTotalMs += performance.now() - parseStartedAt;
+      }
+    }
   }
 }

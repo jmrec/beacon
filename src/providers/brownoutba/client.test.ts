@@ -10,6 +10,7 @@ const fixture = readFileSync(
   new URL("./fixtures/advisories.html", import.meta.url),
   "utf8",
 );
+const fixtureBytes = new TextEncoder().encode(fixture).byteLength;
 
 afterEach(() => {
   clearBrownoutbaHtmlCache();
@@ -95,6 +96,7 @@ describe("BrownoutbaClient", () => {
 
   it("shares one fetch between concurrent clients and parses each slug", async () => {
     const url = "https://example.test/shared-concurrent";
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const fetchImpl = vi.fn(
       async () =>
         new Response(fixture, {
@@ -123,6 +125,7 @@ describe("BrownoutbaClient", () => {
     ]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl).toHaveBeenCalledWith(url, expect.any(Object));
+    expect(info).toHaveBeenCalledTimes(1);
     expect(alecoAdvisories.length).toBeGreaterThan(0);
     expect(alecoAdvisories.every((a) => a.utilityId === "aleco")).toBe(true);
     expect(vecoAdvisories.length).toBeGreaterThan(0);
@@ -332,6 +335,7 @@ describe("BrownoutbaClient", () => {
 
   it("revalidates stale cached HTML with conditional headers and reuses it on 304", async () => {
     const url = "https://example.test/revalidate-304";
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
     let now = 1_700_000_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => now);
     const requests: Headers[] = [];
@@ -363,10 +367,20 @@ describe("BrownoutbaClient", () => {
 
     const first = await client.fetchAdvisories("today");
     expect(first).toHaveLength(3);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(String(info.mock.calls[0][0])).toMatch(
+      new RegExp(
+        `^\\[brownoutba\\] request duration_ms=\\d+ status=200 bytes=${fixtureBytes} etag=true last_modified=true$`,
+      ),
+    );
 
     now += 2 * 60_000 + 1;
     const second = await client.fetchAdvisories("today");
     expect(second).toEqual(first);
+    expect(info).toHaveBeenCalledTimes(2);
+    expect(String(info.mock.calls[1][0])).toMatch(
+      /^\[brownoutba\] request duration_ms=\d+ status=304 bytes=0 etag=true last_modified=false$/,
+    );
     expect(requests).toHaveLength(2);
     expect(requests[1].get("if-none-match")).toBe('"v1"');
     expect(requests[1].get("if-modified-since")).toBe(
@@ -375,10 +389,15 @@ describe("BrownoutbaClient", () => {
 
     const third = await client.fetchAdvisories("today");
     expect(third).toEqual(first);
+    expect(info).toHaveBeenCalledTimes(2);
     expect(requests).toHaveLength(2);
 
     now += 2 * 60_000 + 1;
     await client.fetchAdvisories("today");
+    expect(info).toHaveBeenCalledTimes(3);
+    expect(String(info.mock.calls[2][0])).toMatch(
+      /^\[brownoutba\] request duration_ms=\d+ status=304 bytes=0 etag=true last_modified=false$/,
+    );
     expect(requests).toHaveLength(3);
     expect(requests[2].get("if-none-match")).toBe('"v2"');
     expect(requests[2].get("if-modified-since")).toBe(
@@ -430,4 +449,289 @@ describe("BrownoutbaClient", () => {
       "brownoutba: HTTP 304",
     );
   });
+});
+
+describe("BrownoutbaClient request logging", () => {
+  const clock = { now: () => new Date("2026-12-28T00:00:00Z") };
+
+  it("logs duration, status, bytes and validators for a successful request", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/log-success",
+      fetchImpl: async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            etag: '"v1"',
+            "last-modified": "Mon, 01 Dec 2025 00:00:00 GMT",
+          },
+        }),
+      clock,
+    });
+
+    const advisories = await client.fetchAdvisories("today");
+
+    expect(advisories.length).toBeGreaterThan(0);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(String(info.mock.calls[0][0])).toMatch(
+      new RegExp(
+        `^\\[brownoutba\\] request duration_ms=\\d+ status=200 bytes=${fixtureBytes} etag=true last_modified=true$`,
+      ),
+    );
+  });
+
+  it("logs false validators and no extra line on a cache hit", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/log-cache-hit",
+      fetchImpl,
+      clock,
+    });
+
+    const first = await client.fetchAdvisories("today");
+    const second = await client.fetchAdvisories("today");
+
+    expect(second).toEqual(first);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(String(info.mock.calls[0][0])).toMatch(
+      new RegExp(
+        `^\\[brownoutba\\] request duration_ms=\\d+ status=200 bytes=${fixtureBytes} etag=false last_modified=false$`,
+      ),
+    );
+  });
+
+  it("accumulates parse time into a run context across parses", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    let tick = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      tick += 5;
+      return tick;
+    });
+    const run = {
+      attempts: new Map<string, Promise<string>>(),
+      parseTotalMs: 0,
+    };
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/parse-total",
+      fetchImpl,
+      clock,
+      run,
+    });
+
+    await client.fetchAdvisories("today");
+    await client.fetchAdvisories("today");
+    await client.fetchAdvisories("today");
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(run.parseTotalMs).toBe(15);
+    expect(info).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns fetched advisories when console.info throws", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {
+      throw new Error("log broken");
+    });
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/log-throws-info",
+      fetchImpl,
+      clock,
+    });
+
+    await expect(client.fetchAdvisories("today")).resolves.toHaveLength(3);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves a fetch failure when console.warn throws", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+      throw new Error("log broken");
+    });
+    const client = new BrownoutbaClient({
+      providerSlug: "aleco",
+      utilityId: "aleco",
+      url: "https://example.test/log-throws-warn",
+      fetchImpl: async () => {
+        throw new Error("network down");
+      },
+      clock,
+    });
+
+    await expect(client.fetchAdvisories("today")).rejects.toThrow(
+      "network down",
+    );
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  const failureCases: {
+    name: string;
+    fetchImpl: typeof fetch;
+    expected: RegExp[];
+  }[] = [
+    {
+      name: "a multiline network error",
+      fetchImpl: async () => {
+        throw new Error("network down\nsecond line");
+      },
+      expected: [
+        / status=network_error bytes=0 etag=false last_modified=false error="network down second line"$/,
+      ],
+    },
+    {
+      name: "a timeout",
+      fetchImpl: async () => {
+        throw new DOMException(
+          "The operation was aborted due to timeout",
+          "TimeoutError",
+        );
+      },
+      expected: [
+        / status=network_error bytes=0 etag=false last_modified=false /,
+        /timeout/i,
+      ],
+    },
+    {
+      name: "a non-ok response",
+      fetchImpl: async () =>
+        new Response("down", {
+          status: 503,
+          headers: {
+            "content-type": "text/plain",
+            "content-length": "4",
+            etag: '"e1"',
+          },
+        }),
+      expected: [
+        / status=503 bytes=4 etag=true last_modified=false /,
+        /brownoutba: HTTP 503/,
+      ],
+    },
+    {
+      name: "an unexpected content type",
+      fetchImpl: async () =>
+        new Response("{}", {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            "content-length": "2",
+          },
+        }),
+      expected: [
+        / status=200 bytes=2 etag=false last_modified=false /,
+        /unexpected content type/,
+      ],
+    },
+    {
+      name: "an oversized content-length",
+      fetchImpl: async () =>
+        new Response(fixture, {
+          status: 200,
+          headers: {
+            "content-type": "text/html",
+            "content-length": String(6 * 1024 * 1024),
+          },
+        }),
+      expected: [
+        / status=200 bytes=6291456 etag=false last_modified=false /,
+        /too large/,
+      ],
+    },
+    {
+      name: "an oversized buffered body",
+      fetchImpl: async () =>
+        new Response("x".repeat(5 * 1024 * 1024 + 1), {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+      expected: [
+        / status=200 bytes=5242881 etag=false last_modified=false /,
+        /too large/,
+      ],
+    },
+    {
+      name: "a 304 without a cached entry",
+      fetchImpl: async () =>
+        new Response(null, {
+          status: 304,
+          headers: { etag: '"v1"' },
+        }),
+      expected: [
+        / status=304 bytes=0 etag=true last_modified=false /,
+        /brownoutba: HTTP 304/,
+      ],
+    },
+    {
+      name: "a body read error",
+      fetchImpl: async () =>
+        ({
+          status: 200,
+          ok: true,
+          headers: new Headers({
+            "content-type": "text/html",
+            "content-length": "10",
+            etag: '"body"',
+          }),
+          text: async () => {
+            throw new Error("body read failed\nsecond line");
+          },
+        }) as unknown as Response,
+      expected: [
+        / status=200 bytes=10 etag=true last_modified=false /,
+        /body read failed second line/,
+      ],
+    },
+  ];
+
+  for (const [index, { name, fetchImpl, expected }] of failureCases.entries()) {
+    it(`logs one line for ${name}`, async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      const client = new BrownoutbaClient({
+        providerSlug: "aleco",
+        utilityId: "aleco",
+        url: `https://example.test/log-failure-${index}`,
+        fetchImpl,
+        clock,
+      });
+
+      await expect(client.fetchAdvisories("today")).rejects.toThrow();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(info).not.toHaveBeenCalled();
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain("[brownoutba] request duration_ms=");
+      expect(line).not.toContain("\n");
+      for (const pattern of expected) expect(line).toMatch(pattern);
+    });
+  }
 });
