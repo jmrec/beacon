@@ -87,13 +87,29 @@ creates needless quote churn.
    - **BENECO** uses its public advisory feeds (`wballoutages.php` and
      `wbscheduledoutages.php`) with feeder-level data for `this_week` and
      `last_week`, scheduled and unscheduled advisories (`sourceType: beneco-adms`).
-   - **brownoutba** utilities share one module-level single-flight fetch of
-     `https://brownoutba.com/` (the root page, not `/advisories`), with a
-     2-minute TTL cache, 15-second timeout, 5 MB cap, `If-None-Match` /
-     `If-Modified-Since` revalidation with 304 reuse, and User-Agent
-     `Beacon/1.0 (+https://beacon.jmrecondo.com)`. The parser reads Next.js
-     flight `outages` arrays (scheduled/cancelled/restored/ongoing) and
-     scheduled `utilityAdvisories` for the slugified provider name (plus
+    - **brownoutba** utilities share one run-scoped promise per URL per poll run
+      for `https://brownoutba.com/` (the root page, not `/advisories`). The run
+      attempt wraps the module-level single-flight + 2-minute TTL HTML cache:
+      within the TTL a run can make zero real requests, a stale cached entry
+      triggers conditional `If-None-Match` / `If-Modified-Since` revalidation
+      with 304 reuse, and at most one real request is made per run per URL,
+      including when the run lasts longer than the 2-minute TTL. A failure is
+      shared by every brownoutba utility in that run (each still records its
+      own gap) and is not cached across runs, so the next run tries again.
+      Direct client calls retain the module-level single-flight + 2-minute TTL
+      cache with 15-second timeout, 5 MB cap, and conditional revalidation with
+      304 reuse, sent with User-Agent `Beacon/1.0 (+https://beacon.jmrecondo.com)`.
+      Each real request logs one `[brownoutba] request` line with duration,
+      status, bytes, and ETag/Last-Modified presence (failures included);
+      `bytes` is the decoded UTF-8 body length after `response.text()` for
+      successful HTML, 0 for 304 and network errors, and for responses rejected
+      before reading the body the valid `Content-Length` header when present,
+      otherwise 0. After polling, each run that polled at least one brownoutba
+      utility after schedule filtering logs one `[brownoutba] parse total_ms=...`
+      line (failed-fetch runs log 0; runs with no brownoutba utility polled log
+      none). The parser runs per utility and
+     reads Next.js flight `outages` arrays (scheduled/cancelled/restored/ongoing)
+     and scheduled `utilityAdvisories` for the slugified provider name (plus
      `meralcoAdvisories` only when the provider slug is `meralco`), up to 200
      rows with deterministic hash ids, with an HTML
      `<section id="provider-<slug>">` card fallback. These advisories have no
@@ -165,7 +181,7 @@ copy; the deployed Worker always uses the `DB` D1 binding.
 | System | Role | Notes |
 | --- | --- | --- |
 | BENECO public outage API | Advisories: feeder, times, status, area text | Empty days return `{"error": "No results available"}` instead of `[]` |
-| brownoutba.com | Advisories for the 132 other active utilities | One shared fetch of `https://brownoutba.com/` (root); 2-minute TTL cache, ETag/Last-Modified revalidation with 304 reuse; no feeder mapping |
+| brownoutba.com | Advisories for the 132 other active utilities | One run-scoped promise per URL per poll run wraps the module-level 2-minute TTL cache for `https://brownoutba.com/` (root): within the TTL a run can make zero real requests, a stale entry triggers conditional ETag/Last-Modified revalidation with 304 reuse, and at most one real request is made per run per URL (even when the run outlasts the TTL). Failure shared in the run (each utility records a gap) and retried next run; direct client calls retain the module-level cache. One request log line per real fetch and one parse total per run that polls at least one brownoutba utility after schedule filtering; `bytes` is decoded UTF-8 body length on successful reads, 0 for 304/network errors, else valid `Content-Length` or 0 when rejected before reading; no feeder mapping |
 | BetterGov (PSGC) | Admin codes and gazetteer provenance | PSA Q2_2024 PSGC via `statistics.bettergov.ph`; used by utility provenance and geo slices |
 | BENECO barangay mapping | Feeder to barangay pairs | 267 barangays, 431 pairs; CORS open |
 | LLM provider | Area fallback (BENECO only) and cause classification | OpenRouter (default), Gemini, DeepSeek, Together; optional, off without `LLM_API_KEY` |

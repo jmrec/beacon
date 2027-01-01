@@ -32,7 +32,10 @@ import {
   listActiveUtilities,
   type UtilityConfig,
 } from "../src/outages/utilities.ts";
-import { BrownoutbaClient } from "../src/providers/brownoutba/client.ts";
+import {
+  BrownoutbaClient,
+  type BrownoutbaRunContext,
+} from "../src/providers/brownoutba/client.ts";
 import { resolutionKey } from "../src/resolver/resolution-key.ts";
 
 export const DEFAULT_SCHEDULE_WINDOW_MS = 5 * 60_000;
@@ -49,6 +52,14 @@ export interface PollOnceSummary {
 }
 
 export const describe = formatError;
+
+function safeInfo(line: string): void {
+  try {
+    console.info(line);
+  } catch {
+    // Logging must never alter fetch or poll control flow.
+  }
+}
 
 export function isUtilityDue(
   schedule: string,
@@ -107,6 +118,7 @@ function createPoller(
   utility: UtilityConfig,
   store: OutageStore,
   clock: Clock,
+  brownoutbaRun: BrownoutbaRunContext,
 ): OutagePoller | undefined {
   const base = {
     store,
@@ -134,6 +146,7 @@ function createPoller(
         providerSlug: utility.providerSlug,
         utilityId: utility.id,
         clock,
+        run: brownoutbaRun,
       }),
       mapping: undefined,
       periods: ["this_week"],
@@ -258,8 +271,15 @@ export async function runPollOnce(options: {
 
   await ensureGeoBundleLoaded();
 
+  const brownoutbaRun: BrownoutbaRunContext = {
+    attempts: new Map(),
+    parseTotalMs: 0,
+  };
   const pollers = utilities
-    .map((utility) => ({ utility, poller: createPoller(utility, store, clock) }))
+    .map((utility) => ({
+      utility,
+      poller: createPoller(utility, store, clock, brownoutbaRun),
+    }))
     .filter(
       (
         entry,
@@ -320,6 +340,14 @@ export async function runPollOnce(options: {
       worker(),
     ),
   );
+  const brownoutbaUtilities = pollers.filter(
+    ({ utility }) => utility.sourceType === "brownoutba",
+  ).length;
+  if (brownoutbaUtilities > 0) {
+    safeInfo(
+      `[brownoutba] parse total_ms=${Math.round(brownoutbaRun.parseTotalMs)} utilities=${brownoutbaUtilities}`,
+    );
+  }
 
   const areaRuns = outcomes
     .filter(

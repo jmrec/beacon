@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UtilityConfig } from "../src/outages/utilities.ts";
 import mappingFixture from "../src/outages/adms/fixtures/barangay-mapping.json" with { type: "json" };
@@ -6,6 +7,7 @@ import { CauseClassifier } from "../src/outages/cause-classifier.ts";
 import { OutagePoller } from "../src/outages/poller.ts";
 import { placementKey } from "../src/outages/store/codec.ts";
 import { InMemoryOutageStore } from "../src/outages/store/memory-store.ts";
+import { clearBrownoutbaHtmlCache } from "../src/providers/brownoutba/client.ts";
 import {
   describe as describeError,
   isUtilityDue,
@@ -22,6 +24,13 @@ vi.mock("../src/resolver/env.ts", () => ({
 }));
 
 const NOW = new Date("2026-11-28T00:00:00Z");
+const brownoutbaFixture = readFileSync(
+  new URL(
+    "../src/providers/brownoutba/fixtures/advisories.html",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const everything = {
   from: new Date("2026-01-01T00:00:00Z"),
   to: new Date("2026-12-31T00:00:00Z"),
@@ -65,6 +74,15 @@ const aleco: UtilityConfig = {
   provenance: { source: "test", verifiedAt: "2026-01-01" },
 };
 
+function brownoutbaUtilities(count: number): UtilityConfig[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...aleco,
+    id: `aleco-${index}`,
+    name: `ALECO ${index}`,
+    providerSlug: "aleco",
+  }));
+}
+
 const unscheduled = [
   {
     id: 70001,
@@ -97,6 +115,7 @@ function stubFetch(): ReturnType<typeof vi.fn> {
 }
 
 afterEach(() => {
+  clearBrownoutbaHtmlCache();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -237,6 +256,315 @@ describe("runPollOnce", () => {
     expect(summary.placements).toBe(1);
     const [repaired] = (await store.loadPlacements([key])).values();
     expect(repaired?.rulesVersion).toBe(existing.rulesVersion);
+  });
+});
+
+describe("runPollOnce brownoutba fetching and logging", () => {
+  it("shares one failing fetch across all brownoutba utilities in a run, records a gap each, and retries next run", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new InMemoryOutageStore();
+    const utilities = brownoutbaUtilities(8);
+
+    const first = await runPollOnce({
+      store,
+      utilities,
+      now: NOW,
+      respectSchedule: false,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({
+      utilitiesPolled: 8,
+      gaps: 8,
+      advisories: 0,
+    });
+    for (const utility of utilities) {
+      const gaps = await store.listGaps(everything, utility.id);
+      expect(gaps).toHaveLength(1);
+      expect(gaps[0]).toMatchObject({
+        source: "advisories",
+        utilityId: utility.id,
+      });
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith("[brownoutba] parse total_ms=0 utilities=8");
+
+    const second = await runPollOnce({
+      store,
+      utilities,
+      now: NOW,
+      respectSchedule: false,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(second).toMatchObject({ utilitiesPolled: 8, gaps: 8 });
+    for (const utility of utilities) {
+      const gaps = await store.listGaps(everything, utility.id);
+      expect(gaps).toHaveLength(2);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares one request across a sequential run that lasts longer than the cache TTL", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    let now = 1_700_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(brownoutbaFixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new InMemoryOutageStore();
+    const originalLoad = store.loadAdvisoriesByKeys.bind(store);
+    vi.spyOn(store, "loadAdvisoriesByKeys").mockImplementation(async (keys) => {
+      const result = await originalLoad(keys);
+      now += 2 * 60_000 + 1;
+      return result;
+    });
+
+    const summary = await runPollOnce({
+      store,
+      utilities: brownoutbaUtilities(3),
+      now: NOW,
+      respectSchedule: false,
+      concurrency: 1,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://brownoutba.com/",
+      expect.any(Object),
+    );
+    expect(summary).toMatchObject({ utilitiesPolled: 3, gaps: 0 });
+    expect(summary.advisories).toBeGreaterThan(0);
+    const parseLines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.startsWith("[brownoutba] parse total_ms="));
+    expect(parseLines).toHaveLength(1);
+    const requestLines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.startsWith("[brownoutba] request "));
+    expect(requestLines).toHaveLength(1);
+  });
+
+  it("logs parse total once per run with brownoutba utilities, after polling", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(brownoutbaFixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new InMemoryOutageStore();
+    const utilities = brownoutbaUtilities(3);
+
+    await runPollOnce({
+      store,
+      utilities,
+      now: NOW,
+      respectSchedule: false,
+    });
+    await runPollOnce({
+      store,
+      utilities,
+      now: NOW,
+      respectSchedule: false,
+    });
+
+    const lines = info.mock.calls.map(([line]) => String(line));
+    const parseLines = lines.filter((line) =>
+      line.startsWith("[brownoutba] parse total_ms="),
+    );
+    expect(parseLines).toHaveLength(2);
+    for (const line of parseLines) {
+      expect(line).toMatch(
+        /^\[brownoutba\] parse total_ms=\d+ utilities=3$/,
+      );
+    }
+    const firstRequest = lines.findIndex((line) =>
+      line.startsWith("[brownoutba] request"),
+    );
+    const firstParse = lines.findIndex((line) =>
+      line.startsWith("[brownoutba] parse total_ms="),
+    );
+    expect(firstRequest).toBeGreaterThanOrEqual(0);
+    expect(firstParse).toBeGreaterThan(firstRequest);
+  });
+
+  it("logs the accumulated non-zero parse time across utilities", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    let tick = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      tick += 7;
+      return tick;
+    });
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(brownoutbaFixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new InMemoryOutageStore();
+
+    await runPollOnce({
+      store,
+      utilities: brownoutbaUtilities(3),
+      now: NOW,
+      respectSchedule: false,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const parseLines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.startsWith("[brownoutba] parse total_ms="));
+    expect(parseLines).toEqual([
+      "[brownoutba] parse total_ms=21 utilities=3",
+    ]);
+  });
+
+  it("logs a zero parse total once when brownoutba fetches fail", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    );
+    const store = new InMemoryOutageStore();
+
+    const summary = await runPollOnce({
+      store,
+      utilities: brownoutbaUtilities(3),
+      now: NOW,
+      respectSchedule: false,
+    });
+
+    expect(summary.gaps).toBe(3);
+    const parseLines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.startsWith("[brownoutba] parse total_ms="));
+    expect(parseLines).toEqual(["[brownoutba] parse total_ms=0 utilities=3"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("still saves placements when the parse-total log throws", async () => {
+    vi.spyOn(AreaFallback.prototype, "run").mockResolvedValue({
+      unread: 0,
+      saved: 0,
+      resolved: 0,
+      failed: 0,
+    });
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    const info = vi.spyOn(console, "info").mockImplementation((line) => {
+      if (String(line).startsWith("[brownoutba] parse total_ms=")) {
+        throw new Error("log broken");
+      }
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const store = new InMemoryOutageStore();
+    const save = vi.spyOn(store, "savePlacements");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof Request
+            ? input.url
+            : input.toString();
+      if (url.includes("wballoutages")) return Response.json(unscheduled);
+      if (url.includes("wbscheduledoutages")) return Response.json([]);
+      if (url.includes("barangay.php")) return Response.json(mappingFixture);
+      if (url === "https://brownoutba.com/") {
+        return new Response(brownoutbaFixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const summary = await runPollOnce({
+      store,
+      utilities: [beneco, aleco],
+      now: NOW,
+    });
+
+    expect(summary).toMatchObject({
+      frozen: false,
+      utilitiesPolled: 2,
+      gaps: 0,
+    });
+    expect(summary.placements).toBeGreaterThan(0);
+    expect(save).toHaveBeenCalled();
+    const placements = await store.loadPlacements([
+      { utilityId: "beneco", kind: "unscheduled", id: 70001 },
+    ]);
+    expect(placements.has(placementKey("beneco", "unscheduled", 70001))).toBe(
+      true,
+    );
+    const logged = info.mock.calls.map(([line]) => String(line));
+    expect(
+      logged.some((line) => line.startsWith("[brownoutba] parse total_ms=")),
+    ).toBe(true);
+  });
+
+  it("does not log a parse total on a run without brownoutba utilities", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(AreaFallback.prototype, "run").mockResolvedValue({
+      unread: 0,
+      saved: 0,
+      resolved: 0,
+      failed: 0,
+    });
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    stubFetch();
+    const store = new InMemoryOutageStore();
+
+    await runPollOnce({ store, utilities: [beneco], now: NOW });
+
+    const lines = info.mock.calls.map(([line]) => String(line));
+    expect(lines.some((line) => line.includes("[brownoutba] parse"))).toBe(
+      false,
+    );
   });
 });
 

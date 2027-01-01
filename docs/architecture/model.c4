@@ -580,11 +580,21 @@ model {
       providers = component "Outage providers" {
         description '''
           Provider adapters for electric utilities. The brownoutba.com
-          adapter backs the 132 active brownoutba utilities, sharing one
-          module-level single-flight + 2-minute TTL cache so all pollers use
-          one fetch per cycle. The legacy BENECO provider is unused since the
-          poller's advisory and mapping clients replaced it. The active seam
-          is the `AdvisorySource` interface selected by `sourceType` in
+          adapter backs the 132 active brownoutba utilities: within one poll
+          run all brownoutba utilities share one run-scoped promise per URL
+          that wraps the module-level single-flight + 2-minute TTL cache:
+          within the TTL a run can make zero real requests, a stale entry
+          triggers conditional revalidation with `304` reuse, and at most one
+          real request is made per run per URL (even when the run outlasts the
+          cache TTL); a failure is shared in that run (each utility records a
+          gap) and retried next run. Direct client calls retain the module
+          cache. Each real request logs one line (duration, status, bytes,
+          `ETag`/`Last-Modified` presence; failures too); a run that polls at
+          least one brownoutba utility after schedule filtering logs one parse
+          total after polling.
+          The legacy BENECO provider is unused since the poller's advisory and
+          mapping clients replaced it. The active seam is the
+          `AdvisorySource` interface selected by `sourceType` in
           `src/data/utilities.json`; only `beneco-adms` utilities get feeder
           mapping and LLM area resolution.
         '''
@@ -602,15 +612,31 @@ model {
           technology "fetch · cheerio"
           description '''
             `src/providers/brownoutba`. Fetches only the root
-            `https://brownoutba.com/` (never `/advisories`) through a shared
-            single-flight + 2-minute TTL cache (15s timeout, text/html check,
-            5 MB cap), sending an identifying `User-Agent`
+            `https://brownoutba.com/` (never `/advisories`) (15s timeout,
+            text/html check, 5 MB cap), sending an identifying `User-Agent`
             (`Beacon/1.0 (+https://beacon.jmrecondo.com)`) and `Accept` header.
-            When the cached page expires, it keeps the stale HTML and
-            revalidates conditionally with `If-None-Match` /
-            `If-Modified-Since`, reusing the cached HTML and refreshing the TTL
-            on `304 Not Modified` or replacing it on `200 OK`. Extracts
-            `outages` (states scheduled/cancelled/restored/ongoing) and
+            Within one poll run, all brownoutba utilities share one real fetch
+            attempt via a run-scoped promise per URL that wraps the module-level
+            single-flight + 2-minute TTL cache: within the TTL a run can make
+            zero real requests, a stale cached entry keeps the stale HTML and
+            triggers conditional `If-None-Match` / `If-Modified-Since`
+            revalidation with `304` reuse, and at most one real request is made
+            per run per URL, including when the run lasts longer than the cache
+            TTL. A failure is shared by every brownoutba utility in that run
+            (each still records its own gap) and is not cached across runs, so
+            the next run tries again. Direct client calls retain the
+            module-level single-flight + 2-minute TTL cache with conditional
+            revalidation, reusing cached HTML and refreshing the TTL on `304
+            Not Modified` or replacing it on `200 OK`. Each real request logs
+            one `[brownoutba] request` line with duration, status, bytes, and
+            `ETag`/`Last-Modified` presence (failures too); `bytes` is the
+            decoded UTF-8 body length after `response.text()` for successful
+            HTML, 0 for `304` and network errors, and the valid `Content-Length`
+            header when rejected before reading the body (otherwise 0). After
+            polling, a run that polled at least one brownoutba utility after
+            schedule filtering logs one `[brownoutba] parse total_ms=...` line
+            for the total parse time (a failed-fetch run logs 0).
+            Extracts `outages` (states scheduled/cancelled/restored/ongoing) and
             `utilityAdvisories` from the Next.js flight payload, plus
             `meralcoAdvisories` only when `providerSlug === 'meralco'`,
             matching each utility by slugified provider name, up to 200 rows
@@ -775,8 +801,16 @@ model {
       (`section#provider-<slug>`), used as a fallback when the flight payload
       lacks those arrays. Only the root page is requested (never
       `/advisories`). Used by all active brownoutba utilities (currently 132)
-      through the brownoutba.com adapter's shared single-flight + 2-minute TTL
-      HTML cache.
+      through the brownoutba.com adapter with one run-scoped promise per URL per
+      poll run that wraps the module-level single-flight + 2-minute TTL HTML
+      cache: within the TTL a run can make zero real requests, a stale entry
+      triggers conditional revalidation with `304` reuse, and at most one real
+      request is made per run per URL (including when the run outlasts the
+      TTL). Failures are shared in the run (each utility records a gap) and
+      retried next run. Direct client calls retain the module-level cache with
+      conditional revalidation and `304` reuse. The adapter logs each real
+      request and one parse total per run that polls at least one brownoutba
+      utility after schedule filtering.
     '''
   }
 
