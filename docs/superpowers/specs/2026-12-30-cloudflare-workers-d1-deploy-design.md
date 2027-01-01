@@ -195,4 +195,4 @@ Two changes remove the heavy CPU work from Worker request paths:
 - Exact chunk sizes for D1 batched queries/upserts (within the 100-parameter limit).
 - Exact JSON shape of `advisory_placements.data` and `geo/utilities/<utilityId>.json` (must cover all fields needed by `OverlayService`, `UptimeService`, `AnalyticsService`, `getUtilityGeo`, and `/api/v1/*`).
 - Exact `wrangler` provisioning commands and setup checklist (D1 creation, R2 upload of sliced geo files, Cloudflare secrets, GitHub secrets, custom domain verification) documented in `README.md` or a deployment doc.
-- Whether `Dockerfile` / `compose.yml` are kept for optional self-hosting or archived/updated.
+- Resolved: optional Docker self-hosting was dropped and the Docker packaging files were removed; Cloudflare Workers is the only deployment target.
