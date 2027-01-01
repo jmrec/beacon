@@ -7,6 +7,7 @@ import { type OutageQuery, querySpan } from "./outage-range.ts";
 import { toIso } from "./outage-time.ts";
 import type { OutageStore } from "./store/types.ts";
 import type { Outage, OutageFeed, OutageStatus } from "./types.ts";
+import { ALL_UTILITIES_ID } from "./utilities.ts";
 
 function statusOf(advisory: Advisory, now: Date): OutageStatus | null {
   if (advisory.state === "withdrawn") return null;
@@ -39,6 +40,7 @@ export function toOutage(advisory: Advisory, now: Date): Outage | null {
     status,
     consumers: advisory.consumers,
     purpose: advisory.reason,
+    ...(advisory.utilityId ? { utilityId: advisory.utilityId } : {}),
     startsAt: advisory.startsAt && toIso(advisory.startsAt),
     endsAt: advisory.endsAt && toIso(advisory.endsAt),
     ...(advisory.restoredAheadAt
@@ -65,7 +67,7 @@ export class OutageFeedService {
     const now = this.clock.now();
     const advisories = await this.store.listAdvisories(
       querySpan(query, now),
-      utilityId,
+      utilityId === ALL_UTILITIES_ID ? undefined : utilityId,
     );
     const outages = linkTwins(advisories, now)
       .sort(

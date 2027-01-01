@@ -16,7 +16,11 @@ import {
   getLoadedUtilityGeoSlice,
 } from "../geo-bundle.ts";
 import type { PairSet } from "../store/types.ts";
-import { DEFAULT_UTILITY_ID, getUtility } from "../utilities.ts";
+import {
+  DEFAULT_UTILITY_ID,
+  getUtility,
+  listActiveUtilities,
+} from "../utilities.ts";
 import { AreaMatcher, type MatchResult } from "./matcher.ts";
 import { normalizePlace } from "./text.ts";
 
@@ -180,6 +184,52 @@ export function buildUtilityReference(
   );
 }
 
+/**
+ * Reference for a query across every active utility: all served barangays and
+ * municipalities in one matcher, with no feeder pairs (no active utility
+ * currently publishes feeder mapping).
+ */
+export function buildAllUtilitiesReference(): AreaReference {
+  const municipalities = new Set(
+    listActiveUtilities().flatMap((utility) => utility.municipalities),
+  );
+  const scopedBarangays = (getLoadedPsgcGazetteer()?.barangays ?? []).filter(
+    (barangay) => municipalities.has(barangay.cityPcode),
+  );
+  const crosswalk: Crosswalk = {
+    entries: new Map<number, CrosswalkEntry>(),
+    unmatched: [],
+  };
+  const barangays = scopedBarangays
+    .map((barangay) => ({
+      id: Number(barangay.pcode),
+      name: barangay.barangay,
+      benecoName: barangay.barangay,
+      municipality: barangay.city,
+      pcode: barangay.pcode,
+      feeders: [] as string[],
+    }))
+    .sort(
+      (a, b) =>
+        a.municipality.localeCompare(b.municipality) ||
+        a.name.localeCompare(b.name),
+    );
+  return withLazyMatcher(
+    {
+      crosswalk,
+      barangays,
+      mappedFeeders: new Set<string>(),
+    },
+    () =>
+      new AreaMatcher({
+        pairs: [],
+        crosswalk,
+        tiles: scopedBarangays,
+        municipalities: [...municipalities],
+      }),
+  );
+}
+
 export class ReferenceCache {
   private readonly cached = new Map<
     string,
@@ -195,6 +245,20 @@ export class ReferenceCache {
     }
     const value = buildUtilityReference(utilityId, pairSet?.pairs ?? []);
     this.cached.set(utilityId, { refreshedAt, geoVersion, value });
+    return value;
+  }
+
+  /** One reference covering every active utility, independent of the saved pair set. */
+  getAll(pairSet: PairSet | null): AreaReference {
+    const refreshedAt = pairSet?.refreshedAt.getTime() ?? 0;
+    const geoVersion = getGeoBundleVersion();
+    const key = "*";
+    const hit = this.cached.get(key);
+    if (hit?.refreshedAt === refreshedAt && hit.geoVersion === geoVersion) {
+      return hit.value;
+    }
+    const value = buildAllUtilitiesReference();
+    this.cached.set(key, { refreshedAt, geoVersion, value });
     return value;
   }
 }

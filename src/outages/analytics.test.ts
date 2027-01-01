@@ -687,6 +687,8 @@ describe("AnalyticsService", () => {
     const even = await run([1, 2, 3, 10]);
     expect(even.medianUnscheduledHours).toBeCloseTo(2.5);
     expect(even.p90UnscheduledHours).toBeCloseTo(10);
+    const ten = await run([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(ten.p90UnscheduledHours).toBeCloseTo(9);
   });
 
   it("sorts areas by downtime, most first", async () => {

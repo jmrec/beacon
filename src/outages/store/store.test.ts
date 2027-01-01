@@ -282,6 +282,9 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(await store.loadCoverageStart("aleco")).toEqual(
       at("2026-11-15T00:00:00Z"),
     );
+    expect(await store.loadCoverageStartAll()).toEqual(
+      at("2026-11-15T00:00:00Z"),
+    );
   });
 
   it("tracks open advisories and updates them when restored", async () => {
@@ -318,6 +321,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
 
   it("only ever moves the coverage start earlier", async () => {
     expect(await store.loadCoverageStart()).toBeNull();
+    expect(await store.loadCoverageStartAll()).toBeNull();
     await store.extendCoverage(at("2026-11-23T00:00:00Z"));
     await store.extendCoverage(at("2026-11-25T00:00:00Z"));
     expect(await store.loadCoverageStart()).toEqual(at("2026-11-23T00:00:00Z"));
@@ -325,7 +329,7 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     expect(await store.loadCoverageStart()).toEqual(at("2026-11-16T00:00:00Z"));
   });
 
-  it("records gaps and lists them in order", async () => {
+  it("records gaps and lists them in order including range boundaries", async () => {
     await store.recordGap({
       at: at("2026-11-23T05:00:00Z"),
       source: "advisories",
@@ -341,11 +345,26 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
       source: "mapping",
       reason: "502",
     });
+    await store.recordGap({
+      at: at("2026-11-23T00:00:00Z"),
+      source: "mapping",
+      reason: "start-boundary",
+    });
+    await store.recordGap({
+      at: at("2026-11-24T00:00:00Z"),
+      source: "mapping",
+      reason: "end-boundary",
+    });
     const gaps = await store.listGaps({
       from: at("2026-11-23T00:00:00Z"),
       to: at("2026-11-24T00:00:00Z"),
     });
-    expect(gaps.map((g) => g.reason)).toEqual(["stale", "timeout"]);
+    expect(gaps.map((g) => g.reason)).toEqual([
+      "start-boundary",
+      "stale",
+      "timeout",
+      "end-boundary",
+    ]);
     expect(gaps[0].at).toBeInstanceOf(Date);
   });
 
@@ -866,4 +885,23 @@ describe("pairsEqual", () => {
     expect(pairsEqual([pair], [{ ...pair, barangay: "Other" }])).toBe(false);
     expect(pairsEqual([pair], [{ ...pair, feeder: "FEEDER_04" }])).toBe(false);
   });
+});
+
+it("SQLite falls back to legacy coverage metadata only for BENECO", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "beacon-"));
+  const file = join(dir, "coverage.db");
+  const legacy = at("2026-11-20T00:00:00Z");
+  try {
+    const store = new SqliteOutageStore(file);
+    const raw = new DatabaseSync(file);
+    raw
+      .prepare("INSERT INTO meta (key, value) VALUES (?, ?)")
+      .run("coverage_start", legacy.toISOString());
+    raw.close();
+    expect(await store.loadCoverageStart("beneco")).toEqual(legacy);
+    expect(await store.loadCoverageStart("aleco")).toBeNull();
+    store.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

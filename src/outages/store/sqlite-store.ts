@@ -235,6 +235,16 @@ export class SqliteOutageStore implements OutageStore {
     return value ? new Date(value) : null;
   }
 
+  async loadCoverageStartAll(): Promise<Date | null> {
+    const row = this.db
+      .prepare(
+        "SELECT MIN(value) AS value FROM meta WHERE key LIKE 'coverage_start%'",
+      )
+      .get() as { value: string | null } | undefined;
+    const value = row?.value;
+    return value ? new Date(value) : null;
+  }
+
   async recordGap(gap: Gap): Promise<void> {
     this.db
       .prepare(

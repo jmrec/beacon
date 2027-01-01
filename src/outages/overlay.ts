@@ -5,11 +5,15 @@ import { isDowntimeAt } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache } from "./areas/reach.ts";
-import { isFullGeoBundleLoaded, loadUtilityGeoSlice } from "./geo-bundle.ts";
+import {
+  ensureGeoBundleLoaded,
+  isFullGeoBundleLoaded,
+  loadUtilityGeoSlice,
+} from "./geo-bundle.ts";
 import { type OutageQuery, querySpan } from "./outage-range.ts";
 import { placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
-import { DEFAULT_UTILITY_ID } from "./utilities.ts";
+import { ALL_UTILITIES_ID, DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 export interface OverlayServiceOptions {
   store: OutageStore;
@@ -31,14 +35,21 @@ export class OverlayService {
     utilityId?: string,
   ): Promise<AreaOverlayOutage[]> {
     const now = this.clock.now();
+    const all = utilityId === ALL_UTILITIES_ID;
     const [advisories, pairSet] = await Promise.all([
-      this.store.listAdvisories(querySpan(query, now), utilityId),
+      this.store.listAdvisories(
+        querySpan(query, now),
+        all ? undefined : utilityId,
+      ),
       this.store.loadPairs(),
     ]);
     if (!isFullGeoBundleLoaded()) {
-      await loadUtilityGeoSlice(utilityId ?? DEFAULT_UTILITY_ID);
+      if (all) await ensureGeoBundleLoaded();
+      else await loadUtilityGeoSlice(utilityId ?? DEFAULT_UTILITY_ID);
     }
-    const reference = this.reference.get(pairSet, utilityId);
+    const reference = all
+      ? this.reference.getAll(pairSet)
+      : this.reference.get(pairSet, utilityId);
 
     const active = linkTwins(advisories, now).flatMap((advisory) => {
       const ongoing = isDowntimeAt(advisory, now);

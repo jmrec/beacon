@@ -368,6 +368,14 @@ export class D1OutageStore implements OutageStore {
     return value ? new Date(value) : null;
   }
 
+  async loadCoverageStartAll(): Promise<Date | null> {
+    const rows = await this.d1.query<{ value: string | null }>({
+      sql: "SELECT MIN(value) AS value FROM meta WHERE key LIKE 'coverage_start%'",
+    });
+    const value = rows[0]?.value;
+    return value ? new Date(value) : null;
+  }
+
   async recordGap(gap: Gap): Promise<void> {
     await this.d1.batch([
       {

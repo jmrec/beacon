@@ -4,6 +4,9 @@ import { isPsgc } from "../lib/psgc.ts";
 
 export const DEFAULT_UTILITY_ID = "beneco";
 
+/** Internal sentinel for querying every active utility (the no-selection scope). */
+export const ALL_UTILITIES_ID = "*";
+
 const utilityCapabilitiesSchema = z.object({
   feeders: z.boolean(),
   unscheduled: z.boolean(),
@@ -11,7 +14,7 @@ const utilityCapabilitiesSchema = z.object({
 
 export type UtilityCapabilities = z.infer<typeof utilityCapabilitiesSchema>;
 
-const utilityConfigSchema = z
+export const utilityConfigSchema = z
   .object({
     id: z
       .string()
@@ -60,6 +63,12 @@ export function getUtility(id: string): UtilityConfig | undefined {
   return utilities.find((utility) => utility.id === id);
 }
 
+export function filterActiveUtilities(
+  list: readonly UtilityConfig[],
+): UtilityConfig[] {
+  return list.filter((utility) => utility.active);
+}
+
 export function listActiveUtilities(): UtilityConfig[] {
-  return utilities.filter((utility) => utility.active);
+  return filterActiveUtilities(utilities);
 }

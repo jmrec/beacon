@@ -1,30 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { periodSearchSchema } from "./outage-period.ts";
+import { getPeriodLabel, periodSearchSchema } from "./outage-period.ts";
+
+describe("getPeriodLabel", () => {
+  it("returns the display label and falls back to the raw period", () => {
+    expect(getPeriodLabel("today")).toBe("Today");
+    expect(getPeriodLabel("this_week")).toBe("This Week");
+    expect(getPeriodLabel("last_week")).toBe("Last Week");
+    expect(getPeriodLabel("future" as never)).toBe("future");
+  });
+});
 
 describe("periodSearchSchema", () => {
-  it("defaults to BENECO with no range selected", () => {
-    expect(periodSearchSchema.parse({})).toEqual({ u: "beneco" });
+  it("leaves the utility unset with no range selected", () => {
+    expect(periodSearchSchema.parse({})).toEqual({ u: "" });
   });
 
   it("accepts an active utility", () => {
     expect(periodSearchSchema.parse({ u: "aleco" })).toEqual({ u: "aleco" });
   });
 
-  it("falls back to BENECO for an unknown utility", () => {
-    expect(periodSearchSchema.parse({ u: "unknown" }).u).toBe("beneco");
+  it("leaves the utility unset for an unknown utility", () => {
+    expect(periodSearchSchema.parse({ u: "unknown" }).u).toBe("");
   });
 
   it("accepts valid from and to calendar dates", () => {
     expect(periodSearchSchema.parse({ from: "2026-11-01" })).toEqual({
       from: "2026-11-01",
-      u: "beneco",
+      u: "",
     });
     expect(
       periodSearchSchema.parse({ from: "2024-02-29", to: "2026-11-30" }),
     ).toEqual({
       from: "2024-02-29",
       to: "2026-11-30",
-      u: "beneco",
+      u: "",
     });
   });
 
@@ -47,7 +56,7 @@ describe("periodSearchSchema", () => {
       const parsed = periodSearchSchema.parse({ from: bad, to: bad });
       expect(parsed.from).toBeUndefined();
       expect(parsed.to).toBeUndefined();
-      expect(parsed.u).toBe("beneco");
+      expect(parsed.u).toBe("");
     }
   });
 
@@ -72,7 +81,7 @@ describe("periodSearchSchema", () => {
 
   it("strips the legacy period field", () => {
     const parsed = periodSearchSchema.parse({ period: "this_week" });
-    expect(parsed).toEqual({ u: "beneco" });
+    expect(parsed).toEqual({ u: "" });
     expect("period" in parsed).toBe(false);
   });
 });

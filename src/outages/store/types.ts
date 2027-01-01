@@ -45,6 +45,8 @@ export interface ReferenceStore {
   loadPairs(): Promise<PairSet | null>;
   extendCoverage(from: Date, utilityId?: string): Promise<void>;
   loadCoverageStart(utilityId?: string): Promise<Date | null>;
+  /** Earliest coverage start across every tracked utility. */
+  loadCoverageStartAll(): Promise<Date | null>;
 }
 
 export interface GapStore {

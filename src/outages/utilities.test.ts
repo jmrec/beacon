@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { isPsgc } from "../lib/psgc.ts";
 import tiles from "./crosswalk/tile-barangays.json";
 import {
+  ALL_UTILITIES_ID,
   DEFAULT_UTILITY_ID,
+  filterActiveUtilities,
   getUtility,
   listActiveUtilities,
   loadUtilities,
+  type UtilityConfig,
+  utilityConfigSchema,
 } from "./utilities.ts";
 
 describe("utility franchise registry", () => {
@@ -153,5 +157,67 @@ describe("utility franchise registry", () => {
     expect([...(beneco?.municipalities ?? [])].sort()).toEqual(
       tileMunicipalities,
     );
+  });
+});
+
+const validUtility: UtilityConfig = {
+  id: "sample",
+  name: "Sample Electric",
+  shortName: "SAMPLE",
+  sourceType: "brownoutba",
+  providerSlug: "sample",
+  municipalities: ["1401101000"],
+  capabilities: { feeders: false, unscheduled: true },
+  schedule: "*/15 * * * *",
+  active: true,
+  provenance: { source: "test", verifiedAt: "2026-01-01" },
+};
+
+describe("utility catalog helpers", () => {
+  it("uses a distinct all-utilities sentinel and loads the whole catalog", () => {
+    expect(ALL_UTILITIES_ID).toBe("*");
+    expect(loadUtilities()).toHaveLength(133);
+    expect(listActiveUtilities()).toHaveLength(133);
+  });
+
+  it("filters inactive utilities without exempting BENECO", () => {
+    const inactiveBeneco: UtilityConfig = {
+      ...validUtility,
+      id: "beneco",
+      providerSlug: "beneco",
+      active: false,
+    };
+    const activeAleco: UtilityConfig = {
+      ...validUtility,
+      id: "aleco",
+      providerSlug: "aleco",
+      active: true,
+    };
+    expect(filterActiveUtilities([inactiveBeneco, activeAleco])).toEqual([
+      activeAleco,
+    ]);
+  });
+});
+
+describe("utility config validation", () => {
+  it("accepts a valid configuration and conditional provider slugs", () => {
+    expect(utilityConfigSchema.parse(validUtility)).toEqual(validUtility);
+    expect(
+      utilityConfigSchema.parse({
+        ...validUtility,
+        sourceType: "beneco-adms",
+        providerSlug: undefined,
+      }),
+    ).toMatchObject({ sourceType: "beneco-adms" });
+  });
+
+  it.each([
+    ["non-PSGC municipality", { municipalities: ["123"] }],
+    ["empty municipalities", { municipalities: [] }],
+    ["missing brownoutba provider slug", { providerSlug: undefined }],
+  ])("rejects %s", (_label, override) => {
+    expect(() =>
+      utilityConfigSchema.parse({ ...validUtility, ...override }),
+    ).toThrow();
   });
 });

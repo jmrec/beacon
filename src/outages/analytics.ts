@@ -8,6 +8,7 @@ import { ReferenceCache } from "./areas/reach.ts";
 import { causeCategory, normalizeCause } from "./causes.ts";
 import {
   type AreaCentroids,
+  ensureGeoBundleLoaded,
   getAreaBounds,
   isFullGeoBundleLoaded,
   loadAreaCentroids,
@@ -18,7 +19,7 @@ import { toIso } from "./outage-time.ts";
 import { advisoryScopeKey, placeAdvisories } from "./placement.ts";
 import type { OutageStore } from "./store/types.ts";
 import { downtimeInterval } from "./uptime.ts";
-import { DEFAULT_UTILITY_ID } from "./utilities.ts";
+import { ALL_UTILITIES_ID, DEFAULT_UTILITY_ID } from "./utilities.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -214,28 +215,34 @@ export class AnalyticsService {
     const from = startOfManilaDay(to) - (days - 1) * DAY;
     const range = { from: new Date(from), to: now };
 
+    const all = utilityId === ALL_UTILITIES_ID;
+    const storeScope = all ? undefined : utilityId;
     const scopedUtilityId = utilityId ?? DEFAULT_UTILITY_ID;
     const fullLoaded = isFullGeoBundleLoaded();
-    const slice = fullLoaded
-      ? null
-      : await loadUtilityGeoSlice(scopedUtilityId);
-    const boxes = fullLoaded ? getAreaBounds() : (slice?.bounds ?? {});
+    if (all && !fullLoaded) await ensureGeoBundleLoaded();
+    const useFull = fullLoaded || all;
+    const slice = useFull ? null : await loadUtilityGeoSlice(scopedUtilityId);
+    const boxes = useFull ? getAreaBounds() : (slice?.bounds ?? {});
     const centroidSource =
       this.centroids !== undefined
         ? this.centroids
-        : fullLoaded
+        : useFull
           ? loadAreaCentroids
           : async () => slice?.centroids ?? null;
     const [listed, gaps, coverageStart, pairSet, savedCauses, centroids] =
       await Promise.all([
-        this.store.listAdvisories(range, utilityId),
-        this.store.listGaps(range, utilityId),
-        this.store.loadCoverageStart(utilityId),
+        this.store.listAdvisories(range, storeScope),
+        this.store.listGaps(range, storeScope),
+        all
+          ? this.store.loadCoverageStartAll()
+          : this.store.loadCoverageStart(utilityId),
         this.store.loadPairs(),
         this.store.loadCauses(),
         this.loadCentroids(centroidSource),
       ]);
-    const reference = this.reference.get(pairSet, utilityId);
+    const reference = all
+      ? this.reference.getAll(pairSet)
+      : this.reference.get(pairSet, utilityId);
 
     const advisories = linkTwins(listed, now);
     const rows = advisories.flatMap((advisory) => {

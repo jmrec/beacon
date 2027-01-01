@@ -27,6 +27,29 @@ export interface RangeSearch {
 
 export type OutageQuery = OutagePeriod | RangeSearch;
 
+export interface OutageWindowInput extends RangeSearch {
+  period?: OutagePeriod;
+}
+
+export interface OutageQueryInput extends OutageWindowInput {
+  utilityId?: string;
+}
+
+export function toOutageQuery(data: OutageWindowInput): OutageQuery {
+  if (
+    data.from !== undefined ||
+    data.to !== undefined ||
+    data.range === "all"
+  ) {
+    const search: RangeSearch = {};
+    if (data.from !== undefined) search.from = data.from;
+    if (data.to !== undefined) search.to = data.to;
+    if (data.range === "all") search.range = "all";
+    return search;
+  }
+  return data.period ?? {};
+}
+
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function pad(value: number, width = 2): string {

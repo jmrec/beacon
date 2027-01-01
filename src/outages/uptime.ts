@@ -4,7 +4,11 @@ import type { Clock, FeederBarangayPair } from "./adms/types.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache, reachOf, type ServedBarangay } from "./areas/reach.ts";
-import { isFullGeoBundleLoaded, loadUtilityGeoSlice } from "./geo-bundle.ts";
+import {
+  ensureGeoBundleLoaded,
+  isFullGeoBundleLoaded,
+  loadUtilityGeoSlice,
+} from "./geo-bundle.ts";
 import {
   clip,
   type Interval,
@@ -16,7 +20,11 @@ import {
 import { isFreshPlacement, placementReach } from "./placement.ts";
 import { placementKey } from "./store/codec.ts";
 import type { Gap, OutageStore } from "./store/types.ts";
-import { DEFAULT_UTILITY_ID, getUtility } from "./utilities.ts";
+import {
+  ALL_UTILITIES_ID,
+  DEFAULT_UTILITY_ID,
+  getUtility,
+} from "./utilities.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -61,6 +69,7 @@ export interface UnmappedAdvisory {
 
 export interface PlannedAdvisory {
   id: number;
+  utilityId?: string;
   feeder: string | null;
   feederRaw: string;
   area: string;
@@ -92,6 +101,7 @@ export type NoticeReach =
 export interface BarangayNotice {
   kind: Advisory["kind"];
   id: number;
+  utilityId?: string;
   feeder: string | null;
   feederRaw: string;
   area: string;
@@ -216,6 +226,10 @@ export class UptimeService {
 
   async listBarangays(utilityId?: string): Promise<UptimeBarangay[]> {
     const pairSet = await this.store.loadPairs();
+    if (utilityId === ALL_UTILITIES_ID) {
+      if (!isFullGeoBundleLoaded()) await ensureGeoBundleLoaded();
+      return this.reference.getAll(pairSet).barangays;
+    }
     if (!isFullGeoBundleLoaded()) {
       await loadUtilityGeoSlice(utilityId ?? DEFAULT_UTILITY_ID);
     }
@@ -228,16 +242,22 @@ export class UptimeService {
   ): Promise<UptimeReport> {
     const frame = this.frameOf(window);
     const range = { from: new Date(frame.from), to: frame.now };
+    const all = utilityId === ALL_UTILITIES_ID;
+    const storeScope = all ? undefined : utilityId;
+    if (all && !isFullGeoBundleLoaded()) await ensureGeoBundleLoaded();
 
     const [advisories, gaps, coverageStart, pairSet] = await Promise.all([
-      this.store.listAdvisories(range, utilityId),
-      this.store.listGaps(range, utilityId),
-      this.store.loadCoverageStart(utilityId),
+      this.store.listAdvisories(range, storeScope),
+      this.store.listGaps(range, storeScope),
+      all
+        ? this.store.loadCoverageStartAll()
+        : this.store.loadCoverageStart(utilityId),
       this.store.loadPairs(),
     ]);
     const nonFeeder =
+      all ||
       getUtility(utilityId ?? DEFAULT_UTILITY_ID)?.capabilities.feeders ===
-      false;
+        false;
     const pairs = nonFeeder ? [] : (pairSet?.pairs ?? []);
     const unknown = this.unknownOf(frame, gaps, coverageStart);
 
@@ -299,19 +319,26 @@ export class UptimeService {
   ): Promise<BarangayUptime | null> {
     const frame = this.frameOf(window);
     const range = { from: new Date(frame.from), to: frame.now };
+    const all = utilityId === ALL_UTILITIES_ID;
+    const storeScope = all ? undefined : utilityId;
+    if (all && !isFullGeoBundleLoaded()) await ensureGeoBundleLoaded();
 
     const [advisories, gaps, coverageStart, pairSet, upcoming] =
       await Promise.all([
-        this.store.listAdvisories(range, utilityId),
-        this.store.listGaps(range, utilityId),
-        this.store.loadCoverageStart(utilityId),
+        this.store.listAdvisories(range, storeScope),
+        this.store.listGaps(range, storeScope),
+        all
+          ? this.store.loadCoverageStartAll()
+          : this.store.loadCoverageStart(utilityId),
         this.store.loadPairs(),
         this.upcomingScheduled(frame, utilityId),
       ]);
-    if (!isFullGeoBundleLoaded()) {
+    if (!all && !isFullGeoBundleLoaded()) {
       await loadUtilityGeoSlice(utilityId);
     }
-    const reference = this.reference.get(pairSet, utilityId);
+    const reference = all
+      ? this.reference.getAll(pairSet)
+      : this.reference.get(pairSet, utilityId);
     const barangay = reference.barangays.find((b) => b.pcode === pcode);
     if (!barangay) return null;
 
@@ -349,6 +376,7 @@ export class UptimeService {
       notices.push({
         kind: advisory.kind,
         id: advisory.id,
+        ...(advisory.utilityId ? { utilityId: advisory.utilityId } : {}),
         feeder: advisory.feeder,
         feederRaw: advisory.feederRaw,
         area: advisory.area,
@@ -424,7 +452,7 @@ export class UptimeService {
         from: frame.now,
         to: new Date(frame.to + this.plannedHorizonMs),
       },
-      utilityId,
+      utilityId === ALL_UTILITIES_ID ? undefined : utilityId,
     );
     return upcoming
       .filter(
@@ -441,6 +469,7 @@ export class UptimeService {
 function toPlanned(a: Advisory & { startsAt: Date }): PlannedAdvisory {
   return {
     id: a.id,
+    ...(a.utilityId ? { utilityId: a.utilityId } : {}),
     feeder: a.feeder,
     feederRaw: a.feederRaw,
     area: a.area,

@@ -1322,6 +1322,44 @@ describe("UptimeService", () => {
     expect(row.bars.filter((b) => b.state === "no_data")).toHaveLength(1);
   });
 
+  it("treats a bar as no data when gaps cover exactly half of it", async () => {
+    const fresh = new InMemoryOutageStore();
+    await fresh.savePairs({
+      pairs: (await store.loadPairs())?.pairs ?? [],
+      refreshedAt: NOW,
+    });
+    await fresh.extendCoverage(iso("2026-10-01T00:00:00Z"));
+    for (const minutes of [120, 115, 110, 105, 100, 95, 90]) {
+      await fresh.recordGap({
+        at: new Date(NOW.getTime() - minutes * 60_000),
+        source: "advisories",
+        reason: String(minutes),
+      });
+    }
+    const row = feeder(
+      await new UptimeService({ store: fresh, clock }).getUptime("24h"),
+      "FEEDER_01",
+    );
+    const bar = row.bars.find(
+      (b) => b.start.toISOString() === "2026-11-27T23:00:00.000Z",
+    );
+    expect(bar?.state).toBe("no_data");
+  });
+
+  it("stops an ended scheduled outage at its end rather than now", async () => {
+    await store.upsertAdvisories([
+      advisory({
+        id: 9,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: iso("2026-11-27T21:00:00Z"),
+        endsAt: iso("2026-11-27T23:00:00Z"),
+      }),
+    ]);
+    const row = feeder(await uptime.getUptime("24h"), "FEEDER_03");
+    expect(row.downtimeMs).toBe(2 * 3_600_000);
+  });
+
   it("lists outages on unmapped feeders separately", async () => {
     await store.upsertAdvisories([
       advisory({
@@ -1606,14 +1644,26 @@ describe("UptimeService per barangay", () => {
 describe("barangay uptime input", () => {
   it("accepts 10-digit PSGC and upgrades legacy PH14 pcodes", () => {
     expect(
-      barangayWindowInput.parse({ window: "7d", pcode: "1401102001" }),
-    ).toEqual({ window: "7d", pcode: "1401102001" });
+      barangayWindowInput.parse({
+        window: "7d",
+        pcode: "1401102001",
+        utilityId: "beneco",
+      }),
+    ).toEqual({ window: "7d", pcode: "1401102001", utilityId: "beneco" });
     expect(
-      barangayWindowInput.parse({ window: "7d", pcode: "PH1401102002" }),
-    ).toEqual({ window: "7d", pcode: "1430300002" });
+      barangayWindowInput.parse({
+        window: "7d",
+        pcode: "PH1401102002",
+        utilityId: "beneco",
+      }),
+    ).toEqual({ window: "7d", pcode: "1430300002", utilityId: "beneco" });
     expect(
-      barangayWindowInput.parse({ window: "7d", pcode: "PH1401102" }),
-    ).toEqual({ window: "7d", pcode: "1430300000" });
+      barangayWindowInput.parse({
+        window: "7d",
+        pcode: "PH1401102",
+        utilityId: "beneco",
+      }),
+    ).toEqual({ window: "7d", pcode: "1430300000", utilityId: "beneco" });
   });
 
   it("rejects invalid pcodes", () => {

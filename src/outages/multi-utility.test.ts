@@ -2,26 +2,35 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseBrownoutbaHtml } from "../providers/brownoutba/parser.ts";
 import type { Advisory } from "./advisory/types.ts";
+import { AnalyticsService } from "./analytics.ts";
 import {
+  buildAllUtilitiesReference,
   buildUtilityReference,
   matchAdvisory,
   reachOf,
 } from "./areas/reach.ts";
+import { OutageFeedService } from "./feed-service.ts";
 import { OverlayService } from "./overlay.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import { UptimeService } from "./uptime.ts";
+import { ALL_UTILITIES_ID } from "./utilities.ts";
 
 const NOW = new Date("2026-12-29T04:00:00Z");
 const clock = { now: () => NOW };
 
-const alecoAdvisory = (overrides: Partial<Advisory> = {}): Advisory => ({
-  id: 1,
+const advisory = (
+  utilityId: string,
+  id: number,
+  area: string,
+  overrides: Partial<Advisory> = {},
+): Advisory => ({
+  id,
   kind: "scheduled",
-  utilityId: "aleco",
+  utilityId,
   state: "scheduled",
   feederRaw: "",
   feeder: null,
-  area: "Daraga: Alobo, Anislag",
+  area,
   reason: "maintenance",
   consumers: null,
   startsAt: new Date("2026-12-29T00:00:00Z"),
@@ -29,6 +38,12 @@ const alecoAdvisory = (overrides: Partial<Advisory> = {}): Advisory => ({
   timesConsistent: true,
   ...overrides,
 });
+
+const alecoAdvisory = (overrides: Partial<Advisory> = {}): Advisory =>
+  advisory("aleco", 1, "Daraga: Alobo, Anislag", overrides);
+
+const benecoAdvisory = (overrides: Partial<Advisory> = {}): Advisory =>
+  advisory("beneco", 10, "Baguio City", overrides);
 
 const pcodesOf = (match: ReturnType<typeof matchAdvisory>) =>
   (match?.resolution.municipalities ?? []).flatMap((municipality) =>
@@ -181,6 +196,79 @@ describe("ALECO gazetteer-backed reference", () => {
     expect(reference.barangays).toEqual([]);
     expect(reference.mappedFeeders.size).toBe(0);
     expect(reference.crosswalk.entries.size).toBe(0);
+  });
+});
+
+describe("All utilities scope", () => {
+  it("resolves advisories from every active utility in one reference", () => {
+    const reference = buildAllUtilitiesReference();
+    expect(reference.mappedFeeders.size).toBe(0);
+    expect(matchAdvisory(reference, alecoAdvisory())?.complete).toBe(true);
+    const beneco = matchAdvisory(reference, benecoAdvisory());
+    expect(beneco?.complete).toBe(true);
+    expect(beneco?.resolution.municipalities).toEqual([
+      expect.objectContaining({ name: "Baguio City", pcode: "1430300000" }),
+    ]);
+  });
+
+  it("loads, places, and attributes a feed across utilities", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([benecoAdvisory(), alecoAdvisory()]);
+    const overlay = new OverlayService({ store, clock });
+
+    const overlays = await overlay.getOverlay("today", ALL_UTILITIES_ID);
+    expect(overlays.map((o) => o.key).sort()).toEqual([
+      "aleco:scheduled:1",
+      "scheduled:10",
+    ]);
+    expect(overlays.every((o) => o.placedBy === "rules")).toBe(true);
+
+    const feed = await new OutageFeedService({ store, clock }).getFeed(
+      "today",
+      ALL_UTILITIES_ID,
+    );
+    expect(feed.scheduled.map((o) => o.utilityId).sort()).toEqual([
+      "aleco",
+      "beneco",
+    ]);
+  });
+
+  it("aggregates analytics across utilities", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([benecoAdvisory(), alecoAdvisory()]);
+    const analytics = new AnalyticsService({ store, clock });
+
+    const report = await analytics.getAnalytics("7d", ALL_UTILITIES_ID);
+    expect(report.totals.outages).toBe(2);
+    expect(report.byFeeder).toEqual([]);
+  });
+
+  it("lists and reports barangays across all utilities", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([benecoAdvisory(), alecoAdvisory()]);
+    const uptime = new UptimeService({ store, clock });
+
+    const barangays = await uptime.listBarangays(ALL_UTILITIES_ID);
+    expect(barangays.some((b) => b.pcode === "0500503002")).toBe(true);
+    expect(barangays.some((b) => b.pcode?.startsWith("14303"))).toBe(true);
+
+    const alobo = await uptime.getBarangayUptime(
+      "24h",
+      "0500503002",
+      ALL_UTILITIES_ID,
+    );
+    expect(alobo?.notices).toHaveLength(1);
+    expect(alobo?.notices[0].utilityId).toBe("aleco");
+
+    const baguio = barangays.find((b) => b.pcode?.startsWith("14303"));
+    if (!baguio?.pcode) throw new Error("fixture barangay missing");
+    const report = await uptime.getBarangayUptime(
+      "24h",
+      baguio.pcode,
+      ALL_UTILITIES_ID,
+    );
+    expect(report?.notices).toHaveLength(1);
+    expect(report?.notices[0].utilityId).toBe("beneco");
   });
 });
 

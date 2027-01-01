@@ -5,28 +5,38 @@ import { normalizeLegacyPcode } from "../lib/psgc.ts";
 import type { OutageAnalytics } from "./analytics.ts";
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from "./analytics-window.ts";
 import type { AreaSearchResult } from "./area-search.ts";
-import { getOutageServices } from "./composition.ts";
+import type { UtilityGeoData } from "./geo-bundle.ts";
 import {
-  ensureGeoBundleLoaded,
-  getUtilityGeoData,
-  isFullGeoBundleLoaded,
-  loadUtilityGeoSlice,
-  type UtilityGeoData,
-} from "./geo-bundle.ts";
+  handleBarangayUptime,
+  handleListUptimeBarangays,
+  handleOutageAnalytics,
+  handleOutageFeed,
+  handleOutageOverlay,
+  handleSearchAreas,
+  handleUptime,
+  handleUtilitiesOverview,
+  resolveUtilityGeo,
+} from "./outage-handlers.server.ts";
 import {
   isValidDateString,
-  type OutageQuery,
-  type RangeSearch,
+  type OutageQueryInput,
+  type OutageWindowInput,
 } from "./outage-range.ts";
-import type { OutageFeed, OutagePeriod } from "./types.ts";
+import type { OutageFeed } from "./types.ts";
 import type {
   BarangayUptime,
   UptimeBarangay,
   UptimeReport,
   UptimeWindow,
 } from "./uptime.ts";
-import { DEFAULT_UTILITY_ID, listActiveUtilities } from "./utilities.ts";
+import {
+  ALL_UTILITIES_ID,
+  DEFAULT_UTILITY_ID,
+  listActiveUtilities,
+} from "./utilities.ts";
 import type { UtilitiesOverview } from "./utilities-overview.ts";
+
+export { toOutageQuery } from "./outage-range.ts";
 
 const UPTIME_WINDOW_VALUES = [
   "24h",
@@ -35,14 +45,19 @@ const UPTIME_WINDOW_VALUES = [
   "90d",
 ] as const satisfies readonly UptimeWindow[];
 
-const utilityId = z
+// Missing or empty means "All utilities"; the internal sentinel is translated
+// by the services back to an unscoped store query.
+export const utilityIdInput = z
   .string()
-  .min(1)
-  .refine(
-    (id) => listActiveUtilities().some((u) => u.id === id),
-    "Unknown or inactive utility",
+  .optional()
+  .transform((value) =>
+    value === undefined || value === "" ? ALL_UTILITIES_ID : value,
   )
-  .optional();
+  .refine(
+    (id) =>
+      id === ALL_UTILITIES_ID || listActiveUtilities().some((u) => u.id === id),
+    "Unknown or inactive utility",
+  );
 
 const rangeFields = {
   from: z
@@ -59,57 +74,25 @@ const rangeFields = {
   period: z.enum(["today", "this_week", "last_week"]).optional(),
 };
 
-interface OutageQueryInput extends RangeSearch {
-  period?: OutagePeriod;
-  utilityId?: string;
-}
+export const queryInput = z.object({
+  ...rangeFields,
+  utilityId: utilityIdInput,
+});
 
-const queryInput = z.object({ ...rangeFields, utilityId });
-
-function toOutageQuery(data: {
-  from?: string;
-  to?: string;
-  range?: "all";
-  period?: OutagePeriod;
-}): OutageQuery {
-  if (
-    data.from !== undefined ||
-    data.to !== undefined ||
-    data.range === "all"
-  ) {
-    const search: RangeSearch = {};
-    if (data.from !== undefined) search.from = data.from;
-    if (data.to !== undefined) search.to = data.to;
-    if (data.range === "all") search.range = "all";
-    return search;
-  }
-  return data.period ?? {};
-}
-
-const windowInput = z.object({
+export const windowInput = z.object({
   window: z.enum(UPTIME_WINDOW_VALUES),
-  utilityId,
+  utilityId: utilityIdInput,
 });
 
 export const getOutageOverlay = createServerFn({ method: "GET" })
   .validator((data: OutageQueryInput) => queryInput.parse(data))
-  .handler(async ({ data }): Promise<AreaOverlayOutage[]> => {
-    const { overlay } = await getOutageServices();
-    return overlay.getOverlay(
-      toOutageQuery(data),
-      data.utilityId ?? DEFAULT_UTILITY_ID,
-    );
-  });
+  .handler(
+    async ({ data }): Promise<AreaOverlayOutage[]> => handleOutageOverlay(data),
+  );
 
 export const getOutageFeed = createServerFn({ method: "GET" })
   .validator((data: OutageQueryInput) => queryInput.parse(data))
-  .handler(async ({ data }): Promise<OutageFeed> => {
-    const { feed } = await getOutageServices();
-    return feed.getFeed(
-      toOutageQuery(data),
-      data.utilityId ?? DEFAULT_UTILITY_ID,
-    );
-  });
+  .handler(async ({ data }): Promise<OutageFeed> => handleOutageFeed(data));
 
 export const barangayWindowInput = windowInput.extend({
   pcode: z
@@ -118,84 +101,82 @@ export const barangayWindowInput = windowInput.extend({
     .pipe(z.string().regex(/^\d{10}$/)),
 });
 
-const listUptimeBarangaysInput = z.object({ utilityId });
+export const listUptimeBarangaysInput = z.object({
+  utilityId: utilityIdInput,
+});
+
+export function parseListUptimeBarangaysInput(data?: { utilityId?: string }): {
+  utilityId: string;
+} {
+  return listUptimeBarangaysInput.parse(data ?? {});
+}
 
 export const listUptimeBarangays = createServerFn({ method: "GET" })
-  .validator((data?: { utilityId?: string }) =>
-    listUptimeBarangaysInput.parse(data ?? {}),
-  )
-  .handler(async ({ data }): Promise<UptimeBarangay[]> => {
-    const { uptime } = await getOutageServices();
-    return uptime.listBarangays(data.utilityId ?? DEFAULT_UTILITY_ID);
-  });
+  .validator(parseListUptimeBarangaysInput)
+  .handler(
+    async ({ data }): Promise<UptimeBarangay[]> =>
+      handleListUptimeBarangays(data),
+  );
 
 export const getBarangayUptime = createServerFn({ method: "GET" })
   .validator(
     (data: { window: UptimeWindow; pcode: string; utilityId?: string }) =>
       barangayWindowInput.parse(data),
   )
-  .handler(async ({ data }): Promise<BarangayUptime | null> => {
-    const { uptime } = await getOutageServices();
-    return uptime.getBarangayUptime(
-      data.window,
-      data.pcode,
-      data.utilityId ?? DEFAULT_UTILITY_ID,
-    );
-  });
+  .handler(
+    async ({ data }): Promise<BarangayUptime | null> =>
+      handleBarangayUptime(data),
+  );
 
 export const getUptime = createServerFn({ method: "GET" })
   .validator((data: { window: UptimeWindow; utilityId?: string }) =>
     windowInput.parse(data),
   )
-  .handler(async ({ data }): Promise<UptimeReport> => {
-    const { uptime } = await getOutageServices();
-    return uptime.getUptime(data.window, data.utilityId ?? DEFAULT_UTILITY_ID);
-  });
+  .handler(async ({ data }): Promise<UptimeReport> => handleUptime(data));
 
-const analyticsInput = z.object({
+export const analyticsInput = z.object({
   window: z.enum(ANALYTICS_WINDOWS),
-  utilityId,
+  utilityId: utilityIdInput,
 });
 
-const overviewInput = z.object(rangeFields);
+export const overviewInput = z.object(rangeFields);
 
 export const getUtilitiesOverview = createServerFn({ method: "GET" })
-  .validator((data: OutageQueryInput) => overviewInput.parse(data))
-  .handler(async ({ data }): Promise<UtilitiesOverview> => {
-    const { overview } = await getOutageServices();
-    return overview.getOverview(toOutageQuery(data));
-  });
+  .validator((data: OutageWindowInput) => overviewInput.parse(data))
+  .handler(
+    async ({ data }): Promise<UtilitiesOverview> =>
+      handleUtilitiesOverview(data),
+  );
+
+const utilityGeoUtilityId = z
+  .string()
+  .min(1)
+  .refine(
+    (id) =>
+      id !== ALL_UTILITIES_ID && listActiveUtilities().some((u) => u.id === id),
+    "Unknown or inactive utility",
+  )
+  .optional()
+  .transform((id) => id ?? DEFAULT_UTILITY_ID);
+
+// Geometry is per utility, so unlike the store queries there is no all-utilities
+// scope: missing data keeps the previous BENECO default, empty and "*" fail.
+export const utilityGeoInput = z.object({ utilityId: utilityGeoUtilityId });
+
+export function parseUtilityGeoInput(data?: { utilityId?: string }): {
+  utilityId: string;
+} {
+  return utilityGeoInput.parse(data ?? {});
+}
 
 export const getUtilityGeo = createServerFn({ method: "GET" })
-  .validator((data?: { utilityId?: string }) =>
-    z.object({ utilityId }).parse(data ?? {}),
-  )
-  .handler(async ({ data }): Promise<UtilityGeoData> => {
-    const utilityId = data.utilityId ?? DEFAULT_UTILITY_ID;
-    if (isFullGeoBundleLoaded()) return getUtilityGeoData(utilityId);
-    const slice = await loadUtilityGeoSlice(utilityId);
-    if (slice) {
-      return {
-        bounds: slice.bounds,
-        cityNames: slice.cityNames,
-        provinceNames: slice.provinceNames,
-        barangaysByCity: slice.barangaysByCity,
-      };
-    }
-    try {
-      await ensureGeoBundleLoaded();
-      return getUtilityGeoData(utilityId);
-    } catch {
-      return {
-        bounds: {},
-        cityNames: {},
-        provinceNames: {},
-        barangaysByCity: {},
-      };
-    }
-  });
+  .validator(parseUtilityGeoInput)
+  .handler(
+    async ({ data }): Promise<UtilityGeoData> =>
+      resolveUtilityGeo(data.utilityId),
+  );
 
-const searchAreasInput = z.object({
+export const searchAreasInput = z.object({
   query: z.string().max(100),
   limit: z.number().int().min(1).max(25).optional(),
 });
@@ -204,19 +185,14 @@ export const searchAreas = createServerFn({ method: "GET" })
   .validator((data: { query: string; limit?: number }) =>
     searchAreasInput.parse(data),
   )
-  .handler(async ({ data }): Promise<AreaSearchResult[]> => {
-    const { areaSearch } = await getOutageServices();
-    return areaSearch.search(data.query, data.limit ?? 10);
-  });
+  .handler(
+    async ({ data }): Promise<AreaSearchResult[]> => handleSearchAreas(data),
+  );
 
 export const getOutageAnalytics = createServerFn({ method: "GET" })
   .validator((data: { window: AnalyticsWindow; utilityId?: string }) =>
     analyticsInput.parse(data),
   )
-  .handler(async ({ data }): Promise<OutageAnalytics> => {
-    const { analytics } = await getOutageServices();
-    return analytics.getAnalytics(
-      data.window,
-      data.utilityId ?? DEFAULT_UTILITY_ID,
-    );
-  });
+  .handler(
+    async ({ data }): Promise<OutageAnalytics> => handleOutageAnalytics(data),
+  );

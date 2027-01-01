@@ -12,6 +12,8 @@ export type OutageStatus =
 export interface Outage {
   id: number;
   kind: OutageKind;
+  /** Present on advisories loaded from a utility-scoped store. */
+  utilityId?: string;
   feeder: string;
   area: string;
   status: OutageStatus;

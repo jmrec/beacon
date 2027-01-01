@@ -95,6 +95,11 @@ export class InMemoryOutageStore implements OutageStore {
     return ms === undefined ? null : new Date(ms);
   }
 
+  async loadCoverageStartAll(): Promise<Date | null> {
+    if (this.coverageStarts.size === 0) return null;
+    return new Date(Math.min(...this.coverageStarts.values()));
+  }
+
   async recordGap(gap: Gap): Promise<void> {
     this.gaps.push(
       structuredClone({
