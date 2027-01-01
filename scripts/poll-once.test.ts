@@ -310,6 +310,59 @@ describe("runPollOnce brownoutba fetching and logging", () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps ongoing outages and records a gap when the page is broken, then withdraws them once a good page drops them", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const home = (outages: unknown[]) =>
+      `<script>self.__next_f.push([1,${JSON.stringify(
+        JSON.stringify({
+          outages,
+          utilityAdvisories: [],
+          meralcoAdvisories: [],
+        }),
+      )}])</script>`;
+    const outage = {
+      id: "o-1",
+      type: "ongoing",
+      startTime: "2026-11-27T22:00:00.000Z",
+      endTime: null,
+      provider: "ALECO",
+      city: "Daraga",
+      barangay: "Alobo",
+    };
+    let html = home([outage]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(html, { headers: { "content-type": "text/html" } }),
+      ),
+    );
+    const store = new InMemoryOutageStore();
+    const poll = async (page: string) => {
+      html = page;
+      clearBrownoutbaHtmlCache();
+      const summary = await runPollOnce({
+        store,
+        utilities: [aleco],
+        now: NOW,
+        respectSchedule: false,
+      });
+      const [stored] = await store.listAdvisories(everything, "aleco");
+      return { gaps: summary.gaps, state: stored?.state };
+    };
+
+    expect(await poll(home([outage]))).toEqual({ gaps: 0, state: "ongoing" });
+    for (const broken of [
+      "<html><body>Down for maintenance</body></html>",
+      home([outage]).replace("outages", "incidents"),
+    ]) {
+      expect(await poll(broken)).toEqual({ gaps: 1, state: "ongoing" });
+    }
+    const gaps = await store.listGaps(everything, "aleco");
+    expect(gaps[0]?.reason).toContain("unrecognized page");
+    expect(await poll(home([]))).toEqual({ gaps: 0, state: "withdrawn" });
+  });
+
   it("shares one request across a sequential run that lasts longer than the cache TTL", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});

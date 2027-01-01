@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { advisoryContentKey } from "../../outages/advisory/dedupe.ts";
-import { parseBrownoutbaHtml } from "./parser.ts";
+import { BrownoutbaPageError, parseBrownoutbaHtml } from "./parser.ts";
 
 const fixture = readFileSync(
   new URL("./fixtures/advisories.html", import.meta.url),
@@ -311,6 +311,79 @@ describe("parseBrownoutbaHtml", () => {
         area: "Quezon City: Bagong Silangan",
         reason: "line reconstruction",
       });
+    });
+
+    const row = {
+      id: "a",
+      type: "ongoing",
+      startTime: "2026-12-30T11:00:00.000Z",
+      endTime: null,
+      provider: "ZANECO",
+      city: "Dipolog",
+    };
+    const empty = {
+      outages: [],
+      utilityAdvisories: [],
+      meralcoAdvisories: [],
+    };
+    const parseHome = (html: string, slug = "zaneco") =>
+      parseBrownoutbaHtml(html, {
+        providerSlug: slug,
+        utilityId: slug,
+        now: NOW,
+      });
+
+    it("accepts a page whose lists are all empty", () => {
+      expect(parseHome(buildHomeHtml(empty))).toEqual([]);
+      expect(parseHome(buildHomeHtml(empty), "meralco")).toEqual([]);
+    });
+
+    it.each([
+      ["a maintenance page", "<html><body>Down for maintenance</body></html>"],
+      ["an empty body", ""],
+      ["an unrelated payload", buildHomeHtml({ error: "oops" })],
+      [
+        "a missing outages list",
+        buildHomeHtml({ ...empty, outages: undefined, incidents: [row] }),
+      ],
+      [
+        "a missing utilityAdvisories list",
+        buildHomeHtml({ ...empty, utilityAdvisories: undefined }),
+      ],
+      [
+        "renamed place fields",
+        buildHomeHtml({
+          ...empty,
+          outages: [{ ...row, city: undefined, town: "Dipolog" }],
+        }),
+      ],
+      [
+        "a renamed provider field",
+        buildHomeHtml({
+          ...empty,
+          outages: [{ ...row, provider: undefined, utility: "ZANECO" }],
+        }),
+      ],
+      [
+        "a renamed start field",
+        buildHomeHtml({
+          ...empty,
+          outages: [{ ...row, startTime: undefined, startsAt: row.startTime }],
+        }),
+      ],
+    ])("rejects %s instead of reporting no outages", (_label, html) => {
+      expect(() => parseHome(html)).toThrow(BrownoutbaPageError);
+    });
+
+    it("needs meralcoAdvisories only for Meralco", () => {
+      const html = buildHomeHtml({ ...empty, meralcoAdvisories: undefined });
+      expect(parseHome(html)).toEqual([]);
+      expect(() => parseHome(html, "meralco")).toThrow(BrownoutbaPageError);
+    });
+
+    it("keeps readable rows when another row is malformed", () => {
+      const html = buildHomeHtml({ ...empty, outages: [{ id: "bad" }, row] });
+      expect(parseHome(html)).toHaveLength(1);
     });
 
     it("handles escaped quotes and brackets inside strings without truncating JSON", () => {

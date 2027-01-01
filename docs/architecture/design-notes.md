@@ -390,6 +390,9 @@ cause_categories     saved LLM cause category per normalized wording
      a poll where every period was fetched. A missing advisory becomes
      `withdrawn`: not downtime, not shaded, and its past hours do not count
      against uptime. Restored advisories that age out of the feeds are kept.
+     A brownoutba page that loads but can't be read (a maintenance page, a
+     missing list, renamed fields) throws `BrownoutbaPageError`, so it counts
+     as a failed period: a gap is recorded and nothing is withdrawn.
 - After all utilities are polled, two LLM steps are awaited before placements:
   - **Area fallback** — only for outcomes with
     `utility.sourceType === "beneco-adms"` and `fetched.length > 0`, and only

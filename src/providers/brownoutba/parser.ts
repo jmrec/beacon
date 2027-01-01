@@ -354,6 +354,46 @@ function parseScheduledRecord(
   };
 }
 
+/**
+ * The page isn't one we can read, so it says nothing about current outages.
+ * Callers must treat it as a failed fetch, never as an empty list: the poller
+ * withdraws ongoing outages that are missing from a successful fetch.
+ */
+export class BrownoutbaPageError extends Error {
+  constructor(detail: string) {
+    super(`brownoutba: unrecognized page (${detail})`);
+    this.name = "BrownoutbaPageError";
+  }
+}
+
+/** Whether a row still has the fields we read: a place, a start, a utility. */
+function hasKnownShape(item: unknown, needsSource: boolean): boolean {
+  if (!item || typeof item !== "object") return false;
+  const row = item as Record<string, unknown>;
+  const hasSource = Boolean(asString(row.provider) || asString(row.source));
+  const hasPlace = Boolean(
+    asString(row.city) ||
+      asString(row.municipality) ||
+      asString(row.barangay) ||
+      asStringArray(row.barangays).length > 0,
+  );
+  return hasPlace && "startTime" in row && (hasSource || !needsSource);
+}
+
+/** Reads a list the homepage always includes, even when it is empty. */
+function requireRows(
+  payload: string,
+  key: string,
+  needsSource = true,
+): unknown[] {
+  const rows = extractJsonArray(payload, key);
+  if (!rows) throw new BrownoutbaPageError(`"${key}" list is missing`);
+  if (rows.length > 0 && !rows.some((row) => hasKnownShape(row, needsSource))) {
+    throw new BrownoutbaPageError(`"${key}" rows have an unknown format`);
+  }
+  return rows;
+}
+
 function parseNextFlightAdvisories(
   html: string,
   options: BrownoutbaParseOptions,
@@ -361,10 +401,12 @@ function parseNextFlightAdvisories(
   const payload = extractNextFlightPayload(html);
   if (!payload) return null;
 
-  const outages = extractJsonArray(payload, "outages");
-  const utilityAdvisories = extractJsonArray(payload, "utilityAdvisories");
-  const meralcoAdvisories = extractJsonArray(payload, "meralcoAdvisories");
-  if (!outages && !utilityAdvisories && !meralcoAdvisories) return null;
+  const outages = requireRows(payload, "outages");
+  const utilityAdvisories = requireRows(payload, "utilityAdvisories");
+  const meralcoAdvisories =
+    options.providerSlug === "meralco"
+      ? requireRows(payload, "meralcoAdvisories", false)
+      : [];
 
   const advisories: Advisory[] = [];
   const seen = new Set<string>();
@@ -376,29 +418,27 @@ function parseNextFlightAdvisories(
     advisories.push(advisory);
   };
 
-  for (const item of outages ?? []) {
+  for (const item of outages) {
     if (item && typeof item === "object") {
       pushUnique(parseOutageRecord(item as Record<string, unknown>, options));
     }
   }
-  for (const item of utilityAdvisories ?? []) {
+  for (const item of utilityAdvisories) {
     if (item && typeof item === "object") {
       pushUnique(
         parseScheduledRecord(item as Record<string, unknown>, options),
       );
     }
   }
-  if (options.providerSlug === "meralco") {
-    for (const item of meralcoAdvisories ?? []) {
-      if (item && typeof item === "object") {
-        pushUnique(
-          parseScheduledRecord(
-            item as Record<string, unknown>,
-            options,
-            "meralco",
-          ),
-        );
-      }
+  for (const item of meralcoAdvisories) {
+    if (item && typeof item === "object") {
+      pushUnique(
+        parseScheduledRecord(
+          item as Record<string, unknown>,
+          options,
+          "meralco",
+        ),
+      );
     }
   }
   return advisories;
@@ -409,6 +449,9 @@ function parseAdvisoryCardsHtml(
   options: BrownoutbaParseOptions,
 ): Advisory[] {
   const $ = load(html);
+  if ($('section[id^="provider-"]').length === 0) {
+    throw new BrownoutbaPageError("no outage data found");
+  }
   const section = $("section").filter(
     (_, element) =>
       $(element).attr("id") === `provider-${options.providerSlug}`,
@@ -480,6 +523,7 @@ function parseAdvisoryCardsHtml(
   return advisories;
 }
 
+/** Throws `BrownoutbaPageError` when the page can't be read. */
 export function parseBrownoutbaHtml(
   html: string,
   options: BrownoutbaParseOptions,

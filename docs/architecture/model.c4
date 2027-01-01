@@ -656,7 +656,8 @@ model {
             triggers conditional `If-None-Match` / `If-Modified-Since`
             revalidation with `304` reuse, and at most one real request is made
             per run per URL, including when the run lasts longer than the cache
-            TTL. A failure is shared by every brownoutba utility in that run
+            TTL. A page that loads but can't be read counts as a failure. A
+            failure is shared by every brownoutba utility in that run
             (each still records its own gap) and is not cached across runs, so
             the next run tries again. Direct client calls retain the
             module-level single-flight + 2-minute TTL cache with conditional
