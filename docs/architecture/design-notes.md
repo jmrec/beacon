@@ -5,19 +5,26 @@ The earlier multi-cooperative target (`target.c4`, tagged `#planned`) has been
 removed; it shipped as the 132 active brownoutba utilities. The SRS in
 `docs/srs/` is the reference for behaviour.
 
-> Updated 2026-12-31: production is a Cloudflare Worker (TanStack Start app,
+> Updated 2027-01-01: production is a Cloudflare Worker (TanStack Start app,
 > server functions and the `/api/v1` Open Data API) backed by Cloudflare D1
 > (`beacon-db`). The Worker's Cron Trigger (`*/5 * * * *`) dispatches GitHub
 > Actions `poll.yml`, which runs `pnpm poll:once` on Node 24 and writes to D1
-> over HTTPS. There are 133 active utilities: BENECO (`beneco-adms`, the
-> advisory feeds plus feeder mapping) and 132 nationwide brownoutba utilities
-> (feederless). Area text is placed by the code matcher first, then a saved
-> LLM answer, then the feeder fallback; the result is pre-computed and stored
-> in `advisory_placements`. Uptime reads a fresh saved placement before the
-> code matcher. History is never deleted except stored duplicate advisories
-> removed by the poller's content reconciliation. A daily GitHub Actions job
-> exports D1 to gzip and uploads it to an S3-compatible bucket (R2) via
-> SigV4. The earlier Node/Nitro + single SQLite file design is kept as
+> over HTTPS. There are 133 active utilities, all using brownoutba.com;
+> BENECO uses provider slug `beneco` and has its feeder capability disabled.
+> Area text is placed by the code matcher; no active utility has feeder
+> mapping, so the saved LLM-answer and feeder fallback paths are dormant. The
+> result is pre-computed and stored in `advisory_placements`. Uptime reads a
+> fresh saved placement before the code matcher. The selected utility is kept
+> in the URL and saved in `localStorage` through a TanStack Store; with no
+> saved choice (or URL utility) the app uses All utilities nationwide and
+> does not prompt. The map opens its national view, the outage list adds a
+> utility column, and analytics and uptime aggregate every tracked utility.
+> History is never deleted except stored duplicate advisories
+> removed by the poller's content reconciliation. A one-time
+> `pnpm cutover:beneco --apply` cutover closes open ADMS records and records a
+> source-transition gap before the first Brownoutba poll. A daily GitHub
+> Actions job exports D1 to gzip and uploads it to an S3-compatible bucket (R2)
+> via SigV4. The earlier Node/Nitro + single SQLite file design is kept as
 > history below.
 
 ## Decision
@@ -29,17 +36,28 @@ removed; it shipped as the 132 active brownoutba utilities. The SRS in
   Cron Trigger only dispatches GitHub Actions `poll.yml`; polling and LLM
   calls run in Actions, never in the Worker.
 - Multi-utility: 133 active utilities from `src/data/utilities.json`, each
-  with a `sourceType` and a UTC cron `schedule`. BENECO is the only utility
-  with mapped feeders; the other 132 (brownoutba) have no feeder mapping, no
-  feeders and `capabilities.feeders: false`.
+  with a `sourceType` and a UTC cron `schedule`. All use `brownoutba` every
+  15 minutes and have `capabilities.feeders: false`. BENECO retains historical
+  feeder rows in storage but no longer exposes feeder-level data.
+- Utility scope: root `u` is optional. A valid explicit `u` wins; otherwise
+  the browser restores the saved choice from a TanStack Store backed by
+  `localStorage`; otherwise the app uses All utilities. Internal server
+  functions validate a missing or empty `utilityId` to the internal `*`
+  sentinel; services translate it to unscoped store queries, one national
+  area reference over the union of active utilities, and the full national
+  geo bundle (the per-utility slices and seeded defaults remain for a specific
+  utility). `loadCoverageStartAll` returns the earliest coverage start across
+  utilities. The public `/api/v1` Open Data API still defaults to `beneco`.
+  Explicit choices from the header, utilities directory, or national map are
+  saved; area- and geolocation-derived utility selection does not overwrite
+  the saved choice.
 - No PostGIS or spatial queries in the outage logic.
-- BENECO outages come from its advisory feeds (`wballoutages.php`,
-  `wbscheduledoutages.php`): they are live and carry start, restore time,
-  status and feeder. The BENECO ADMS payload is frozen (see Payload traps) and
-  is not used. The legacy BENECO provider adapter stays in
-  `src/providers/beneco` as `#dormant`; the live seam is `AdvisorySource`
-  selected by the utility's `sourceType` (`AdvisoryClient` for `beneco-adms`,
-  `BrownoutbaClient` for `brownoutba`).
+- BENECO outages now come from brownoutba.com (provider slug `beneco`), the
+  same source as the other 132 active utilities. The direct BENECO advisory
+  feeds and barangay mapping are no longer polled; the legacy provider,
+  advisory, and mapping clients stay as `#dormant`. The live seam is
+  `AdvisorySource`, selected by `sourceType`; all active utilities use
+  `BrownoutbaClient`.
 - brownoutba utilities read the shared `https://brownoutba.com/` page (not
   `/advisories`): within a poll run all brownoutba utilities share one
   run-scoped promise per URL. That run attempt wraps the module-level
@@ -52,12 +70,13 @@ removed; it shipped as the 132 active brownoutba utilities. The SRS in
   timeout and 5 MB cap. Each real request logs one line; a run that polls at
   least one brownoutba utility after schedule filtering logs one total parse
   time after polling (a failed-fetch run logs `total_ms=0`; runs with no
-  brownoutba utility polled log none).
+  brownoutba utility polled log none). All 133 active utilities, including
+  BENECO, read the root page and produce area-level notices with no feeder.
 - Area text is read by the code matcher first (gazetteer: tile barangays,
-  BENECO's pairs, `aliases.json`). Only names it cannot read go to the LLM,
-  whose answer is checked in code. With no reading at all, feeder-backed
-  utilities fall back to every barangay on the feeder (marked approximate);
-  utilities without feeders stay partial-rules or unresolved.
+  historical pairs, `aliases.json`). With all active utilities non-feeder, the
+  live placement path is the code matcher; unread names stay unresolved. The
+  LLM answer and feeder-fallback paths remain for feeder-enabled utilities
+  and are covered by tests, but no active utility enables them.
 - The unit of status is a **feeder–barangay pair** for feeder-backed
   utilities; feederless utilities are read at barangay level. Feeder and
   barangay views are groupings of pairs.
@@ -73,10 +92,10 @@ removed; it shipped as the 132 active brownoutba utilities. The SRS in
 
 | Source | Gives | Notes |
 | --- | --- | --- |
-| `api.beneco.com.ph/wballoutages.php?period=&_t=` | Unscheduled: `id`, `feeder`, `timeoff`, `timerestored`, `status`, `duration`, `cause`, free-text `area` | Live. `period` is `today`, `this_week`, or `last_week`; `_t` busts caches. Times are local (PHT) |
-| `api.beneco.com.ph/wbscheduledoutages.php?period=&_t=` | Scheduled: `feeder`, `date`, `timeoff`, `timerestored`, `noofcons`, `cancelled`, `purpose`, free-text `areas` | Live. Text carries `<br />` and HTML entities |
-| `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Mapped to PMTiles `adm4_pcode` via `src/outages/crosswalk/` |
-| `https://brownoutba.com/` | Nationwide brownoutba.com page: Next.js flight payload with unscheduled/ongoing `outages`, scheduled `utilityAdvisories`, and `meralcoAdvisories` (read only when `providerSlug === "meralco"`); provider matched by slugified name; up to 200 rows per utility with deterministic hash ids; HTML `<section id="provider-<slug>">` card fallback when the payload is absent or lacks the arrays | Shared by the 132 brownoutba utilities: one run-scoped promise per URL per poll run wraps the module-level single-flight + 2-minute TTL cache, so within the TTL a run can make zero real requests, a stale entry triggers conditional revalidation with `304` reuse, and at most one real request is made per run per URL (including when the run outlasts the TTL). A failure is shared in the run (each utility records a gap) and retried next run. Direct client calls retain the module-level cache with 15 s timeout, 5 MB cap, conditional `If-None-Match`/`If-Modified-Since` with `304` reuse, and UA `Beacon/1.0 (+https://beacon.jmrecondo.com)`. Each real fetch logs one `[brownoutba] request` line (duration, status, bytes, ETag/Last-Modified presence, failures included); a run that polls at least one brownoutba utility after schedule filtering logs one `[brownoutba] parse total_ms=...` line after polling (failed-fetch runs log 0; no brownoutba utility polled logs none). Feed is `this_week` only; the raw period argument is ignored |
+| `api.beneco.com.ph/wballoutages.php?period=&_t=` | Unscheduled: `id`, `feeder`, `timeoff`, `timerestored`, `status`, `duration`, `cause`, free-text `area` | Dormant legacy adapter; no active poller calls it. `period` is `today`, `this_week`, or `last_week`; `_t` busts caches. Times are local (PHT) |
+| `api.beneco.com.ph/wbscheduledoutages.php?period=&_t=` | Scheduled: `feeder`, `date`, `timeoff`, `timerestored`, `noofcons`, `cancelled`, `purpose`, free-text `areas` | Dormant legacy adapter; no active poller calls it. Text carries `<br />` and HTML entities |
+| `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | Dormant; historical pairs remain stored. Mapped to PMTiles `adm4_pcode` via `src/outages/crosswalk/` |
+| `https://brownoutba.com/` | Nationwide brownoutba.com page: Next.js flight payload with unscheduled/ongoing `outages`, scheduled `utilityAdvisories`, and `meralcoAdvisories` (read only when `providerSlug === "meralco"`); provider matched by slugified name; up to 200 rows per utility with deterministic hash ids; HTML `<section id="provider-<slug>">` card fallback when the payload is absent or lacks the arrays | Shared by all 133 active utilities, including BENECO: one run-scoped promise per URL per poll run wraps the module-level single-flight + 2-minute TTL cache, so within the TTL a run can make zero real requests, a stale entry triggers conditional revalidation with `304` reuse, and at most one real request is made per run per URL (including when the run outlasts the TTL). A failure is shared in the run (each utility records a gap) and retried next run. Direct client calls retain the module-level cache with 15 s timeout, 5 MB cap, conditional `If-None-Match`/`If-Modified-Since` with `304` reuse, and UA `Beacon/1.0 (+https://beacon.jmrecondo.com)`. Each real fetch logs one `[brownoutba] request` line (duration, status, bytes, ETag/Last-Modified presence, failures included); a run that polls at least one brownoutba utility after schedule filtering logs one `[brownoutba] parse total_ms=...` line after polling (failed-fetch runs log 0; no brownoutba utility polled logs none). Feed is `this_week` only; the raw period argument is ignored |
 
 For brownoutba `[brownoutba] request` lines, `bytes` is the decoded UTF-8 body
 length after `response.text()` for successful HTML, 0 for `304` and network
@@ -99,8 +118,8 @@ Advisories decide when a feeder is out; the mapping decides which pairs.
      named barangays and their scopes are shaded.
   2. **LLM resolver (`ai`)** — names the matcher cannot read are sent to the
      LLM during the poll, before placements are saved (one call per unique area
-     key, newest first). Only `beneco-adms` utilities with fetched advisories are
-     sent (`AreaFallback`). At most 20 per poll by default (`LLM_MAX_PER_POLL`,
+     key, newest first). Only feeder-enabled utilities with fetched advisories
+     are sent (`AreaFallback`); none active currently qualify. At most 20 per poll by default (`LLM_MAX_PER_POLL`,
      0 disables), concurrency 3; a failed key is retried after 1 hour. The
      resolver is asked about only the unread names when the code matcher left
      unexplained names, otherwise about the whole text (its system prompt
@@ -323,16 +342,13 @@ cause_categories     saved LLM cause category per normalized wording
   before any fetch.
 - Schedule gating: each active utility (133 in `src/data/utilities.json`) is
   polled only when a cron occurrence of its UTC `schedule` falls in the
-  preceding 5-minute window (`DEFAULT_SCHEDULE_WINDOW_MS`). BENECO is
-  `*/5 * * * *`; the 132 brownoutba utilities are `*/15 * * * *`. `--force`
-  bypasses gating for manual runs; an invalid expression warns and is still
-  polled.
+  preceding 5-minute window (`DEFAULT_SCHEDULE_WINDOW_MS`). All 133 brownoutba
+  utilities, including BENECO, are `*/15 * * * *`. `--force` bypasses gating
+  for manual runs; an invalid expression warns and is still polled.
 - Each utility gets an `OutagePoller`:
-  - `beneco-adms` (BENECO): `AdvisoryClient` for both feeds +
-    `BenecoMappingClient`; periods `this_week` and `last_week` (`today` is a
-    subset).
-  - `brownoutba`: `BrownoutbaClient`; no mapping; period `["this_week"]`;
-    feederless. All brownoutba utilities in a run share one run-scoped promise
+  - `brownoutba` (all 133 active utilities, including BENECO):
+    `BrownoutbaClient`; no mapping; period `["this_week"]`; feederless.
+    All brownoutba utilities in a run share one run-scoped promise
     per URL that wraps the module-level TTL cache: within the TTL a run can
     make zero real requests, a stale entry triggers conditional revalidation
     with `304` reuse, and at most one real request is made per run per URL
@@ -360,8 +376,9 @@ cause_categories     saved LLM cause category per normalized wording
      against uptime. Restored advisories that age out of the feeds are kept.
 - After all utilities are polled, two LLM steps are awaited before placements:
   - **Area fallback** — only for outcomes with
-    `utility.sourceType === "beneco-adms"` and `fetched.length > 0`, and only
-    with `LLM_API_KEY` and `LLM_MAX_PER_POLL > 0` (default 20; 0 disables).
+    `utility.capabilities.feeders` and `fetched.length > 0`, and only
+    with `LLM_API_KEY` and `LLM_MAX_PER_POLL > 0` (default 20; 0 disables). No
+    active utility currently enables feeders.
     Unique unread/unsaved area keys, newest first, up to the cap; concurrency
     3; a failed key is retried after 1 hour.
   - **Cause classifier** — shared once when any outcome fetched advisories,
@@ -395,7 +412,7 @@ context, not as current behaviour.
   run. `SqliteOutageStore` remains for local development/tests and `--local`
   polling; `poller-plugin.ts` was removed.
 - **BENECO-only → multi-utility.** Beacon started with BENECO only and now
-  polls 133 active utilities (BENECO plus 132 brownoutba utilities,
-  feederless). The earlier multi-cooperative target (`coopSource`, `target.c4`)
-  has been removed; multi-cooperation shipped as the 132 brownoutba utilities.
+  polls 133 active utilities (BENECO plus 132 other Brownoutba entries; all
+  133 now use Brownoutba and are feederless). The earlier multi-cooperative
+  target (`coopSource`, `target.c4`) has been removed.
 - **ADMS dropped.** See Payload traps for why the ADMS payload was abandoned.

@@ -15,7 +15,7 @@ deployment {
 
     zone github {
       host actions {
-        description "GitHub Actions on ubuntu-latest (Node 24): poll.yml (workflow_dispatch, concurrency group beacon-poll) runs pnpm poll:once every 5 minutes when dispatched by the Worker Cron Trigger; poll:once gates each utility by its UTC cron schedule (BENECO */5 * * * *, brownoutba utilities */15 * * * *) unless --force. deploy.yml checks tsc/biome/test/c4:validate/build then applies D1 migrations and runs cf deploy; backup.yml exports D1 daily at 19:00 UTC to R2 via aws4fetch."
+        description "GitHub Actions on ubuntu-latest (Node 24): poll.yml (workflow_dispatch, concurrency group beacon-poll) runs pnpm poll:once every 5 minutes when dispatched by the Worker Cron Trigger; poll:once gates each of the 133 active utilities by its UTC cron schedule (all brownoutba utilities, including BENECO, */15 * * * *) unless --force. A one-time BENECO cutover (pnpm cutover:beneco) closes old ADMS records and records a coverage gap before the first Brownoutba poll. deploy.yml checks tsc/biome/test/c4:validate/build then applies D1 migrations and runs cf deploy; backup.yml exports D1 daily at 19:00 UTC to R2 via aws4fetch."
         poller = instanceOf beacon.poller
         poll = instanceOf githubActions.pollWorkflow
         deploy = instanceOf githubActions.deployWorkflow

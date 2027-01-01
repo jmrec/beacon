@@ -2,7 +2,7 @@ views {
   view index {
     title "System context"
     description "Beacon on Cloudflare Workers and D1, its users, GitHub Actions workflows, and external systems."
-    include user, beacon, githubActions, geoBundle, benecoPublicApi, benecoBarangayApi, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
+    include user, beacon, githubActions, geoBundle, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
     autoLayout TopBottom
   }
 
@@ -10,7 +10,7 @@ views {
     title "Containers"
     description "The web app, Cloudflare Worker + Cron Trigger, GitHub Actions poller, Cloudflare D1 beacon-db, static geo JSON on assets.jmrecondo.com and R2 backups, and external services."
     include user, beacon.web, beacon.server, beacon.poller, beacon.d1
-    include githubActions, geoBundle, benecoPublicApi, benecoBarangayApi, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
+    include githubActions, geoBundle, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
     autoLayout TopBottom
   }
 
@@ -22,7 +22,7 @@ views {
     include beacon.poller.*
     include beacon.d1
     include githubActions.*
-    include geoBundle, benecoPublicApi, benecoBarangayApi, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
+    include geoBundle, brownoutbaApi, llmProvider, backupBucket, boundaryTiles, basemap
 
     exclude beacon.poller.providers
 
@@ -67,26 +67,18 @@ views {
 
   dynamic view poll-cycle {
     title "One poll cycle"
-    description "What happens every five minutes, one poll at a time: the Worker Cron Trigger dispatches poll.yml, which runs pnpm poll:once. poll:once gates each utility by its UTC cron schedule (BENECO */5 * * * *, the 132 brownoutba utilities */15 * * * *) unless --force, and writes to D1 over HTTP. The area fallback and cause classifier are launched together (Promise.all) and each writes its own rows; placements are saved after both."
+    description "What happens every five minutes, one poll at a time: the Worker Cron Trigger dispatches poll.yml, which runs pnpm poll:once. poll:once gates each of the 133 active utilities by its UTC */15 schedule unless --force, and writes to D1 over HTTP. All active utilities come from brownoutba.com. The cause classifier writes its rows; placements are saved after it."
     variant sequence
 
     beacon.server.cron -> githubActions.pollWorkflow "workflow_dispatch every 5 minutes"
     githubActions.pollWorkflow -> beacon.poller.run "runs pnpm poll:once on Node 24"
     beacon.poller.run -> geoBundle "load national gazetteer and bounds"
-    beacon.poller.run -> beacon.poller.advisoryClient "poll BENECO (beneco-adms): due by its UTC */5 * * * * schedule unless --force"
-    beacon.poller.advisoryClient -> benecoPublicApi "GET wballoutages.php, wbscheduledoutages.php"
-    beacon.poller.advisoryClient <- benecoPublicApi "advisories with feeder, timeoff, timerestored"
-    beacon.poller.run <- beacon.poller.advisoryClient "normalized advisories"
-    beacon.poller.run -> beacon.poller.providers.brownoutba "poll the 132 brownoutba utilities: due by their UTC */15 * * * * schedule unless --force"
+    beacon.poller.run -> beacon.poller.providers.brownoutba "poll all 133 brownoutba utilities (including BENECO): due by their UTC */15 * * * * schedule unless --force"
     beacon.poller.providers.brownoutba -> brownoutbaApi "GET https://brownoutba.com/ only; one run-scoped promise per URL per run wraps the module-level 2-minute TTL cache: 0 real requests within TTL, a stale entry triggers conditional revalidation with 304 reuse, and at most 1 real request is made per run per URL (even when the run outlasts the TTL)"
     beacon.poller.providers.brownoutba <- brownoutbaApi "HTML: failure shared by all brownoutba utilities in the run (each records a gap) and retried next run, module-level TTL + conditional requests/304 retained for direct client calls, Next.js flight arrays (incl restored) or HTML section fallback; one request log per real fetch (bytes = decoded UTF-8 body length after response.text() on success, 0 for 304/network errors, valid Content-Length or 0 when rejected before reading) and one parse total per run that polls at least one brownoutba utility after schedule filtering"
     beacon.poller.run <- beacon.poller.providers.brownoutba "brownoutba advisories (no feeder mapping, periods this_week)"
     beacon.poller.run -> beacon.d1 "upsert changed advisories, withdraw vanished ongoing advisories, delete duplicate content rows, extend coverage"
-    beacon.poller.run -> beacon.poller.mappingClient "refresh pairs if older than a day"
-    beacon.poller.mappingClient -> benecoBarangayApi "GET barangay.php"
-    beacon.poller.mappingClient <- benecoBarangayApi "barangays with feeder lists"
-    beacon.poller.run -> beacon.d1 "save pairs"
-    beacon.poller.run -> beacon.poller.resolver "launch area fallback: unread names from beneco-adms outcomes with fetched.length > 0 (when LLM is configured and LLM_MAX_PER_POLL ≠ 0)"
+    beacon.poller.run -> beacon.poller.resolver "area fallback only for feeder-enabled outcomes; no active utility enables feeders"
     beacon.poller.run -> beacon.poller.causeClassifier "launch alongside resolver: new unscheduled cause wordings (when LLM is configured and LLM_MAX_CAUSES_PER_POLL ≠ 0, any fetched outcome)"
     beacon.poller.resolver -> beacon.poller.llmClient "chat() with the gazetteer"
     beacon.poller.llmClient -> llmProvider "structured output"
@@ -98,12 +90,12 @@ views {
 
   dynamic view read-map {
     title "Open the map"
-    description "The map reads advisories overlapping the selected PHT date range and pre-computed placements from D1, falls back to the code area matcher when a placement is missing or stale, loads pre-sliced per-utility geo JSON and boundary PMTiles from assets.jmrecondo.com, and loads the national utility overview for count pills."
+    description "The map reads advisories overlapping the selected PHT date range and pre-computed placements from D1, falls back to the code area matcher when a placement is missing or stale, loads pre-sliced per-utility geo JSON and boundary PMTiles from assets.jmrecondo.com, and loads the national utility overview for count pills. With no utility selected it opens in the national all-utilities scope, using the full national gazetteer instead of one utility's geo slice."
     variant sequence
 
     user -> beacon.web.map "opens /map"
     beacon.web.rangeSelector -> beacon.web.map "selected PHT date range"
-    beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? })"
+    beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? }) (omitted utility = all utilities; national view uses overview)"
     beacon.web.map -> beacon.server.feed "getOutageFeed({ from, to, range, utilityId? })"
     beacon.server.overlayFn -> beacon.d1 "advisories overlapping the date range, advisory_placements, pairs"
     beacon.server.overlayFn <- beacon.d1 "advisories, saved placements, pairs"
