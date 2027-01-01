@@ -28,7 +28,7 @@ Before mutating, run the target tests once in the copy; if they fail there, stop
 
 ## Scope
 
-Use what the orchestrator names: a source file, a test file (then mutate the module it tests), or "the uncommitted changes" (`git -C "$SRC" diff --name-only` plus untracked `.ts` files; mutate the non-test sources among them). Focus on pure logic in `src/outages`, `src/resolver`, `src/providers` and the `.ts` helpers in `src/components`. Skip `.tsx` components, generated files and vendored `ui/` components.
+Use what the orchestrator names: a source file, a test file (then mutate the module it tests), or "the uncommitted changes" (`git -C "$SRC" diff --name-only` plus untracked `.ts` files; mutate the non-test sources among them). Focus on pure logic in `src/outages`, `src/resolver`, `src/providers` and the `.ts` helpers in `src/components`. Skip `.tsx` components, generated files and vendored `src/components/ui/` components.
 
 ## Choosing mutants
 
