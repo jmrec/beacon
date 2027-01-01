@@ -27,9 +27,10 @@ describe("utility franchise registry", () => {
     expect(beneco).toMatchObject({
       id: "beneco",
       shortName: "BENECO",
-      sourceType: "beneco-adms",
-      capabilities: { feeders: true, unscheduled: true },
-      schedule: "*/5 * * * *",
+      sourceType: "brownoutba",
+      providerSlug: "beneco",
+      capabilities: { feeders: false, unscheduled: true },
+      schedule: "*/15 * * * *",
       active: true,
     });
     expect(listActiveUtilities().map((u) => u.id)).toContain("beneco");
@@ -42,7 +43,7 @@ describe("utility franchise registry", () => {
     const expected = [
       {
         id: "beneco",
-        capabilities: { feeders: true, unscheduled: true },
+        capabilities: { feeders: false, unscheduled: true },
         municipalities: 14,
       },
       {

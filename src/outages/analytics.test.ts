@@ -16,6 +16,23 @@ import {
 import { generateMockAdvisories } from "./mock/generate.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 
+// These tests exercise the feeder path; BENECO itself is now a non-feeder source.
+vi.mock("./utilities.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./utilities.ts")>();
+  return {
+    ...actual,
+    getUtility: (id: string) => {
+      const utility = actual.getUtility(id);
+      return utility && id === "beneco"
+        ? {
+            ...utility,
+            capabilities: { ...utility.capabilities, feeders: true },
+          }
+        : utility;
+    },
+  };
+});
+
 // 13:00 PHT on 28 Nov; a 7d window starts at 00:00 PHT on 22 Nov.
 const NOW = new Date("2026-11-28T05:00:00Z");
 const WINDOW_START = new Date("2026-11-21T16:00:00Z");

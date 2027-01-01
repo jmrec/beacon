@@ -36,6 +36,23 @@ vi.mock("./areas/matcher.ts", async (importOriginal) => {
   return { ...actual, AreaMatcher: TrackedAreaMatcher };
 });
 
+// These tests exercise the feeder path; BENECO itself is now a non-feeder source.
+vi.mock("./utilities.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./utilities.ts")>();
+  return {
+    ...actual,
+    getUtility: (id: string) => {
+      const utility = actual.getUtility(id);
+      return utility && id === "beneco"
+        ? {
+            ...utility,
+            capabilities: { ...utility.capabilities, feeders: true },
+          }
+        : utility;
+    },
+  };
+});
+
 const NOW = new Date("2026-11-28T01:00:00Z");
 const clock = { now: () => NOW };
 const iso = (value: string) => new Date(value);

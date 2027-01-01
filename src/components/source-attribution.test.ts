@@ -10,12 +10,13 @@ const beneco: UtilityConfig = {
   id: "beneco",
   name: "Benguet Electric Cooperative",
   shortName: "BENECO",
-  sourceType: "beneco-adms",
+  sourceType: "brownoutba",
+  providerSlug: "beneco",
   municipalities: ["1401101000"],
-  capabilities: { feeders: true, unscheduled: true },
-  schedule: "*/5 * * * *",
+  capabilities: { feeders: false, unscheduled: true },
+  schedule: "*/15 * * * *",
   active: true,
-  provenance: { source: "test", verifiedAt: "2026-01-01" },
+  provenance: { source: "test", verifiedAt: "2027-01-01" },
 };
 
 const aleco: UtilityConfig = {
@@ -34,7 +35,10 @@ const aleco: UtilityConfig = {
 describe("source-attribution", () => {
   it("identifies brownoutba utilities", () => {
     expect(isBrownoutbaUtility(aleco)).toBe(true);
-    expect(isBrownoutbaUtility(beneco)).toBe(false);
+    expect(isBrownoutbaUtility(beneco)).toBe(true);
+    expect(isBrownoutbaUtility({ ...beneco, sourceType: "beneco-adms" })).toBe(
+      false,
+    );
     expect(isBrownoutbaUtility(undefined)).toBe(false);
   });
 
@@ -42,10 +46,15 @@ describe("source-attribution", () => {
     expect(brownoutbaUrlFor(aleco)).toBe(
       "https://brownoutba.com/utility/aleco",
     );
+    expect(brownoutbaUrlFor(beneco)).toBe(
+      "https://brownoutba.com/utility/beneco",
+    );
   });
 
   it("falls back to the brownoutba.com home page otherwise", () => {
-    expect(brownoutbaUrlFor(beneco)).toBe(BROWNOUTBA_HOME_URL);
+    expect(brownoutbaUrlFor({ ...beneco, sourceType: "beneco-adms" })).toBe(
+      BROWNOUTBA_HOME_URL,
+    );
     expect(brownoutbaUrlFor(undefined)).toBe(BROWNOUTBA_HOME_URL);
     expect(brownoutbaUrlFor({ ...aleco, providerSlug: undefined })).toBe(
       BROWNOUTBA_HOME_URL,

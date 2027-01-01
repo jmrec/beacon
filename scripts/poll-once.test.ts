@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UtilityConfig } from "../src/outages/utilities.ts";
-import mappingFixture from "../src/outages/adms/fixtures/barangay-mapping.json" with { type: "json" };
 import { AreaFallback } from "../src/outages/area-fallback.ts";
 import { CauseClassifier } from "../src/outages/cause-classifier.ts";
 import { OutagePoller } from "../src/outages/poller.ts";
 import { placementKey } from "../src/outages/store/codec.ts";
 import { InMemoryOutageStore } from "../src/outages/store/memory-store.ts";
 import { clearBrownoutbaHtmlCache } from "../src/providers/brownoutba/client.ts";
+import { parseBrownoutbaHtml } from "../src/providers/brownoutba/parser.ts";
 import {
   describe as describeError,
   isUtilityDue,
@@ -31,21 +31,37 @@ const brownoutbaFixture = readFileSync(
   ),
   "utf8",
 );
+const benecoFixture = readFileSync(
+  new URL("../src/providers/brownoutba/fixtures/beneco.html", import.meta.url),
+  "utf8",
+);
+const benecoRecords = parseBrownoutbaHtml(benecoFixture, {
+  providerSlug: "beneco",
+  utilityId: "beneco",
+  now: NOW,
+});
 const everything = {
   from: new Date("2026-01-01T00:00:00Z"),
-  to: new Date("2026-12-31T00:00:00Z"),
+  to: new Date("2027-12-31T00:00:00Z"),
 };
 
 const beneco: UtilityConfig = {
   id: "beneco",
   name: "Benguet Electric Cooperative",
   shortName: "BENECO",
-  sourceType: "beneco-adms",
+  sourceType: "brownoutba",
+  providerSlug: "beneco",
   municipalities: ["1401101000"],
-  capabilities: { feeders: true, unscheduled: true },
-  schedule: "*/5 * * * *",
+  capabilities: { feeders: false, unscheduled: true },
+  schedule: "*/15 * * * *",
   active: true,
-  provenance: { source: "test", verifiedAt: "2026-01-01" },
+  provenance: { source: "test", verifiedAt: "2027-01-01" },
+};
+
+const benecoFeeder: UtilityConfig = {
+  ...beneco,
+  id: "beneco-feeder",
+  capabilities: { feeders: true, unscheduled: true },
 };
 
 const alecoEvery15: UtilityConfig = {
@@ -83,21 +99,7 @@ function brownoutbaUtilities(count: number): UtilityConfig[] {
   }));
 }
 
-const unscheduled = [
-  {
-    id: 70001,
-    feeder: "Feeder 3",
-    area: "Baguio City: Asin",
-    cause: "Repair",
-    timeoff: "2026-11-27 20:00:00",
-    timerestored: "",
-    duration: "",
-    status: "Ongoing",
-    latest_update: null,
-  },
-];
-
-function stubFetch(): ReturnType<typeof vi.fn> {
+function stubFetch(html = brownoutbaFixture): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url =
       typeof input === "string"
@@ -105,9 +107,12 @@ function stubFetch(): ReturnType<typeof vi.fn> {
         : input instanceof Request
           ? input.url
           : input.toString();
-    if (url.includes("wballoutages")) return Response.json(unscheduled);
-    if (url.includes("wbscheduledoutages")) return Response.json([]);
-    if (url.includes("barangay.php")) return Response.json(mappingFixture);
+    if (url === "https://brownoutba.com/") {
+      return new Response(html, {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
     return new Response("not found", { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -155,38 +160,79 @@ describe("runPollOnce", () => {
       saved.push(placements.length);
       await save(placements);
     });
-    stubFetch();
+    const flaky: UtilityConfig = {
+      ...aleco,
+      id: "aleco-flaky",
+    };
+    const originalRunOnce = OutagePoller.prototype.runOnce;
+    vi.spyOn(OutagePoller.prototype, "runOnce").mockImplementation(
+      function (this: OutagePoller, signal?: AbortSignal) {
+        if (
+          (this as unknown as { utilityId: string }).utilityId === flaky.id
+        ) {
+          return Promise.reject(new Error("flaky utility"));
+        }
+        return originalRunOnce.call(this, signal);
+      },
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = stubFetch(benecoFixture);
 
     const summary = await runPollOnce({
       store,
-      utilities: [beneco, aleco],
+      utilities: [benecoFeeder, beneco, flaky],
       now: NOW,
     });
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://brownoutba.com/",
+      expect.any(Object),
+    );
     expect(summary).toMatchObject({
       frozen: false,
-      utilitiesPolled: 2,
+      utilitiesPolled: 3,
+      gaps: 1,
     });
-    expect(saved).toEqual([1]);
+    expect(saved).toEqual([4, 4]);
     expect(events.indexOf("save")).toBeGreaterThan(events.indexOf("area"));
     expect(events.indexOf("save")).toBeGreaterThan(events.indexOf("cause"));
-    expect(summary.placements).toBe(1);
+    expect(summary.placements).toBe(8);
 
     const stored = await store.listAdvisories(everything, "beneco");
-    expect(stored).toHaveLength(1);
-    const placements = await store.loadPlacements([
-      { utilityId: "beneco", kind: "unscheduled", id: 70001 },
-    ]);
-    expect(placements.has(placementKey("beneco", "unscheduled", 70001))).toBe(
-      true,
+    expect(stored).toHaveLength(4);
+    const placements = await store.loadPlacements(
+      benecoRecords.map((advisory) => ({
+        utilityId: "beneco",
+        kind: advisory.kind,
+        id: advisory.id,
+      })),
     );
+    for (const advisory of benecoRecords) {
+      expect(
+        placements.has(placementKey("beneco", advisory.kind, advisory.id)),
+      ).toBe(true);
+    }
 
-    const gaps = await store.listGaps(everything, "aleco");
+    const gaps = await store.listGaps(everything, flaky.id);
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatchObject({
       source: "advisories",
-      utilityId: "aleco",
+      utilityId: flaky.id,
     });
+  });
+
+  it("does not load feeder pairs when saving placements for a non-feeder utility", async () => {
+    const store = new InMemoryOutageStore();
+    const loadPairs = vi.spyOn(store, "loadPairs");
+    vi.spyOn(CauseClassifier.prototype, "run").mockResolvedValue({
+      pending: 0,
+      sorted: 0,
+      failed: 0,
+    });
+    stubFetch(benecoFixture);
+    await runPollOnce({ store, utilities: [beneco], now: NOW });
+    expect(loadPairs).not.toHaveBeenCalled();
   });
 
   it("writes no placements on a steady-state repeat poll", async () => {
@@ -203,14 +249,14 @@ describe("runPollOnce", () => {
     });
     const store = new InMemoryOutageStore();
     const save = vi.spyOn(store, "savePlacements");
-    stubFetch();
+    stubFetch(benecoFixture);
 
     const first = await runPollOnce({
       store,
       utilities: [beneco],
       now: NOW,
     });
-    expect(first.placements).toBe(1);
+    expect(first.placements).toBe(benecoRecords.length);
     expect(save).toHaveBeenCalledTimes(1);
 
     const second = await runPollOnce({
@@ -235,13 +281,13 @@ describe("runPollOnce", () => {
       failed: 0,
     });
     const store = new InMemoryOutageStore();
-    stubFetch();
+    stubFetch(benecoFixture);
 
     await runPollOnce({ store, utilities: [beneco], now: NOW });
     const key = {
       utilityId: "beneco",
       kind: "unscheduled" as const,
-      id: 70001,
+      id: benecoRecords[0].id,
     };
     const [existing] = (await store.loadPlacements([key])).values();
     expect(existing?.rulesVersion).toBeTruthy();
@@ -505,11 +551,8 @@ describe("runPollOnce brownoutba fetching and logging", () => {
           : input instanceof Request
             ? input.url
             : input.toString();
-      if (url.includes("wballoutages")) return Response.json(unscheduled);
-      if (url.includes("wbscheduledoutages")) return Response.json([]);
-      if (url.includes("barangay.php")) return Response.json(mappingFixture);
       if (url === "https://brownoutba.com/") {
-        return new Response(brownoutbaFixture, {
+        return new Response(benecoFixture, {
           status: 200,
           headers: { "content-type": "text/html; charset=utf-8" },
         });
@@ -520,23 +563,33 @@ describe("runPollOnce brownoutba fetching and logging", () => {
 
     const summary = await runPollOnce({
       store,
-      utilities: [beneco, aleco],
+      utilities: [beneco],
       now: NOW,
     });
 
     expect(summary).toMatchObject({
       frozen: false,
-      utilitiesPolled: 2,
+      utilitiesPolled: 1,
       gaps: 0,
     });
     expect(summary.placements).toBeGreaterThan(0);
     expect(save).toHaveBeenCalled();
-    const placements = await store.loadPlacements([
-      { utilityId: "beneco", kind: "unscheduled", id: 70001 },
-    ]);
-    expect(placements.has(placementKey("beneco", "unscheduled", 70001))).toBe(
-      true,
+    const firstOutage = benecoRecords.find(
+      (advisory) => advisory.kind === "unscheduled",
     );
+    if (!firstOutage) {
+      throw new Error("BENECO fixture has no unscheduled record");
+    }
+    const placements = await store.loadPlacements([
+      {
+        utilityId: "beneco",
+        kind: "unscheduled",
+        id: firstOutage.id,
+      },
+    ]);
+    expect(
+      placements.has(placementKey("beneco", "unscheduled", firstOutage.id)),
+    ).toBe(true);
     const logged = info.mock.calls.map(([line]) => String(line));
     expect(
       logged.some((line) => line.startsWith("[brownoutba] parse total_ms=")),
@@ -559,7 +612,7 @@ describe("runPollOnce brownoutba fetching and logging", () => {
     stubFetch();
     const store = new InMemoryOutageStore();
 
-    await runPollOnce({ store, utilities: [beneco], now: NOW });
+    await runPollOnce({ store, utilities: [], now: NOW });
 
     const lines = info.mock.calls.map(([line]) => String(line));
     expect(lines.some((line) => line.includes("[brownoutba] parse"))).toBe(
@@ -623,7 +676,7 @@ describe("runPollOnce schedule gating", () => {
 
     const summary = await runPollOnce({
       store,
-      utilities: [beneco, alecoEvery15],
+      utilities: [beneco, aleco],
       now: new Date("2026-11-28T01:05:00Z"),
     });
 
@@ -635,8 +688,7 @@ describe("runPollOnce schedule gating", () => {
     const urls = fetchMock.mock.calls.map(([input]) =>
       input instanceof Request ? input.url : String(input),
     );
-    expect(urls.some((url) => url.includes("wballoutages"))).toBe(true);
-    expect(urls.some((url) => url.includes("brownoutba"))).toBe(false);
+    expect(urls).toEqual(["https://brownoutba.com/"]);
   });
 
   it("polls both utilities when respectSchedule is false", async () => {
@@ -669,7 +721,7 @@ describe("runPollOnce schedule gating", () => {
     const urls = fetchMock.mock.calls.map(([input]) =>
       input instanceof Request ? input.url : String(input),
     );
-    expect(urls.some((url) => url.includes("brownoutba"))).toBe(true);
+    expect(urls).toEqual(["https://brownoutba.com/"]);
   });
 });
 

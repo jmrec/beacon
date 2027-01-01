@@ -350,7 +350,7 @@ describe("UtilitiesOverviewService", () => {
       name: "Benguet Electric Cooperative",
       island: "luzon",
       municipalityCount: 14,
-      capabilities: { feeders: true, unscheduled: true },
+      capabilities: { feeders: false, unscheduled: true },
     });
     const beneco = overview.utilities.find((u) => u.id === "beneco");
     expect(beneco?.center).toHaveLength(2);

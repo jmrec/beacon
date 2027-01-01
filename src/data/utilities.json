@@ -3,7 +3,8 @@
     "id": "beneco",
     "name": "Benguet Electric Cooperative",
     "shortName": "BENECO",
-    "sourceType": "beneco-adms",
+    "sourceType": "brownoutba",
+    "providerSlug": "beneco",
     "municipalities": [
       "1401101000",
       "1401103000",
@@ -21,15 +22,15 @@
       "1430300000"
     ],
     "capabilities": {
-      "feeders": true,
+      "feeders": false,
       "unscheduled": true
     },
-    "schedule": "*/5 * * * *",
+    "schedule": "*/15 * * * *",
     "active": true,
     "provenance": {
-      "source": "BENECO ADMS barangay.php (api.beneco.com.ph/cwp/barangay.php) cross-referenced with BetterGov Q2_2024 PSGC boundaries",
-      "verifiedAt": "2026-12-28",
-      "notes": "13 Benguet municipalities plus Baguio City, matching the pcode set in src/outages/crosswalk/tile-barangays.json"
+      "source": "brownoutba.com/advisories + BetterGov Q2_2024 PSGC",
+      "verifiedAt": "2027-01-01",
+      "notes": "13 Benguet municipalities plus Baguio City, matching the pcode set in src/outages/crosswalk/tile-barangays.json; switched from the BENECO ADMS API to brownoutba.com"
     }
   },
   {

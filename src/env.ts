@@ -17,12 +17,6 @@ export const env = createEnv({
     BENECO_SCHEDULED_OUTAGE_URL: z
       .url()
       .default("https://api.beneco.com.ph/wbscheduledoutages.php"),
-    BENECO_UNSCHEDULED_PERIOD: z
-      .enum(["today", "this_week", "last_week"])
-      .default("today"),
-    BENECO_SCHEDULED_PERIOD: z
-      .enum(["today", "this_week", "last_week"])
-      .default("today"),
     BENECO_BARANGAY_MAPPING_URL: z
       .url()
       .default("https://api.beneco.com.ph/cwp/barangay.php"),

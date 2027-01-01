@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AreaTask } from "../resolver/area-types.ts";
 import { resolutionKey } from "../resolver/resolution-key.ts";
 import type { ResolveSingleResult } from "../resolver/resolver.ts";
@@ -7,6 +7,23 @@ import type { Advisory } from "./advisory/types.ts";
 import { AreaFallback, fallbackTask } from "./area-fallback.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
 import type { PairSet } from "./store/types.ts";
+
+// These tests exercise the feeder path; BENECO itself is now a non-feeder source.
+vi.mock("./utilities.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./utilities.ts")>();
+  return {
+    ...actual,
+    getUtility: (id: string) => {
+      const utility = actual.getUtility(id);
+      return utility && id === "beneco"
+        ? {
+            ...utility,
+            capabilities: { ...utility.capabilities, feeders: true },
+          }
+        : utility;
+    },
+  };
+});
 
 let now = new Date("2026-12-15T01:00:00Z");
 const clock = { now: () => now };

@@ -395,3 +395,86 @@ describe("parseBrownoutbaHtml", () => {
     });
   });
 });
+
+describe("BENECO homepage fixture", () => {
+  const benecoFixture = readFileSync(
+    new URL("./fixtures/beneco.html", import.meta.url),
+    "utf8",
+  );
+  const benecoNow = new Date("2027-01-01T00:00:00Z");
+
+  it("parses BENECO scheduled and unscheduled records scoped to its utility ID", () => {
+    const advisories = parseBrownoutbaHtml(benecoFixture, {
+      providerSlug: "beneco",
+      utilityId: "beneco",
+      now: benecoNow,
+    });
+
+    expect(advisories).toHaveLength(4);
+    expect(
+      advisories.every((advisory) => advisory.utilityId === "beneco"),
+    ).toBe(true);
+    expect(advisories.map((advisory) => advisory.kind)).toEqual([
+      "unscheduled",
+      "unscheduled",
+      "scheduled",
+      "scheduled",
+    ]);
+    expect(advisories[0]).toMatchObject({
+      kind: "unscheduled",
+      state: "ongoing",
+      area: "Baguio City: Asin Road",
+      reason: "line trip",
+      endsAt: null,
+      timesConsistent: true,
+    });
+    expect(advisories[1]).toMatchObject({
+      kind: "unscheduled",
+      state: "restored",
+      area: "La Trinidad: Poblacion",
+      reason: "transformer repair",
+      timesConsistent: true,
+    });
+    expect(advisories[2]).toMatchObject({
+      kind: "scheduled",
+      state: "scheduled",
+      area: "Itogon: Tinongdan",
+      reason: "maintenance",
+      timesConsistent: true,
+    });
+    expect(advisories[3]).toMatchObject({
+      kind: "scheduled",
+      state: "scheduled",
+      area: "Tublay: Ambassador",
+      reason: "maintenance",
+      timesConsistent: true,
+    });
+    expect(advisories.map((advisory) => advisory.area)).not.toContain(
+      "Santa Barbara: Poblacion Sur",
+    );
+  });
+
+  it("filters the shared homepage fixture to other utilities", () => {
+    const norsamelco = parseBrownoutbaHtml(benecoFixture, {
+      providerSlug: "norsamelco",
+      utilityId: "norsamelco",
+      now: benecoNow,
+    });
+    expect(norsamelco).toHaveLength(2);
+    expect(
+      norsamelco.every((advisory) => advisory.utilityId === "norsamelco"),
+    ).toBe(true);
+
+    const dagupan = parseBrownoutbaHtml(benecoFixture, {
+      providerSlug: "dagupan-electric",
+      utilityId: "dagupan-electric",
+      now: benecoNow,
+    });
+    expect(dagupan).toHaveLength(1);
+    expect(dagupan[0]).toMatchObject({
+      kind: "scheduled",
+      utilityId: "dagupan-electric",
+      area: "Santa Barbara: Poblacion Sur",
+    });
+  });
+});

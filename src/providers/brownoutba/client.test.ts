@@ -10,6 +10,10 @@ const fixture = readFileSync(
   new URL("./fixtures/advisories.html", import.meta.url),
   "utf8",
 );
+const benecoFixture = readFileSync(
+  new URL("./fixtures/beneco.html", import.meta.url),
+  "utf8",
+);
 const fixtureBytes = new TextEncoder().encode(fixture).byteLength;
 
 afterEach(() => {
@@ -37,6 +41,42 @@ describe("BrownoutbaClient", () => {
     expect(requestedUrl).toBe("https://example.test/advisories");
     expect(advisories).toHaveLength(3);
     expect(advisories.every((a) => a.utilityId === "aleco")).toBe(true);
+  });
+
+  it("parses BENECO records from the checked-in fixture through the default URL", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(benecoFixture, {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    const client = new BrownoutbaClient({
+      providerSlug: "beneco",
+      utilityId: "beneco",
+      fetchImpl,
+      clock: { now: () => new Date("2027-01-01T00:00:00Z") },
+    });
+
+    const advisories = await client.fetchAdvisories("this_week");
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://brownoutba.com/",
+      expect.any(Object),
+    );
+    expect(advisories).toHaveLength(4);
+    expect(
+      advisories.every((advisory) => advisory.utilityId === "beneco"),
+    ).toBe(true);
+    expect(
+      advisories.filter((advisory) => advisory.kind === "unscheduled"),
+    ).toHaveLength(2);
+    expect(
+      advisories.filter((advisory) => advisory.kind === "scheduled"),
+    ).toHaveLength(2);
+    expect(info).toHaveBeenCalledTimes(1);
   });
 
   it("throws on a non-ok response", async () => {

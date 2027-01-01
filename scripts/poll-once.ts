@@ -9,9 +9,7 @@ import { classifyCauses } from "../src/resolver/cause-llm.ts";
 import { llmEnv } from "../src/resolver/env.ts";
 import { getActiveLlm } from "../src/resolver/llm-client.ts";
 import { resolveArea } from "../src/resolver/resolver.ts";
-import { BenecoMappingClient } from "../src/outages/adms/mapping-client.ts";
 import type { Clock } from "../src/outages/adms/types.ts";
-import { AdvisoryClient } from "../src/outages/advisory/advisory-client.ts";
 import type { Advisory } from "../src/outages/advisory/types.ts";
 import { AreaFallback } from "../src/outages/area-fallback.ts";
 import { MATCHING_RULES_VERSION } from "../src/outages/areas/matcher.ts";
@@ -126,19 +124,6 @@ function createPoller(
     utilityId: utility.id,
     frozen: false,
   };
-  if (utility.sourceType === "beneco-adms") {
-    return new OutagePoller({
-      ...base,
-      advisories: new AdvisoryClient({
-        unscheduledUrl: env.BENECO_UNSCHEDULED_OUTAGE_URL,
-        scheduledUrl: env.BENECO_SCHEDULED_OUTAGE_URL,
-        clock,
-      }),
-      mapping: new BenecoMappingClient({
-        url: env.BENECO_BARANGAY_MAPPING_URL,
-      }),
-    });
-  }
   if (utility.sourceType === "brownoutba" && utility.providerSlug) {
     return new OutagePoller({
       ...base,
@@ -183,10 +168,9 @@ async function savePlacementsFor(
   if (advisories.size === 0) return 0;
 
   const list = [...advisories.values()];
-  const pairSet =
-    outcome.utility.sourceType === "beneco-adms"
-      ? await store.loadPairs()
-      : null;
+  const pairSet = outcome.utility.capabilities.feeders
+    ? await store.loadPairs()
+    : null;
   const pairs = pairSet?.pairs ?? [];
   const reference = buildUtilityReference(outcome.utility.id, pairs);
   const version = reference.matcher.version();
@@ -352,8 +336,7 @@ export async function runPollOnce(options: {
   const areaRuns = outcomes
     .filter(
       (outcome) =>
-        outcome.utility.sourceType === "beneco-adms" &&
-        outcome.fetched.length > 0,
+        outcome.utility.capabilities.feeders && outcome.fetched.length > 0,
     )
     .map(async (outcome) => {
       const areas = createAreaFallback(store, clock);
