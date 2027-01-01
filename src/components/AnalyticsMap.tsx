@@ -115,7 +115,7 @@ function Layers({
   data: OutageAnalytics;
   view: AnalyticsView;
   breaks: Breaks;
-  utilityId: string;
+  utilityId?: string;
   areaBounds?: Record<string, number[]>;
   cityNames?: Record<string, string>;
   provinceNames?: Record<string, string>;
@@ -170,26 +170,28 @@ function Layers({
         source: BENGUET_SOURCE,
         "source-layer": level.sourceLayer,
       };
-      const filter = utilityFilterForLevel(utilityIdRef.current, level.id);
+      const filter = utilityIdRef.current
+        ? utilityFilterForLevel(utilityIdRef.current, level.id)
+        : undefined;
       map.addLayer({
         ...base,
         id: fillId(level.id),
         type: "fill",
-        filter,
+        ...(filter ? { filter } : {}),
         paint: { "fill-opacity": 0.78 },
       });
       map.addLayer({
         ...base,
         id: lineId(level.id),
         type: "line",
-        filter,
+        ...(filter ? { filter } : {}),
         paint: { "line-width": level.id === "city" ? 1.2 : 0.6 },
       });
       map.addLayer({
         ...base,
         id: pickId(level.id),
         type: "line",
-        filter,
+        ...(filter ? { filter } : {}),
         paint: { "line-width": 3, "line-opacity": HOVER_LINE_OPACITY },
       });
     }
@@ -277,7 +279,9 @@ function Layers({
   useEffect(() => {
     if (!map || !isLoaded) return;
     for (const level of AREA_LEVELS) {
-      const filter = utilityFilterForLevel(utilityId, level.id);
+      const filter = utilityId
+        ? utilityFilterForLevel(utilityId, level.id)
+        : null;
       if (map.getLayer(fillId(level.id)))
         map.setFilter(fillId(level.id), filter);
       if (map.getLayer(lineId(level.id)))
@@ -290,7 +294,12 @@ function Layers({
   // Fit to where the outages are; the whole province is too wide on a phone.
   useEffect(() => {
     if (!map || !isLoaded) return;
-    if (data.barangays.length === 0 && utilityId !== "beneco" && !hasGeo) {
+    if (
+      data.barangays.length === 0 &&
+      utilityId &&
+      utilityId !== "beneco" &&
+      !hasGeo
+    ) {
       return;
     }
     let box: [number, number, number, number] | null = null;
@@ -312,7 +321,9 @@ function Layers({
             [box[0], box[1]],
             [box[2], box[3]],
           ]
-        : boundsForUtility(utilityId, areaBounds),
+        : utilityId
+          ? boundsForUtility(utilityId, areaBounds)
+          : PHILIPPINES_BOUNDS,
       { padding: 24, maxZoom: 12, duration: 0 },
     );
   }, [map, isLoaded, data.barangays, utilityId, areaBounds, hasGeo]);
@@ -545,11 +556,13 @@ function FitUtilityButton({
   utilityId,
   areaBounds,
 }: {
-  utilityId: string;
+  utilityId?: string;
   areaBounds?: Record<string, number[]>;
 }) {
   const { map, isLoaded } = useMap();
-  const utilityName = getUtility(utilityId)?.shortName ?? utilityId;
+  const utilityName = utilityId
+    ? (getUtility(utilityId)?.shortName ?? utilityId)
+    : "Philippines";
   const label = `Fit ${utilityName} in view`;
   return (
     <button
@@ -559,10 +572,15 @@ function FitUtilityButton({
       disabled={!map || !isLoaded}
       onClick={() => {
         if (!map || !isLoaded) return;
-        map.fitBounds(boundsForUtility(utilityId, areaBounds), {
-          padding: 24,
-          duration: 600,
-        });
+        map.fitBounds(
+          utilityId
+            ? boundsForUtility(utilityId, areaBounds)
+            : PHILIPPINES_BOUNDS,
+          {
+            padding: 24,
+            duration: 600,
+          },
+        );
       }}
       className="absolute right-2 top-2 z-10 flex size-8 cursor-pointer items-center justify-center rounded-none border border-[var(--input)] bg-background shadow-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-accent/40 [&_svg]:size-4"
     >
@@ -590,7 +608,7 @@ export default function AnalyticsMap({
   view,
   onViewChange,
   updating,
-  utilityId = "beneco",
+  utilityId,
 }: {
   data: OutageAnalytics;
   view: AnalyticsView;
@@ -602,7 +620,8 @@ export default function AnalyticsMap({
   const [selected, setSelected] = useState<Pick | null>(null);
   const { data: geo } = useUtilityGeo(utilityId);
   const utilityBounds = useMemo(
-    () => boundsForUtility(utilityId, geo?.bounds),
+    () =>
+      utilityId ? boundsForUtility(utilityId, geo?.bounds) : PHILIPPINES_BOUNDS,
     [utilityId, geo?.bounds],
   );
   const breaks = useMemo(

@@ -60,7 +60,7 @@ export default function UtilityDialog({
           <DialogTitle>Choose utility</DialogTitle>
           <DialogDescription>
             Pick an electric cooperative or distribution utility to view its
-            outages.
+            outages, or view all utilities nationwide.
           </DialogDescription>
         </DialogHeader>
 
@@ -85,6 +85,28 @@ export default function UtilityDialog({
             className="h-11 w-full rounded-lg border bg-background pl-9 pr-3 text-base outline-none transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
+
+        <button
+          type="button"
+          onClick={() => choose("")}
+          className="flex min-h-11 w-full shrink-0 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium">All utilities</span>
+            <span className="truncate text-xs text-muted-foreground">
+              Nationwide outages
+            </span>
+          </span>
+          {(activeId === "" || !activeId) && (
+            <>
+              <Check
+                aria-hidden="true"
+                className="size-4 shrink-0 text-foreground"
+              />
+              <span className="sr-only"> (current scope)</span>
+            </>
+          )}
+        </button>
 
         {matches.length === 0 ? (
           <output

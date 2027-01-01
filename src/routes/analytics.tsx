@@ -71,7 +71,7 @@ function AnalyticsPage() {
   const window = w ?? DEFAULT_WINDOW;
   const view: AnalyticsView = v ?? "barangay";
   const navigate = useNavigate({ from: Route.fullPath });
-  const utilityName = getUtility(u)?.shortName ?? "BENECO";
+  const utilityName = getUtility(u)?.shortName;
 
   const analytics = useQuery({
     queryKey: ["analytics", window, u],
@@ -110,9 +110,19 @@ function AnalyticsPage() {
               Outage analytics
             </h1>
             <p className="text-(--sea-ink-soft)">
-              Where and when power went out, counted from the notices{" "}
-              {utilityName} posts. Beacon is not run by {utilityName}, and these
-              figures are not official.
+              {utilityName ? (
+                <>
+                  Where and when power went out, counted from the notices{" "}
+                  {utilityName} posts. Beacon is not run by {utilityName}, and
+                  these figures are not official.
+                </>
+              ) : (
+                <>
+                  Where and when power went out, counted from notices posted by
+                  all tracked utilities. Beacon is not run by any utility, and
+                  these figures are not official.
+                </>
+              )}
             </p>
           </div>
           <fieldset className="flex rounded-none border border-(--line) bg-(--surface-strong) p-0.5">
@@ -170,14 +180,20 @@ function AnalyticsPage() {
               view={view}
               onViewChange={setView}
               updating={analytics.isFetching}
-              utilityId={u}
+              utilityId={u || undefined}
             />
             <div className="grid gap-6 lg:grid-cols-2">
               <DailyOutages data={data} />
               <DailyHours data={data} />
               <HourOfDay data={data} />
-              <TopCauses data={data} utilityName={utilityName} />
-              <TopFeeders data={data} utilityName={utilityName} />
+              <TopCauses
+                data={data}
+                utilityName={utilityName ?? "each utility"}
+              />
+              <TopFeeders
+                data={data}
+                utilityName={utilityName ?? "each utility"}
+              />
             </div>
             <WorstHit data={data} names={barangays.data} />
             <p className="max-w-[65ch] text-sm text-(--sea-ink-soft)">

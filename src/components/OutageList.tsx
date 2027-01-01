@@ -78,9 +78,14 @@ type View = "all" | "unscheduled" | "scheduled";
 
 function toRow(outage: Outage): OutageRow {
   const scheduled = outage.kind === "scheduled";
+  const utilityId = outage.utilityId ?? "";
   return {
-    id: `${scheduled ? "s" : "u"}-${outage.id}`,
+    id: `${utilityId}:${scheduled ? "s" : "u"}-${outage.id}`,
     outageId: outage.id,
+    utilityId,
+    utilityName: utilityId
+      ? (getUtility(utilityId)?.shortName ?? utilityId)
+      : "",
     scheduled,
     type: scheduled ? "Scheduled" : "Unscheduled",
     feeder: outage.feeder,
@@ -97,6 +102,8 @@ function toRow(outage: Outage): OutageRow {
 interface OutageRow {
   id: string;
   outageId: number;
+  utilityId: string;
+  utilityName: string;
   scheduled: boolean;
   type: "Unscheduled" | "Scheduled";
   feeder: string;
@@ -115,7 +122,11 @@ function outageMapSearch(row: OutageRow) {
     outageId: row.outageId,
     scheduled: row.scheduled,
   };
-  return { v: JSON.stringify([node]), scope: undefined };
+  return {
+    v: JSON.stringify([node]),
+    scope: undefined,
+    ...(row.utilityId ? { u: row.utilityId } : {}),
+  };
 }
 
 function applyStatusFilter(api: GridApi, nextStatus: string) {
@@ -205,8 +216,22 @@ function dateColumn(
   };
 }
 
-function buildColDefs(showFeeder: boolean): ColDef<OutageRow>[] {
+function buildColDefs(
+  showFeeder: boolean,
+  showUtility: boolean,
+): ColDef<OutageRow>[] {
   const columns: ColDef<OutageRow>[] = [
+    ...(showUtility
+      ? [
+          {
+            field: "utilityName",
+            headerName: "Utility",
+            width: 110,
+            filter: true,
+            filterParams: { buttons: ["reset"] },
+          } satisfies ColDef<OutageRow>,
+        ]
+      : []),
     {
       field: "type",
       headerName: "Type",
@@ -287,7 +312,7 @@ export default function OutageList() {
   const { from, to, range, u } = useSearch({ from: "__root__" });
   const utility = getUtility(u);
   const capabilities = utility?.capabilities;
-  const utilityName = utility?.shortName ?? "BENECO";
+  const utilityName = utility?.shortName;
   const unscheduledEnabled = capabilities?.unscheduled !== false;
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -309,8 +334,12 @@ export default function OutageList() {
   }, [data]);
 
   const columnDefs = useMemo(
-    () => buildColDefs(rows.some((r) => r.feeder.trim() !== "")),
-    [rows],
+    () =>
+      buildColDefs(
+        rows.some((r) => r.feeder.trim() !== ""),
+        !u,
+      ),
+    [rows, u],
   );
 
   const statusOptions = useMemo(
@@ -350,6 +379,7 @@ export default function OutageList() {
       if (status !== "all" && r.status !== status) return false;
       if (tokens.length === 0) return true;
       const hay = [
+        r.utilityName,
         r.type,
         r.feeder,
         r.area,
@@ -427,7 +457,8 @@ export default function OutageList() {
             Outages
           </h1>
           <p className="text-sm text-[var(--sea-ink-soft)]">
-            Power interruptions reported by {utilityName}.
+            Power interruptions reported by{" "}
+            {utilityName ?? "all tracked utilities"}.
           </p>
         </div>
       </section>
@@ -495,7 +526,7 @@ export default function OutageList() {
                   </div>
                 ) : (
                   <div className="page-wrap px-4">
-                    <MobileOutageCards rows={mobileRows} />
+                    <MobileOutageCards rows={mobileRows} showUtility={!u} />
                   </div>
                 )
               ) : (
@@ -533,13 +564,22 @@ export default function OutageList() {
   );
 }
 
-function MobileOutageCards({ rows }: { rows: OutageRow[] }) {
+function MobileOutageCards({
+  rows,
+  showUtility,
+}: {
+  rows: OutageRow[];
+  showUtility: boolean;
+}) {
   return (
     <ul className="flex flex-col divide-y divide-[var(--line)] rounded-none border border-[var(--line)] bg-[var(--surface-strong)]">
       {rows.map((row) => (
         <li key={row.id} className="flex flex-col gap-2 px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
+              {showUtility && row.utilityName && (
+                <Badge variant="outline">{row.utilityName}</Badge>
+              )}
               <TypeCell value={row.type} />
               <Badge variant="secondary" className={statusTone(row.status)}>
                 {STATUS_LABEL[row.status]}

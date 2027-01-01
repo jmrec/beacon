@@ -41,15 +41,15 @@ const areaLink = (barangay: MappedBarangay) =>
 function FeedersPage() {
   const { u } = useSearch({ from: "__root__" });
   const utility = getUtility(u);
-  if (utility && !utility.capabilities.feeders) {
-    return <FeedersUnavailable shortName={utility.shortName} />;
+  if (!utility || !utility.capabilities.feeders) {
+    return <FeedersUnavailable shortName={utility?.shortName} />;
   }
   return (
     <FeedersDirectory u={u} utilityName={utility?.shortName ?? "BENECO"} />
   );
 }
 
-function FeedersUnavailable({ shortName }: { shortName: string }) {
+function FeedersUnavailable({ shortName }: { shortName?: string }) {
   return (
     <main id="main-content">
       <section className="border-b border-[var(--line)] bg-[var(--surface)]">
@@ -65,8 +65,9 @@ function FeedersUnavailable({ shortName }: { shortName: string }) {
         <div className="flex max-w-3xl flex-col gap-8">
           <section className="flex flex-col items-start gap-4 rounded-none border border-(--line) bg-(--surface-strong) p-5 sm:p-6">
             <p className="max-w-[60ch] text-(--sea-ink)">
-              {shortName} does not publish a feeder-to-barangay directory, so
-              feeder views are not available for {shortName}.
+              {shortName
+                ? `${shortName} does not publish a feeder-to-barangay directory, so feeder views are not available for ${shortName}.`
+                : "No tracked utility publishes a feeder-to-barangay directory, so feeder views are not available."}
             </p>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               <Link

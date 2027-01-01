@@ -7,6 +7,7 @@ import { rangeLabel } from "#/components/date-range-display.ts";
 import { BROWNOUTBA_HOME_URL } from "#/components/source-attribution.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { rememberUtility } from "#/components/utility-preference.ts";
 import { getUtilitiesOverview } from "#/outages/outage.functions.ts";
 import type { RangeSearch } from "#/outages/outage-range.ts";
 import type {
@@ -307,6 +308,7 @@ function UtilityCard({
         <Link
           to="/outages"
           search={{ u: item.id, ...rangeSearch, scope: undefined }}
+          onClick={() => rememberUtility(item.id)}
           aria-label={`${item.shortName} outages`}
           className="inline-flex min-h-9 items-center rounded-none px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
         >
@@ -315,6 +317,7 @@ function UtilityCard({
         <Link
           to="/uptime"
           search={{ u: item.id, scope: undefined }}
+          onClick={() => rememberUtility(item.id)}
           aria-label={`${item.shortName} uptime`}
           className="inline-flex min-h-9 items-center rounded-none px-2 text-(--lagoon-deep) no-underline transition hover:bg-(--line) hover:text-[var(--ed-red)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-[var(--ed-red-ink)]"
         >

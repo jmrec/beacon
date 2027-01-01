@@ -84,7 +84,7 @@ function HomeSection({
   utilityId,
 }: {
   window: UptimeWindow;
-  utilityId: string;
+  utilityId?: string;
 }) {
   const hydrated = useHydrated();
   const home = useHomeArea();
@@ -178,7 +178,7 @@ function HomeStatus({
 }: {
   home: HomeArea;
   window: UptimeWindow;
-  selectedUtilityId: string;
+  selectedUtilityId?: string;
 }) {
   const utilityIds = useMemo(() => areaUtilityIds(home), [home]);
   const overlayResults = useQueries({
@@ -540,14 +540,19 @@ function ReliabilitySection({
   utilityId,
 }: {
   window: UptimeWindow;
-  utilityId: string;
+  utilityId?: string;
 }) {
   const text = WINDOW_TEXT[window as "24h" | "7d"];
-  const capabilities = getUtility(utilityId)?.capabilities;
-  const feedersEnabled = capabilities?.feeders !== false;
+  const capabilities = utilityId
+    ? getUtility(utilityId)?.capabilities
+    : undefined;
+  const feedersEnabled = capabilities?.feeders === true;
   const report = useQuery({
-    queryKey: ["uptime", window, utilityId],
-    queryFn: () => getUptime({ data: { window, utilityId } }),
+    queryKey: ["uptime", window, utilityId ?? "all"],
+    queryFn: () =>
+      getUptime({
+        data: { window, ...(utilityId ? { utilityId } : {}) },
+      }),
     enabled: feedersEnabled,
   });
   const ranked = report.data ? leastReliable(report.data.feeders) : [];

@@ -20,8 +20,9 @@ export default function Footer() {
   const scope = useSearch({ from: "__root__", select: (s) => s.scope });
   const pathname = useLocation({ select: (l) => l.pathname });
   const isMap = pathname === "/map";
-  const isNational = scope === "national" || pathname === "/utilities";
   const utility = getUtility(utilityId);
+  const isNational =
+    !utility || scope === "national" || pathname === "/utilities";
   const shortName = utility?.shortName ?? "BENECO";
   const isBrownoutba = isBrownoutbaUtility(utility);
 

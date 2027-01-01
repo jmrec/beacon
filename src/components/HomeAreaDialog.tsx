@@ -4,7 +4,6 @@ import { Building2, Landmark, Loader2, Locate, MapPin } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AreaSearchResult } from "#/outages/area-search.ts";
 import { searchAreas } from "#/outages/outage.functions.ts";
-import { DEFAULT_UTILITY_ID } from "#/outages/utilities.ts";
 import { env } from "../env.ts";
 import { areaContextLabel, areaKindLabel } from "./area-result-label.ts";
 import type { HomeArea } from "./home-area.ts";
@@ -171,7 +170,7 @@ export default function HomeAreaDialog({
           try {
             const resolution = await locateAreaFromPmtiles(coords, {
               pmtilesUrl: env.VITE_BOUNDARY_PMTILES_URL,
-              currentUtilityId: u ?? DEFAULT_UTILITY_ID,
+              currentUtilityId: u || "",
               signal: controller.signal,
             });
             if (request !== locateRequest.current) return;

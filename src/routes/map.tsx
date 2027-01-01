@@ -22,6 +22,7 @@ import {
 import OutageMap, { type FitArea } from "../components/OutageMap";
 import { settings } from "../components/settings.ts";
 import type { SheetNode } from "../components/sheet.ts";
+import { rememberUtility } from "../components/utility-preference.ts";
 import {
   getOutageFeed,
   getOutageOverlay,
@@ -72,7 +73,7 @@ function MapPage() {
   const search = Route.useSearch();
   const { from, to, range, u } = useSearch({ from: "__root__" });
   const navigate = useNavigate({ from: Route.fullPath });
-  const isNational = search.scope === "national";
+  const isNational = search.scope === "national" || !u;
 
   const nodes = useMemo<SheetNode[]>(() => parseNodes(search.v), [search.v]);
 
@@ -179,7 +180,7 @@ function MapPage() {
     });
   }, [navigate]);
 
-  const onSelectUtility = useCallback(
+  const navigateToUtility = useCallback(
     (utilityId: string) => {
       void navigate({
         to: "/map",
@@ -193,6 +194,14 @@ function MapPage() {
       });
     },
     [navigate],
+  );
+
+  const onSelectUtility = useCallback(
+    (utilityId: string) => {
+      rememberUtility(utilityId);
+      navigateToUtility(utilityId);
+    },
+    [navigateToUtility],
   );
 
   useEffect(() => {
@@ -216,12 +225,13 @@ function MapPage() {
           fitArea={fitArea}
           loading={isNational ? nationalOverview.isPending : !data}
           feeder={search.f ?? null}
-          scope={search.scope}
+          scope={isNational ? "national" : undefined}
           nationalOverview={nationalOverview.data}
           nationalError={isNational && nationalOverview.isError}
           onRetryNational={() => void nationalOverview.refetch()}
           onScopeChange={onScopeChange}
           onSelectUtility={onSelectUtility}
+          onLocatedUtility={navigateToUtility}
           onClearSelection={onClearSelection}
           onFeederChange={(f) =>
             void navigate({

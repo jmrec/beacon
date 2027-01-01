@@ -50,6 +50,11 @@ import {
   SheetTrigger,
 } from "./ui/sheet";
 import { nextUtilitySearch } from "./utility-picker.ts";
+import {
+  ALL_UTILITIES_LABEL,
+  rememberAllUtilities,
+  rememberUtility,
+} from "./utility-preference.ts";
 
 const NAV = [
   ...START_PAGES.slice(0, 4),
@@ -65,7 +70,7 @@ export default function Header() {
   const utility = getUtility(u);
   const utilities = listActiveUtilities();
   const nav =
-    utility?.capabilities.feeders === false
+    !utility || utility.capabilities.feeders === false
       ? NAV.filter((item) => item.to !== "/feeders")
       : NAV;
   const pathname = useLocation({ select: (l) => l.pathname });
@@ -206,6 +211,8 @@ function useUtilityNavigator() {
   const { u, scope } = useSearch({ from: "__root__" });
   const navigate = useNavigate();
   const choose = (next: string) => {
+    if (next === "") rememberAllUtilities();
+    else rememberUtility(next);
     if (next !== u || scope === "national") {
       void navigate({
         to: ".",
@@ -229,7 +236,7 @@ function MobileMenu({
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const { u, choose } = useUtilityNavigator();
   const active = utilities.find((utility) => utility.id === u);
-  const utilityLabel = active?.shortName ?? u;
+  const utilityLabel = active?.shortName ?? (u || ALL_UTILITIES_LABEL);
 
   return (
     <>
@@ -358,10 +365,10 @@ function UtilitySelect({ utilities }: { utilities: readonly UtilityConfig[] }) {
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`Utility: ${active?.shortName ?? u}`}
+          aria-label={`Utility: ${active?.shortName ?? (u || ALL_UTILITIES_LABEL)}`}
           className="inline-flex h-8 w-full cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-none border border-[var(--input)] bg-background px-2 text-xs font-medium text-foreground shadow-none outline-none transition focus-visible:ring-2 focus-visible:ring-ring xl:w-auto xl:justify-normal"
         >
-          <span>{active?.shortName ?? u}</span>
+          <span>{active?.shortName ?? (u || ALL_UTILITIES_LABEL)}</span>
           <ChevronDown
             aria-hidden="true"
             className={cn(
@@ -383,6 +390,31 @@ function UtilitySelect({ utilities }: { utilities: readonly UtilityConfig[] }) {
           />
           <CommandList label="Utilities" className="max-h-60 touch-pan-y">
             <CommandEmpty>No matching utility</CommandEmpty>
+            <CommandGroup>
+              <CommandItem
+                value="All utilities nationwide"
+                onSelect={() => select("")}
+                className="text-xs"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-xs font-semibold">
+                    {ALL_UTILITIES_LABEL}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    Nationwide outages
+                  </span>
+                </span>
+                {!u && (
+                  <>
+                    <Check
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-foreground"
+                    />
+                    <span className="sr-only"> (current scope)</span>
+                  </>
+                )}
+              </CommandItem>
+            </CommandGroup>
             <CommandGroup>
               {utilities.map((utility) => {
                 const selected = utility.id === u;

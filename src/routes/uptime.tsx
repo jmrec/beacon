@@ -9,7 +9,11 @@ import { MapPin, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { provinceNameFor } from "#/components/benguet-map.ts";
-import { isAreaForUtility, useHomeArea } from "#/components/home-area.ts";
+import {
+  isAreaForUtility,
+  servingUtilityIds,
+  useHomeArea,
+} from "#/components/home-area.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
 import UptimeStrip from "#/components/UptimeStrip.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
@@ -95,7 +99,7 @@ function UptimePage() {
   const window = w ?? DEFAULT_WINDOW;
   const navigate = useNavigate({ from: Route.fullPath });
   const utility = getUtility(u);
-  const utilityName = utility?.shortName ?? "BENECO";
+  const utilityName = utility?.shortName;
   const { data: geo } = useUtilityGeo(u);
 
   const barangays = useQuery({
@@ -117,7 +121,7 @@ function UptimePage() {
   });
 
   const home = useHomeArea();
-  const homeArea = home && isAreaForUtility(home, u) ? home : null;
+  const homeArea = home && (!u || isAreaForUtility(home, u)) ? home : null;
   const homeBarangay =
     homeArea && areaLevelOf(homeArea.pcode) === "barangay" ? homeArea : null;
   useEffect(() => {
@@ -154,8 +158,9 @@ function UptimePage() {
               Power history
             </h1>
             <p className="max-w-[60ch] text-(--sea-ink-soft)">
-              How often a barangay lost power, from the outage notices{" "}
-              {utilityName} posts.
+              {utilityName
+                ? `How often a barangay lost power, from outage notices ${utilityName} posts.`
+                : "How often a barangay lost power, from outage notices posted by all tracked utilities."}
             </p>
           </div>
         </div>
@@ -217,6 +222,7 @@ function UptimePage() {
               window={window}
               onWindowChange={setWindow}
               updating={history.isFetching}
+              utilityId={u || undefined}
               utilityName={utilityName}
               capabilities={utility?.capabilities}
               provinceNames={geo?.provinceNames}
@@ -241,7 +247,7 @@ function BarangaySearch({
   hasSelection: boolean;
   onSelect: (barangay: UptimeBarangay) => void;
   suggest?: string;
-  utilityName: string;
+  utilityName?: string;
 }) {
   const id = useId();
   const listRef = useRef<HTMLUListElement>(null);
@@ -308,7 +314,9 @@ function BarangaySearch({
         <div aria-live="polite">
           {matches.length === 0 ? (
             <p className="px-1 py-2 text-sm text-(--sea-ink-soft)">
-              {`No barangay in ${utilityName}'s service area matches "${query.trim()}".`}
+              {utilityName
+                ? `No barangay in ${utilityName}'s service area matches "${query.trim()}".`
+                : `No tracked utility service area has a barangay matching "${query.trim()}".`}
             </p>
           ) : (
             <ul
@@ -383,6 +391,7 @@ function BarangayHistory({
   window,
   onWindowChange,
   updating,
+  utilityId,
   utilityName,
   capabilities,
   provinceNames,
@@ -391,11 +400,13 @@ function BarangayHistory({
   window: UptimeWindow;
   onWindowChange: (next: UptimeWindow) => void;
   updating: boolean;
-  utilityName: string;
+  utilityId?: string;
+  utilityName?: string;
   capabilities?: UtilityCapabilities;
   provinceNames?: Record<string, string>;
 }) {
   const { barangay } = report;
+  const mapUtilityId = utilityId ?? servingUtilityIds(barangay.pcode ?? "")[0];
   const span = WINDOWS.find((x) => x.value === window)?.span ?? "";
   const first = report.bars[0]?.start;
   const startedLate =
@@ -432,7 +443,10 @@ function BarangayHistory({
         {barangay.pcode && (
           <Link
             to="/map"
-            search={{ v: mapLink(barangay, provinceNames) }}
+            search={{
+              v: mapLink(barangay, provinceNames),
+              ...(mapUtilityId ? { u: mapUtilityId } : {}),
+            }}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-[var(--ed-red)] hover:underline dark:hover:text-[var(--ed-red-ink)]"
           >
             <MapPin aria-hidden="true" className="size-4" />
@@ -498,7 +512,9 @@ function BarangayHistory({
 
       <div className="flex max-w-[65ch] flex-col gap-1.5 text-sm text-(--sea-ink-soft)">
         <p>
-          An outage counts when {utilityName}'s notice names {barangay.name}.
+          {utilityName
+            ? `An outage counts when ${utilityName}'s notice names ${barangay.name}.`
+            : `An outage counts when a utility's notice names ${barangay.name}.`}{" "}
           Notices on its feeders that don't say clearly which areas were hit
           show as possible outages and are left out of the percentage. Notices
           that name only other places aren't shown.
@@ -512,8 +528,12 @@ function BarangayHistory({
         )}
       </div>
 
-      <Notices notices={report.notices} />
-      <ComingUp planned={report.planned} utilityName={utilityName} />
+      <Notices notices={report.notices} showUtility={!utilityName} />
+      <ComingUp
+        planned={report.planned}
+        utilityName={utilityName}
+        showUtility={!utilityName}
+      />
     </section>
   );
 }
@@ -570,7 +590,13 @@ function noticeWhen(notice: BarangayNotice): string {
   return `${start} – ${dateTime.format(notice.endsAt)}`;
 }
 
-function Notices({ notices }: { notices: BarangayNotice[] }) {
+function Notices({
+  notices,
+  showUtility,
+}: {
+  notices: BarangayNotice[];
+  showUtility: boolean;
+}) {
   if (notices.length === 0) return null;
   return (
     <div className="flex flex-col gap-3 pt-2">
@@ -580,7 +606,7 @@ function Notices({ notices }: { notices: BarangayNotice[] }) {
       <ul className="flex flex-col divide-y divide-(--line) border-y border-(--line)">
         {notices.map((n) => (
           <li
-            key={`${n.kind}:${n.id}`}
+            key={`${n.utilityId ?? ""}:${n.kind}:${n.id}`}
             className="flex flex-col gap-1.5 py-3 text-sm"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -591,6 +617,9 @@ function Notices({ notices }: { notices: BarangayNotice[] }) {
             </div>
             <p className="text-(--sea-ink)">{n.area}</p>
             <p className="text-(--sea-ink-soft)">
+              {showUtility && n.utilityId
+                ? `${getUtility(n.utilityId)?.shortName ?? n.utilityId} · `
+                : ""}
               {n.feeder ? feederLabel(n.feeder) : n.feederRaw}
               {n.kind === "scheduled" ? " · planned" : ""}
               {n.reason ? ` · ${n.reason}` : ""}
@@ -636,9 +665,11 @@ const plannedTime = new Intl.DateTimeFormat("en-US", {
 function ComingUp({
   planned,
   utilityName,
+  showUtility,
 }: {
   planned: BarangayPlanned[];
-  utilityName: string;
+  utilityName?: string;
+  showUtility: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3 pt-2">
@@ -647,13 +678,15 @@ function ComingUp({
       </h3>
       {planned.length === 0 ? (
         <p className="text-sm text-(--sea-ink-soft)">
-          {utilityName} hasn't announced any planned outages here.
+          {utilityName
+            ? `${utilityName} hasn't announced any planned outages here.`
+            : "No tracked utility has announced any planned outages here."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
           {planned.map((p) => (
             <li
-              key={p.id}
+              key={`${p.utilityId ?? ""}:${p.id}`}
               className="grid gap-x-4 gap-y-1 rounded-none border border-(--line) bg-(--surface) p-4 sm:grid-cols-[9rem_1fr]"
             >
               <p className="font-semibold tabular-nums text-(--sea-ink)">
@@ -667,6 +700,9 @@ function ComingUp({
                 <ReachTag reach={p.reach} />
                 <p className="text-(--sea-ink)">{p.area}</p>
                 <p className="text-(--sea-ink-soft)">
+                  {showUtility && p.utilityId
+                    ? `${getUtility(p.utilityId)?.shortName ?? p.utilityId} · `
+                    : ""}
                   {p.feeder ? feederLabel(p.feeder) : p.feederRaw}
                   {p.reason ? ` · ${p.reason}` : ""}
                 </p>

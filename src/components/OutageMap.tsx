@@ -2253,7 +2253,7 @@ function BoundaryLayers({
 
 export default function OutageMap({
   resolvedAreas,
-  utilityId = "beneco",
+  utilityId,
   outages,
   nodes,
   onNodesChange,
@@ -2268,6 +2268,7 @@ export default function OutageMap({
   onRetryNational,
   onScopeChange,
   onSelectUtility,
+  onLocatedUtility,
   onClearSelection,
 }: {
   resolvedAreas?: AreaOverlayOutage[];
@@ -2286,7 +2287,10 @@ export default function OutageMap({
   nationalError?: boolean;
   onRetryNational?: () => void;
   onScopeChange?: () => void;
+  /** An explicit choice from the national map; may be persisted by the page. */
   onSelectUtility?: (utilityId: string) => void;
+  /** A utility inferred from the user's location; never persisted as a preference. */
+  onLocatedUtility?: (utilityId: string) => void;
   onClearSelection?: () => void;
 }) {
   const isNational = scope === "national";
@@ -2325,15 +2329,17 @@ export default function OutageMap({
   const [fitUtilityKey, setFitUtilityKey] = useState(0);
   const { data: geo } = useUtilityGeo(utilityId);
   const utilityBounds = useMemo(
-    () => boundsForUtility(utilityId, geo?.bounds),
-    [utilityId, geo?.bounds],
+    () =>
+      isNational
+        ? PHILIPPINES_BOUNDS
+        : boundsForUtility(utilityId ?? "", geo?.bounds),
+    [isNational, utilityId, geo?.bounds],
   );
-  const utility = getUtility(utilityId);
+  const utility = getUtility(utilityId ?? "");
   const capabilities = utility?.capabilities;
-  const feedersEnabled = capabilities?.feeders !== false;
+  const feedersEnabled = capabilities?.feeders === true;
   const unscheduledEnabled = capabilities?.unscheduled !== false;
-  const isBeneco = utility?.sourceType === "beneco-adms";
-  const utilityName = utility?.shortName ?? utilityId;
+  const utilityName = utility?.shortName ?? "All utilities";
   const fitUtilityLabel = `Fit ${utilityName} in view`;
   const legendSummary = useMemo(() => summarizeMapLegend(outages), [outages]);
 
@@ -2599,7 +2605,7 @@ export default function OutageMap({
     saveHomeArea(homeArea);
     if (nextUtilityId && (nextUtilityId !== utilityId || isNational)) {
       skipAutoFitForUtilityRef.current = nextUtilityId;
-      onSelectUtility?.(nextUtilityId);
+      (onLocatedUtility ?? onSelectUtility)?.(nextUtilityId);
     }
   };
 
@@ -2669,7 +2675,7 @@ export default function OutageMap({
           className={showBaseMap ? undefined : "bottom-3"}
         />
         <BoundaryLayers
-          utilityId={utilityId}
+          utilityId={utilityId ?? ""}
           areaBounds={geo?.bounds}
           activeLevel={activeLevel}
           nationalLevel={nationalLevel}
@@ -2691,14 +2697,14 @@ export default function OutageMap({
         <FitToUtility
           bounds={utilityBounds}
           fitKey={fitUtilityKey}
-          utilityId={utilityId}
+          utilityId={utilityId ?? ""}
           hasGeo={geo !== undefined}
           paused={isNational}
           skipAutoFitForUtilityRef={skipAutoFitForUtilityRef}
         />
         <LocateResolver
           target={locatedTarget}
-          utilityId={utilityId}
+          utilityId={utilityId ?? ""}
           cityNames={geo?.cityNames}
           provinceNames={geo?.provinceNames}
           onResolved={handleLocatedResolved}
@@ -2861,26 +2867,28 @@ export default function OutageMap({
             </Tooltip>
           )}
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <MapButton
-                pressed={isNational}
-                aria-label={
-                  isNational
-                    ? `Return to ${utilityName}`
-                    : "Show all Philippines utilities"
-                }
-                onClick={() => onScopeChange?.()}
-              >
-                <Globe />
-              </MapButton>
-            </TooltipTrigger>
-            <TooltipContent side="left">
-              {isNational
-                ? `Return to ${utilityName}`
-                : "Show all Philippines utilities"}
-            </TooltipContent>
-          </Tooltip>
+          {utility && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <MapButton
+                  pressed={isNational}
+                  aria-label={
+                    isNational
+                      ? `Return to ${utilityName}`
+                      : "Show all Philippines utilities"
+                  }
+                  onClick={() => onScopeChange?.()}
+                >
+                  <Globe />
+                </MapButton>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {isNational
+                  ? `Return to ${utilityName}`
+                  : "Show all Philippines utilities"}
+              </TooltipContent>
+            </Tooltip>
+          )}
 
           <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <DropdownMenuTrigger asChild>
@@ -3053,18 +3061,20 @@ export default function OutageMap({
             <Scan />
           </MapButton>
         )}
-        <MapButton
-          pressed={isNational}
-          aria-label={
-            isNational
-              ? `Return to ${utilityName}`
-              : "Show all Philippines utilities"
-          }
-          onClick={() => onScopeChange?.()}
-          className={MAP_BUTTON_FRAME}
-        >
-          <Globe />
-        </MapButton>
+        {utility && (
+          <MapButton
+            pressed={isNational}
+            aria-label={
+              isNational
+                ? `Return to ${utilityName}`
+                : "Show all Philippines utilities"
+            }
+            onClick={() => onScopeChange?.()}
+            className={MAP_BUTTON_FRAME}
+          >
+            <Globe />
+          </MapButton>
+        )}
         {feedersEnabled && !isNational && (
           <MapButton
             pressed={feedersOpen || shownFeeder !== null}
@@ -3163,7 +3173,7 @@ export default function OutageMap({
                     )}
                   </div>
                 )}
-                {isBeneco && (
+                {feedersEnabled && (
                   <>
                     <Separator />
                     <p>Solid = Whole area</p>

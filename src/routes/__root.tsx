@@ -11,9 +11,9 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
+import UtilityGate from "../components/UtilityGate";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
-import { periodSearchSchema } from "../outages/outage-period";
-import { DEFAULT_UTILITY_ID } from "../outages/utilities";
+import { NO_UTILITY_ID, periodSearchSchema } from "../outages/outage-period";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {
@@ -27,7 +27,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   search: {
     middlewares: [
       retainSearchParams(["from", "to", "range", "u", "scope"]),
-      stripSearchParams({ u: DEFAULT_UTILITY_ID }),
+      stripSearchParams({ u: NO_UTILITY_ID }),
     ],
   },
   head: () => ({
@@ -102,8 +102,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           Skip to main content
         </a>
         <Header />
-        {children}
-        <Footer />
+        <UtilityGate>
+          {children}
+          <Footer />
+        </UtilityGate>
         <TanStackDevtools
           config={{
             position: "bottom-right",

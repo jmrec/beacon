@@ -54,10 +54,17 @@ export function feederCoverage(
     );
 }
 
-export function useMappedBarangays(utilityId?: string) {
-  return useQuery({
-    queryKey: ["uptime-barangays", utilityId],
-    queryFn: () => listUptimeBarangays({ data: { utilityId } }),
+export function mappedBarangaysQueryOptions(utilityId?: string) {
+  const selected = utilityId || undefined;
+  return {
+    queryKey: ["uptime-barangays", selected] as const,
+    queryFn: async () =>
+      selected ? listUptimeBarangays({ data: { utilityId: selected } }) : [],
+    enabled: Boolean(selected),
     staleTime: 60 * 60 * 1000,
-  });
+  };
+}
+
+export function useMappedBarangays(utilityId?: string) {
+  return useQuery(mappedBarangaysQueryOptions(utilityId));
 }
