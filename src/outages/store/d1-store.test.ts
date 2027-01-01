@@ -124,6 +124,15 @@ describe("D1OutageStore", () => {
     ]);
   });
 
+  it("falls back to legacy coverage metadata only for BENECO", async () => {
+    const legacy = at("2026-11-20T00:00:00Z");
+    fake.sqlite
+      .prepare("INSERT INTO meta (key, value) VALUES (?, ?)")
+      .run("coverage_start", legacy.toISOString());
+    expect(await store.loadCoverageStart("beneco")).toEqual(legacy);
+    expect(await store.loadCoverageStart("aleco")).toBeNull();
+  });
+
   it("skips DELETE/INSERT writes when pairs are unchanged", async () => {
     const pairs = [pair(1)];
     const first = { pairs, refreshedAt: at("2026-11-28T00:00:00Z") };
