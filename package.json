@@ -24,6 +24,7 @@
     "c4:preview": "likec4 preview docs/architecture",
     "c4:check": "node .agents/hooks/likec4-docs/hook.mjs --all",
     "agents:sync": "tsx scripts/sync-agents.ts",
+    "docs:check": "tsx scripts/check-agent-docs.ts",
     "sync:bettergov": "tsx scripts/sync-bettergov.ts",
     "geo:slice": "tsx scripts/slice-geo-bundle.ts",
     "areas:seed": "tsx scripts/seed-area-catalog.ts",

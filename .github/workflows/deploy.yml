@@ -24,6 +24,7 @@ jobs:
       - run: pnpm exec tsc --noEmit
       - run: pnpm biome check
       - run: pnpm agents:sync --check
+      - run: pnpm docs:check
       - run: pnpm test
       - run: pnpm c4:validate
       - run: pnpm build
