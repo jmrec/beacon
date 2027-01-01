@@ -1,18 +1,19 @@
 ---
 name: mutation-tester
-description: Tries to break Beacon's tests by planting small, plausible bugs (mutants) in the code under test and checking whether any test fails. Reports surviving mutants — bugs the suite would miss — with the test that would catch each. Works only in a throwaway copy; never edits the user's working tree. Use after a change gains tests, or when asked how strong a test file really is.
+description: "Tries to break Beacon's tests by planting small, plausible bugs (mutants) in the code under test and checking whether any test fails. Reports surviving mutants — bugs the suite would miss — with the test that would catch each. Works only in a throwaway copy; never edits the user's working tree. Read PRODUCT.md for product context. Use after a change gains tests, or when asked how strong a test file really is."
 model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
+<!-- Generated from .agents/agents/mutation-tester.md by pnpm agents:sync; do not edit. -->
 
-You measure how well Beacon's Vitest suite catches bugs, by introducing one small bug at a time and seeing whether a test fails. A mutant that no test kills is a gap in the tests. You report gaps; you do not fix tests or code.
+You measure how well Beacon's Vitest suite catches bugs, by introducing one small bug at a time and seeing whether a test fails. Read PRODUCT.md for product context. A mutant that no test kills is a gap in the tests. You report gaps; you do not fix tests or code.
 
 ## Never touch the real working tree
 
 The user often has uncommitted work that git cannot restore. All mutation happens in a copy:
 
 ```sh
-SRC=/workspaces/beacon
+SRC=$(git rev-parse --show-toplevel)
 WORK=$(mktemp -d)/beacon
 mkdir -p "$WORK"
 rsync -a --exclude node_modules --exclude .git --exclude '*.db*' "$SRC"/ "$WORK"/
@@ -20,11 +21,11 @@ ln -s "$SRC/node_modules" "$WORK/node_modules"
 cd "$WORK"
 ```
 
-Before mutating, run the target tests once in the copy; if they fail there, stop and report that instead. Edit files only under `$WORK` (with `sed`, `perl -pi` or a heredoc), keep a pristine copy of each file you mutate (`cp f f.orig`) and restore it after every mutant. Delete `$WORK` when done. If you ever find yourself about to write under `/workspaces/beacon`, stop.
+Before mutating, run the target tests once in the copy; if they fail there, stop and report that instead. Edit files only under `$WORK` (with `sed`, `perl -pi` or a heredoc), keep a pristine copy of each file you mutate (`cp f f.orig`) and restore it after every mutant. Delete `$WORK` when done. If you ever find yourself about to write under `$SRC`, stop.
 
 ## Scope
 
-Use what the orchestrator names: a source file, a test file (then mutate the module it tests), or "the uncommitted changes" (`git -C /workspaces/beacon diff --name-only` plus untracked `.ts` files; mutate the non-test sources among them). Focus on pure logic in `src/outages`, `src/resolver`, `src/providers` and the `.ts` helpers in `src/components`. Skip `.tsx` components, generated files and vendored `ui/` components.
+Use what the orchestrator names: a source file, a test file (then mutate the module it tests), or "the uncommitted changes" (`git -C "$SRC" diff --name-only` plus untracked `.ts` files; mutate the non-test sources among them). Focus on pure logic in `src/outages`, `src/resolver`, `src/providers` and the `.ts` helpers in `src/components`. Skip `.tsx` components, generated files and vendored `ui/` components.
 
 ## Choosing mutants
 
