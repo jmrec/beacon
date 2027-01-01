@@ -41,8 +41,18 @@ removed; it shipped as the 132 active brownoutba utilities. The SRS in
   selected by the utility's `sourceType` (`AdvisoryClient` for `beneco-adms`,
   `BrownoutbaClient` for `brownoutba`).
 - brownoutba utilities read the shared `https://brownoutba.com/` page (not
-  `/advisories`): a module-level single-flight + 2-minute TTL HTML cache with
-  conditional revalidation, 15 s timeout and 5 MB cap.
+  `/advisories`): within a poll run all brownoutba utilities share one
+  run-scoped promise per URL. That run attempt wraps the module-level
+  single-flight + 2-minute TTL HTML cache, so within the TTL a run can make
+  zero real requests, a stale cached entry triggers conditional revalidation
+  with `304` reuse, and at most one real request is made per run per URL
+  (including when the run outlasts the TTL). A failure is shared in that run
+  (each utility records a gap) and retried next run. Direct client calls retain
+  the module-level 2-minute TTL HTML cache with conditional revalidation, 15 s
+  timeout and 5 MB cap. Each real request logs one line; a run that polls at
+  least one brownoutba utility after schedule filtering logs one total parse
+  time after polling (a failed-fetch run logs `total_ms=0`; runs with no
+  brownoutba utility polled log none).
 - Area text is read by the code matcher first (gazetteer: tile barangays,
   BENECO's pairs, `aliases.json`). Only names it cannot read go to the LLM,
   whose answer is checked in code. With no reading at all, feeder-backed
@@ -66,7 +76,12 @@ removed; it shipped as the 132 active brownoutba utilities. The SRS in
 | `api.beneco.com.ph/wballoutages.php?period=&_t=` | Unscheduled: `id`, `feeder`, `timeoff`, `timerestored`, `status`, `duration`, `cause`, free-text `area` | Live. `period` is `today`, `this_week`, or `last_week`; `_t` busts caches. Times are local (PHT) |
 | `api.beneco.com.ph/wbscheduledoutages.php?period=&_t=` | Scheduled: `feeder`, `date`, `timeoff`, `timerestored`, `noofcons`, `cancelled`, `purpose`, free-text `areas` | Live. Text carries `<br />` and HTML entities |
 | `api.beneco.com.ph/cwp/barangay.php` | 267 barangays, comma-separated `feeder` list, 431 pairs | CORS open. Mapped to PMTiles `adm4_pcode` via `src/outages/crosswalk/` |
-| `https://brownoutba.com/` | Nationwide brownoutba.com page: Next.js flight payload with unscheduled/ongoing `outages`, scheduled `utilityAdvisories`, and `meralcoAdvisories` (read only when `providerSlug === "meralco"`); provider matched by slugified name; up to 200 rows per utility with deterministic hash ids; HTML `<section id="provider-<slug>">` card fallback when the payload is absent or lacks the arrays | Shared by the 132 brownoutba utilities (one fetch per cycle). Module-level single-flight + 2-minute TTL cache, 15 s timeout, 5 MB cap, conditional `If-None-Match`/`If-Modified-Since` with `304` reuse, UA `Beacon/1.0 (+https://beacon.jmrecondo.com)`. Feed is `this_week` only; the raw period argument is ignored |
+| `https://brownoutba.com/` | Nationwide brownoutba.com page: Next.js flight payload with unscheduled/ongoing `outages`, scheduled `utilityAdvisories`, and `meralcoAdvisories` (read only when `providerSlug === "meralco"`); provider matched by slugified name; up to 200 rows per utility with deterministic hash ids; HTML `<section id="provider-<slug>">` card fallback when the payload is absent or lacks the arrays | Shared by the 132 brownoutba utilities: one run-scoped promise per URL per poll run wraps the module-level single-flight + 2-minute TTL cache, so within the TTL a run can make zero real requests, a stale entry triggers conditional revalidation with `304` reuse, and at most one real request is made per run per URL (including when the run outlasts the TTL). A failure is shared in the run (each utility records a gap) and retried next run. Direct client calls retain the module-level cache with 15 s timeout, 5 MB cap, conditional `If-None-Match`/`If-Modified-Since` with `304` reuse, and UA `Beacon/1.0 (+https://beacon.jmrecondo.com)`. Each real fetch logs one `[brownoutba] request` line (duration, status, bytes, ETag/Last-Modified presence, failures included); a run that polls at least one brownoutba utility after schedule filtering logs one `[brownoutba] parse total_ms=...` line after polling (failed-fetch runs log 0; no brownoutba utility polled logs none). Feed is `this_week` only; the raw period argument is ignored |
+
+For brownoutba `[brownoutba] request` lines, `bytes` is the decoded UTF-8 body
+length after `response.text()` for successful HTML, 0 for `304` and network
+errors, and for a response rejected before its body is read the `Content-Length`
+header value when it is present and a valid non-negative integer, otherwise 0.
 
 ## Attribution
 
@@ -317,7 +332,14 @@ cause_categories     saved LLM cause category per normalized wording
     `BenecoMappingClient`; periods `this_week` and `last_week` (`today` is a
     subset).
   - `brownoutba`: `BrownoutbaClient`; no mapping; period `["this_week"]`;
-    feederless.
+    feederless. All brownoutba utilities in a run share one run-scoped promise
+    per URL that wraps the module-level TTL cache: within the TTL a run can
+    make zero real requests, a stale entry triggers conditional revalidation
+    with `304` reuse, and at most one real request is made per run per URL
+    (failure shared in the run and retried next run; still one attempt even
+    when the run outlasts the TTL), with one request log per real fetch and one
+    parse total logged after polling when at least one brownoutba utility was
+    polled after schedule filtering.
   - A failing utility records an `advisories` gap with its `utilityId` and the
     other utilities still poll.
 - One poll at a time: the `OutagePoller` `polling` guard skips a run that finds
