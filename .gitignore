@@ -34,3 +34,5 @@ src/providers/beneco/resolved_outage_areas.json
 *.db
 *.db-shm
 *.db-wal
+
+docs/online/
