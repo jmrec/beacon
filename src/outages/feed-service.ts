@@ -1,6 +1,6 @@
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock } from "./adms/types.ts";
-import { advisoryPhase } from "./advisory/downtime.ts";
+import { advisoryPhase, knownEnd } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { type OutageQuery, querySpan } from "./outage-range.ts";
@@ -11,6 +11,9 @@ import { ALL_UTILITIES_ID } from "./utilities.ts";
 
 function statusOf(advisory: Advisory, now: Date): OutageStatus | null {
   if (advisory.state === "withdrawn") return null;
+  if (advisory.state === "unconfirmed") {
+    return { kind: advisory.kind, state: "unconfirmed" };
+  }
   if (advisory.kind === "unscheduled") {
     return {
       kind: "unscheduled",
@@ -32,6 +35,7 @@ function statusOf(advisory: Advisory, now: Date): OutageStatus | null {
 export function toOutage(advisory: Advisory, now: Date): Outage | null {
   const status = statusOf(advisory, now);
   if (!status) return null;
+  const endsAt = knownEnd(advisory);
   return {
     id: advisory.id,
     kind: advisory.kind,
@@ -42,7 +46,7 @@ export function toOutage(advisory: Advisory, now: Date): Outage | null {
     purpose: advisory.reason,
     ...(advisory.utilityId ? { utilityId: advisory.utilityId } : {}),
     startsAt: advisory.startsAt && toIso(advisory.startsAt),
-    endsAt: advisory.endsAt && toIso(advisory.endsAt),
+    endsAt: endsAt && toIso(endsAt),
     ...(advisory.restoredAheadAt
       ? { restoredAheadAt: toIso(advisory.restoredAheadAt) }
       : {}),

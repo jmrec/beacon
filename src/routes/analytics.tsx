@@ -43,7 +43,11 @@ import {
 } from "#/outages/outage.functions.ts";
 import { dateTimeText } from "#/outages/outage-time.ts";
 import { durationLabel, feederLabel } from "#/outages/uptime-format.ts";
-import { getUtility, outageRecordOf } from "#/outages/utilities.ts";
+import {
+  getUtility,
+  outageRecordOf,
+  updatesPausedSince,
+} from "#/outages/utilities.ts";
 
 const DEFAULT_WINDOW: AnalyticsWindow = "30d";
 const WINDOW_LABEL: Record<AnalyticsWindow, string> = {
@@ -175,7 +179,7 @@ function AnalyticsPage() {
             aria-busy={analytics.isFetching}
           >
             <Coverage data={data} utilityId={u || undefined} />
-            <Kpis data={data} />
+            <Kpis data={data} paused={updatesPausedSince(u) !== null} />
             {/* Places are only comparable within one utility: each source
                 reports a different share of its outages. */}
             {u && (
@@ -296,7 +300,7 @@ function Kpi({
   );
 }
 
-function Kpis({ data }: { data: OutageAnalytics }) {
+function Kpis({ data, paused }: { data: OutageAnalytics; paused: boolean }) {
   const t = data.totals;
   const duration = (hours: number | null) =>
     hours === null ? "None" : durationLabel(hoursToMs(hours));
@@ -329,8 +333,8 @@ function Kpis({ data }: { data: OutageAnalytics }) {
       />
       <Kpi
         label="Ongoing now"
-        value={t.ongoing.toLocaleString("en-US")}
-        note="Scheduled and unscheduled"
+        value={paused ? "Unknown" : t.ongoing.toLocaleString("en-US")}
+        note={paused ? "Updates paused" : "Scheduled and unscheduled"}
       />
     </dl>
   );

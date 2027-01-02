@@ -199,6 +199,13 @@ describe("areaStatusText", () => {
     );
   });
 
+  it("claims no current status while updates are paused", () => {
+    expect(areaStatusText({ paused: true })).toBe("Updates paused");
+    expect(areaStatusText({ paused: true, restored: 1 })).toBe(
+      "Updates paused",
+    );
+  });
+
   it("shows restored when nothing is ongoing or pending", () => {
     expect(areaStatusText({ restored: 1 })).toBe("Restored");
     expect(areaStatusText({ restored: 1, scheduledOnly: true })).toBe(

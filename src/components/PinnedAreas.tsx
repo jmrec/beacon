@@ -42,7 +42,7 @@ import {
   uptimeLabel,
   WITH_POWER_TEXT,
 } from "#/outages/uptime-format.ts";
-import { getUtility } from "#/outages/utilities.ts";
+import { allUpdatesPaused, getUtility } from "#/outages/utilities.ts";
 
 const LINK =
   "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-(--ed-red) hover:underline";
@@ -268,6 +268,7 @@ function PinnedRow({
     pending,
     failed,
     scheduledOnly,
+    paused: allUpdatesPaused(utilityIds),
   });
   const history = pickUptimeReport(historyResults)?.report;
   const historyText =

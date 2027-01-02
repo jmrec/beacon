@@ -21,6 +21,6 @@ Not every utility publishes the same data. Where a utility provides feeder-to-ba
 
 ## Data sources
 
-- **Outage advisories:** Direct utility feeds where available, and [brownoutba.com](https://brownoutba.com/) for unscheduled and scheduled outage data nationwide.
+- **Outage advisories:** Direct utility feeds where available, and [brownoutba.com](https://brownoutba.com/) for unscheduled and scheduled outage data nationwide. Updates from brownoutba.com are paused since January 2, 2027, so those utilities show past outages only.
 - **Administrative codes & boundaries:** PSA / [BetterGov](https://statistics.bettergov.ph/) `Q2_2024` PSGC and NAMRIA/OCHA administrative boundaries.
 - **Basemap:** [OpenFreeMap](https://openfreemap.org/) / OpenStreetMap contributors.

@@ -3,10 +3,15 @@ export type OutagePeriod = "today" | "this_week" | "last_week";
 export type OutageKind = "unscheduled" | "scheduled";
 
 export type OutageStatus =
-  | { kind: "unscheduled"; state: "ongoing" | "restored" }
+  | { kind: "unscheduled"; state: "ongoing" | "restored" | "unconfirmed" }
   | {
       kind: "scheduled";
-      state: "scheduled" | "ongoing" | "completed" | "cancelled";
+      state:
+        | "scheduled"
+        | "ongoing"
+        | "completed"
+        | "cancelled"
+        | "unconfirmed";
     };
 
 export interface Outage {

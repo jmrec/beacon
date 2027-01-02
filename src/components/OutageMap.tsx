@@ -23,7 +23,7 @@ import { repairMojibake } from "#/lib/mojibake.ts";
 import { psgcToTileId, tileIdToPsgc, tilePsgcFor } from "#/lib/psgc.ts";
 import type { OutageFeed } from "#/outages/types.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
-import { getUtility } from "../outages/utilities";
+import { getUtility, updatesPausedSince } from "../outages/utilities";
 import type { UtilitiesOverview } from "../outages/utilities-overview.ts";
 import AreaPeek, { AreaStatusLine, type PeekedArea } from "./AreaPeek";
 import AreaSheet, { type MapHighlight } from "./AreaSheet";
@@ -2336,6 +2336,7 @@ export default function OutageMap({
     [isNational, utilityId, geo?.bounds],
   );
   const utility = getUtility(utilityId ?? "");
+  const paused = updatesPausedSince(utilityId) !== null;
   const capabilities = utility?.capabilities;
   const feedersEnabled = capabilities?.feeders === true;
   const unscheduledEnabled = capabilities?.unscheduled !== false;
@@ -3140,12 +3141,19 @@ export default function OutageMap({
               <>
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
-                    <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
-                    <span>Active outage</span>
+                    {paused ? (
+                      // Not drawn on the map, so no swatch; keeps labels aligned.
+                      <span aria-hidden className="size-3 shrink-0" />
+                    ) : (
+                      <span className="size-3 shrink-0 rounded-full bg-[#ef4444]" />
+                    )}
+                    <span>{paused ? "Not confirmed" : "Active outage"}</span>
                   </span>
                   {!loading && (
                     <span className="font-mono font-medium tabular-nums">
-                      {legendSummary.active}
+                      {paused
+                        ? legendSummary.unconfirmed
+                        : legendSummary.active}
                     </span>
                   )}
                 </div>
@@ -3204,7 +3212,9 @@ export default function OutageMap({
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
-                No color = no outage reported
+                {paused
+                  ? "Updates paused. No color doesn't mean the power is on."
+                  : "No color = no outage reported"}
               </p>
             )}
           </CardFooter>
@@ -3216,6 +3226,7 @@ export default function OutageMap({
           area={peeked}
           overlay={resolvedAreas ?? []}
           barangaysByCity={geo?.barangaysByCity}
+          paused={paused}
           onDetails={() => openDetails(peeked)}
           onClose={() => setPeeked(null)}
         />
@@ -3406,6 +3417,7 @@ export default function OutageMap({
               overlay={resolvedAreas ?? []}
               pcode={hoveredPcode}
               barangaysByCity={geo?.barangaysByCity}
+              paused={paused}
               className="mt-0.5 border-t pt-1"
             />
           )}

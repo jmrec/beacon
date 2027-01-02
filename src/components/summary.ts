@@ -71,6 +71,8 @@ export interface AreaStatusTextInput {
   pending?: boolean;
   failed?: boolean;
   scheduledOnly?: boolean;
+  /** Updates are paused for every utility serving the area. */
+  paused?: boolean;
 }
 
 /** Status line for a pinned row; null while the first overlay is still loading. */
@@ -80,10 +82,12 @@ export function areaStatusText({
   pending = false,
   failed = false,
   scheduledOnly = false,
+  paused = false,
 }: AreaStatusTextInput): string | null {
   if (ongoing > 0) return "Outage now";
   if (pending) return null;
   if (failed) return "Status unavailable";
+  if (paused) return "Updates paused";
   if (restored > 0) return "Restored";
   if (scheduledOnly) return "No scheduled outage";
   // Every source can miss or delay an outage, so never claim there is none.

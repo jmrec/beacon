@@ -11,6 +11,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
+import { PausedBanner } from "../components/PausedNote";
 import UtilityGate from "../components/UtilityGate";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import { NO_UTILITY_ID, periodSearchSchema } from "../outages/outage-period";
@@ -103,6 +104,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         </a>
         <Header />
         <UtilityGate>
+          <PausedBanner />
           {children}
           <Footer />
         </UtilityGate>

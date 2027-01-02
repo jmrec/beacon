@@ -23,7 +23,7 @@ import {
 } from "#/outages/outage-status";
 import { dateTimeText, flagText } from "#/outages/outage-time.ts";
 import type { Outage, OutageFeed } from "#/outages/types.ts";
-import { getUtility } from "#/outages/utilities.ts";
+import { getUtility, updatesPausedSince } from "#/outages/utilities.ts";
 import type { Pcode } from "#/resolver/area-types.ts";
 import { benecoAreaConfig } from "../providers/beneco/area.ts";
 import type { AreaOverlayOutage, PlacedBy } from "./area-overlay.ts";
@@ -651,7 +651,10 @@ export default function AreaSheet({
                 />
               )}
               <p className="text-xs text-muted-foreground">
-                {areaOutageSummary(areaRows.map((r) => r.status))}
+                {areaOutageSummary(
+                  areaRows.map((r) => r.status),
+                  updatesPausedSince(u) !== null,
+                )}
                 {areaRows.length > 0 &&
                   ` · ${isMobile ? "tap for details" : "hover to preview on the map"}`}
               </p>
@@ -681,7 +684,7 @@ export default function AreaSheet({
                               key={cell.id}
                               className={`px-3 py-2 align-middle ${
                                 cell.column.id === "status"
-                                  ? "w-28 text-right"
+                                  ? "w-34 text-right"
                                   : ""
                               }`}
                             >

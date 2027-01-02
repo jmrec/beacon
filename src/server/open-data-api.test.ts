@@ -294,8 +294,11 @@ describe("Open Data API", () => {
         municipalities: active[0].municipalities,
         capabilities: active[0].capabilities,
         schedule: active[0].schedule,
+        updatesPausedSince: null,
         provenance: active[0].provenance,
       });
+      const paused = body.data.find((u: { id: string }) => u.id === "aleco");
+      expect(paused.updatesPausedSince).toMatch(NOW_ISO);
       expect(body.data.every((u: { active?: boolean }) => !u.active)).toBe(
         true,
       );

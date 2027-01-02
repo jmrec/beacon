@@ -31,9 +31,11 @@ export function collect(
         : "Unknown feeder";
       const state = o.ongoing
         ? "Ongoing"
-        : o.scheduled
-          ? "Scheduled"
-          : "Restored";
+        : o.unconfirmed
+          ? "Not confirmed"
+          : o.scheduled
+            ? "Scheduled"
+            : "Restored";
       return {
         key: o.key,
         feeder,

@@ -52,11 +52,15 @@ export class OverlayService {
       : this.reference.get(pairSet, utilityId);
 
     const active = linkTwins(advisories, now).flatMap((advisory) => {
+      const unconfirmed = advisory.state === "unconfirmed";
       const ongoing = isDowntimeAt(advisory, now);
-      const resolvedRecently = !ongoing && wasDowntime(advisory, now);
+      const resolvedRecently =
+        !ongoing && !unconfirmed && wasDowntime(advisory, now);
       const scheduled =
         !ongoing && !resolvedRecently && isUpcomingScheduled(advisory, now);
-      if (!ongoing && !resolvedRecently && !scheduled) return [];
+      if (!ongoing && !resolvedRecently && !scheduled && !unconfirmed) {
+        return [];
+      }
       return [
         {
           advisory,
@@ -64,6 +68,7 @@ export class OverlayService {
             ongoing,
             resolvedRecently,
             ...(scheduled ? { scheduled: true } : {}),
+            ...(unconfirmed ? { unconfirmed: true } : {}),
           },
         },
       ];

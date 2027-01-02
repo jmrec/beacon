@@ -22,6 +22,7 @@ import {
   DEFAULT_UTILITY_ID,
   listActiveUtilities,
   type UtilityConfig,
+  updatesPausedSince,
 } from "../outages/utilities.ts";
 
 const API_VERSION = "v1";
@@ -146,6 +147,13 @@ function isUptimeWindow(value: string): value is UptimeWindow {
   return (UPTIME_WINDOWS as readonly string[]).includes(value);
 }
 
+/** ISO time Beacon stopped updating this utility, or null while it still does. */
+function pausedMeta(utilityId: string): { updatesPausedSince: string | null } {
+  return {
+    updatesPausedSince: updatesPausedSince(utilityId)?.toISOString() ?? null,
+  };
+}
+
 function publicUtility(utility: UtilityConfig) {
   return {
     id: utility.id,
@@ -155,6 +163,7 @@ function publicUtility(utility: UtilityConfig) {
     municipalities: utility.municipalities,
     capabilities: utility.capabilities,
     schedule: utility.schedule,
+    ...pausedMeta(utility.id),
     provenance: utility.provenance,
   };
 }
@@ -257,6 +266,7 @@ function publicResolvedArea(
     kind: outage.kind,
     ongoing: outage.ongoing,
     resolvedRecently: outage.resolvedRecently,
+    ...(outage.unconfirmed ? { unconfirmed: true } : {}),
     placedBy: outage.placedBy,
     pcodes: resolvedBarangayPcodes(outage, barangays),
     municipalities: outage.municipalities.map((municipality) => ({
@@ -306,6 +316,7 @@ function publicNotice(notice: BarangayNotice) {
     area: notice.area,
     startsAt: notice.startsAt,
     endsAt: notice.endsAt,
+    ...(notice.unconfirmed ? { unconfirmed: true } : {}),
   };
 }
 
@@ -386,7 +397,7 @@ export async function handleOutagesRequest(
           0,
         ),
       },
-      { utilityId, period },
+      { utilityId, period, ...pausedMeta(utilityId) },
     );
   } catch (error) {
     console.error("open-data-api: outages request failed", error);
@@ -462,7 +473,13 @@ export async function handleUptimeRequest(
           notices: report.notices.map(publicNotice),
           planned: report.planned.map(publicBarangayPlanned),
         },
-        { utilityId, window, mode: "barangay", pcode },
+        {
+          utilityId,
+          window,
+          mode: "barangay",
+          pcode,
+          ...pausedMeta(utilityId),
+        },
       );
     }
 
@@ -484,7 +501,7 @@ export async function handleUptimeRequest(
         unmappedCount: report.unmapped.length,
         barangayCount: barangays.length,
       },
-      { utilityId, window, mode: "summary" },
+      { utilityId, window, mode: "summary", ...pausedMeta(utilityId) },
     );
   } catch (error) {
     console.error("open-data-api: uptime request failed", error);

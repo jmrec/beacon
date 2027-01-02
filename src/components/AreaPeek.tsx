@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleCheck, X, Zap, ZapOff } from "lucide-react";
+import {
+  ArrowRight,
+  CircleCheck,
+  CircleHelp,
+  X,
+  Zap,
+  ZapOff,
+} from "lucide-react";
 import type { BarangaysByCity } from "#/outages/geo-bundle.ts";
 import type { AreaOverlayOutage } from "./area-overlay.ts";
 import type { AreaLabels } from "./sheet.ts";
@@ -17,11 +24,14 @@ export function AreaStatusLine({
   overlay,
   pcode,
   barangaysByCity,
+  paused = false,
   className = "",
 }: {
   overlay: readonly AreaOverlayOutage[];
   pcode: string;
   barangaysByCity?: BarangaysByCity;
+  /** Updates are paused, so nothing current is known. */
+  paused?: boolean;
   className?: string;
 }) {
   const status = areaStatus(overlay, pcode, barangaysByCity);
@@ -33,13 +43,15 @@ export function AreaStatusLine({
           "text-rose-600 dark:text-rose-400",
           ongoing === 1 ? "1 ongoing outage" : `${ongoing} ongoing outages`,
         ]
-      : status.restored.length > 0
-        ? [
-            CircleCheck,
-            "text-emerald-600 dark:text-emerald-400",
-            "Power restored",
-          ]
-        : [Zap, "text-(--lagoon-deep)", "No outage reported now"];
+      : paused
+        ? [CircleHelp, "text-muted-foreground", "Updates paused"]
+        : status.restored.length > 0
+          ? [
+              CircleCheck,
+              "text-emerald-600 dark:text-emerald-400",
+              "Power restored",
+            ]
+          : [Zap, "text-(--lagoon-deep)", "No outage reported now"];
   return (
     <p className={`flex items-center gap-1.5 ${className}`}>
       <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${tone}`} />
@@ -56,12 +68,14 @@ export default function AreaPeek({
   area,
   overlay,
   barangaysByCity,
+  paused,
   onDetails,
   onClose,
 }: {
   area: PeekedArea;
   overlay: readonly AreaOverlayOutage[];
   barangaysByCity?: BarangaysByCity;
+  paused?: boolean;
   onDetails: () => void;
   onClose: () => void;
 }) {
@@ -98,6 +112,7 @@ export default function AreaPeek({
         overlay={overlay}
         pcode={area.pcode}
         barangaysByCity={barangaysByCity}
+        paused={paused}
         className="text-sm"
       />
 

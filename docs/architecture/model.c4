@@ -27,7 +27,9 @@ model {
       The Worker at `beacon.jmrecondo.com` serves reads and its Cron Trigger
       dispatches GitHub Actions `poll.yml` every five minutes. The poll gates
       each utility by its own UTC cron schedule (BENECO every 5 minutes, the
-      132 brownoutba utilities every 15). Checked AI answers and pre-computed
+      132 brownoutba utilities every 15). brownoutba.com polling is paused
+      since 2 January 2027; its saved history is still served, with no current
+      status. Checked AI answers and pre-computed
       `advisory_placements` are saved in D1, and the map adds the answers to
       the matcher's reading.
     '''
@@ -405,7 +407,10 @@ model {
           `psgcVersion: "Q2_2024"`, attribution). Defaults: `utility=beneco`,
           `period=today`, uptime `window=30d` (only 7d, 30d, and 90d accepted).
           `GET /api/v1/utilities` lists active utilities with their franchise
-          metadata (cache 1 h / 1 day). `GET /api/v1/outages?utility=&period=`
+          metadata (cache 1 h / 1 day). Each utility, and the `meta` of the
+          outage and uptime endpoints, has `updatesPausedSince` (ISO time or
+          null); open outages of a paused utility have status `unconfirmed`,
+          never `ongoing`. `GET /api/v1/outages?utility=&period=`
           (`period` stays the legacy today / this_week / last_week) returns
           the normalized advisories plus overlay-resolved 10-digit PSGC areas
           and unresolved count (60 s / 300 s / stale-while-revalidate 600 s).
@@ -558,7 +563,9 @@ model {
       run = component "Poller CLI" {
         technology "tsx script (pnpm poll:once)"
         description '''
-          `scripts/poll-once.ts`; loads the national geo bundle once, builds
+          `scripts/poll-once.ts`; skips utilities whose source is listed in
+          `PAUSED_SOURCES` (`src/outages/utilities.ts`), even with `--force`
+          (currently brownoutba). Loads the national geo bundle once, builds
           one poller per active utility in `src/data/utilities.json` (one
           utility's failure does not block another; `beneco-adms` utilities
           use the advisory and mapping clients, brownoutba utilities use
@@ -645,6 +652,9 @@ model {
         brownoutba = component "brownoutba.com adapter" {
           technology "fetch · cheerio"
           description '''
+            Paused since 2 January 2027 (`PAUSED_SOURCES`): no requests are
+            made, and `withPausedSources` marks its still-open advisories
+            `unconfirmed` when they are read.
             `src/providers/brownoutba`. Fetches only the root
             `https://brownoutba.com/` (never `/advisories`) (15s timeout,
             text/html check, 5 MB cap), sending an identifying `User-Agent`

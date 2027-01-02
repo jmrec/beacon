@@ -215,32 +215,48 @@ export function affectedPcodesOf(
 
 /** Whether an outage is currently shown/colored on the map. */
 export function isVisibleOverlay(outage: AreaOverlayOutage): boolean {
-  return outage.ongoing || outage.resolvedRecently || !!outage.scheduled;
+  return (
+    outage.ongoing ||
+    outage.resolvedRecently ||
+    !!outage.scheduled ||
+    !!outage.unconfirmed
+  );
 }
 
 export function overlayFallbackStatus(outage: AreaOverlayOutage): StatusKey {
   if (outage.ongoing) return "ongoing";
+  if (outage.unconfirmed) return "unconfirmed";
   if (outage.scheduled) return "scheduled";
   return outage.kind === "scheduled" ? "completed" : "restored";
 }
 
-export function areaOutageSummary(statuses: readonly StatusKey[]): string {
-  if (statuses.length === 0) return "No outages reported in this area.";
+export function areaOutageSummary(
+  statuses: readonly StatusKey[],
+  paused = false,
+): string {
+  if (statuses.length === 0) {
+    return paused
+      ? "No outages on record here for these dates."
+      : "No outages reported in this area.";
+  }
   let ongoing = 0;
   let scheduled = 0;
   let resolved = 0;
   let cancelled = 0;
+  let unconfirmed = 0;
   for (const status of statuses) {
     if (status === "ongoing") ongoing++;
     else if (status === "scheduled") scheduled++;
     else if (status === "restored" || status === "completed") resolved++;
     else if (status === "cancelled") cancelled++;
+    else if (status === "unconfirmed") unconfirmed++;
   }
   const labels: string[] = [];
   if (ongoing > 0) labels.push(`${ongoing} ongoing`);
   if (scheduled > 0) labels.push(`${scheduled} scheduled`);
   if (resolved > 0) labels.push(`${resolved} resolved`);
   if (cancelled > 0) labels.push(`${cancelled} cancelled`);
+  if (unconfirmed > 0) labels.push(`${unconfirmed} unconfirmed`);
   if (labels.length === 1) {
     return `${labels[0]} ${statuses.length === 1 ? "outage" : "outages"}`;
   }

@@ -38,7 +38,11 @@ import {
   reportedOutagesLabel,
   uptimeLabel,
 } from "#/outages/uptime-format.ts";
-import { getUtility, type UtilityCapabilities } from "#/outages/utilities.ts";
+import {
+  allUpdatesPaused,
+  getUtility,
+  type UtilityCapabilities,
+} from "#/outages/utilities.ts";
 
 const WINDOWS: { value: UptimeWindow; label: string; span: string }[] = [
   { value: "24h", label: "24 hours", span: "1 hour" },
@@ -545,6 +549,9 @@ function BarangayHistory({
         planned={report.planned}
         utilityName={utilityName}
         showUtility={!utilityName}
+        paused={allUpdatesPaused(
+          utilityId ? [utilityId] : servingUtilityIds(barangay.pcode ?? ""),
+        )}
       />
     </section>
   );
@@ -621,6 +628,7 @@ function ReachTag({ reach }: { reach: NoticeReach }) {
 function noticeWhen(notice: BarangayNotice): string {
   if (!notice.startsAt) return "";
   const start = dateTime.format(notice.startsAt);
+  if (notice.unconfirmed) return `${start} · end not confirmed`;
   if (!notice.endsAt) {
     return notice.kind === "unscheduled" ? `${start} · ongoing` : start;
   }
@@ -703,10 +711,12 @@ function ComingUp({
   planned,
   utilityName,
   showUtility,
+  paused,
 }: {
   planned: BarangayPlanned[];
   utilityName?: string;
   showUtility: boolean;
+  paused: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3 pt-2">
@@ -715,9 +725,11 @@ function ComingUp({
       </h3>
       {planned.length === 0 ? (
         <p className="text-sm text-(--sea-ink-soft)">
-          {utilityName
-            ? `${utilityName} hasn't announced any planned outages here.`
-            : "No tracked utility has announced any planned outages here."}
+          {paused
+            ? "Updates are paused, so new planned outages won't show here."
+            : utilityName
+              ? `${utilityName} hasn't announced any planned outages here.`
+              : "No tracked utility has announced any planned outages here."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">

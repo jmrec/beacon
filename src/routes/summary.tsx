@@ -18,6 +18,7 @@ import {
   useHomeArea,
 } from "#/components/home-area.ts";
 import LateFeedNote from "#/components/LateFeedNote.tsx";
+import { PausedNote } from "#/components/PausedNote.tsx";
 import PinnedAreas from "#/components/PinnedAreas.tsx";
 import type { SheetNode } from "#/components/sheet.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
@@ -52,7 +53,7 @@ import {
   uptimeLabel,
   WITH_POWER_TEXT,
 } from "#/outages/uptime-format.ts";
-import { getUtility } from "#/outages/utilities.ts";
+import { allUpdatesPaused, getUtility } from "#/outages/utilities.ts";
 
 export const Route = createFileRoute("/summary")({
   head: () => ({ meta: [{ title: "Summary · Beacon" }] }),
@@ -272,16 +273,19 @@ function HomeStatus({
 
   const name = home.labels.primary;
   const ongoing = combined.ongoing.length > 0;
+  const paused = allUpdatesPaused(utilityIds);
   const heading = ongoing
     ? `Outage in ${name} now`
     : pending
       ? null
       : failed
         ? name
-        : scheduledOnly
-          ? `No scheduled outage in ${name} right now`
-          : `No outage reported in ${name} right now`;
-  const showIcon = ongoing || (!pending && !failed);
+        : paused
+          ? `Current status unknown in ${name}`
+          : scheduledOnly
+            ? `No scheduled outage in ${name} right now`
+            : `No outage reported in ${name} right now`;
+  const showIcon = ongoing || (!pending && !failed && !paused);
   const preferred = preferredUtilityForArea(home, selectedUtilityId);
 
   return (
@@ -343,6 +347,11 @@ function HomeStatus({
         </p>
       )}
 
+      <PausedNote
+        utilityIds={utilityIds}
+        className="max-w-[60ch] text-sm text-(--sea-ink-soft)"
+      />
+
       {!ongoing && !pending && !failed && (
         <LateFeedNote
           utilityIds={utilityIds}
@@ -382,6 +391,7 @@ function HomeStatus({
           pcode={home.pcode}
           window={window}
           utilityId={uptimeUtilityId}
+          paused={paused}
         />
       ) : (
         <p className="max-w-[60ch] text-sm text-(--sea-ink-soft)">
@@ -484,6 +494,7 @@ function HomeHistory({
   pcode,
   window,
   utilityId,
+  paused,
 }: {
   report: BarangayUptime | null;
   pending: boolean;
@@ -491,6 +502,7 @@ function HomeHistory({
   pcode: string;
   window: UptimeWindow;
   utilityId?: string;
+  paused: boolean;
 }) {
   const text = WINDOW_TEXT[window as "24h" | "7d"];
   if (pending) return <Skeleton className="h-16 w-full" />;
@@ -551,6 +563,8 @@ function HomeHistory({
               {next.endsAt ? ` – ${dateTimeText(next.endsAt)}` : ""}
             </span>
           </>
+        ) : paused ? (
+          "New planned outages won't show here while updates are paused."
         ) : (
           "No planned outages posted for the next two weeks."
         )}
