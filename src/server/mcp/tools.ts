@@ -21,7 +21,7 @@ import {
   areasOf,
   getHistory,
   type HistoryArea,
-  reaches,
+  placeMatch,
 } from "../open-data/history.ts";
 import { searchPlaces } from "../open-data/places.ts";
 
@@ -48,6 +48,10 @@ const short = (text: string) =>
 
 // Feeder names are the source's own text too.
 const shortFeeder = (feeder: string | null) => feeder && short(feeder);
+
+/** One decimal, as on the site: anything short of 100 never rounds up to it. */
+const roundPct = (pct: number | null) =>
+  pct === null || pct >= 100 ? pct : Math.min(99.9, Math.round(pct * 10) / 10);
 
 const link = (path: string, search: Record<string, string>) =>
   `${SITE}${path}?${new URLSearchParams(search)}`;
@@ -186,22 +190,10 @@ async function currentFor(
       const areas = place ? areasOf(place) : [];
       let atPlace: "yes" | "unclear" | undefined;
       if (pcode) {
-        if (reaches(areas, pcode)) atPlace = "yes";
-        else {
-          // Not placed, or partly in this city with no barangay named: it may
-          // reach the place, so it must not be dropped.
-          const city =
-            areaLevelOfPsgc(pcode) === "barangay"
-              ? pcodeAtLevel(pcode, "city")
-              : undefined;
-          const unclear =
-            areas.length === 0 ||
-            (place?.unresolved.length ?? 0) > 0 ||
-            (city !== undefined &&
-              areas.some((a) => a.pcode === city && a.scope === "partial"));
-          if (!unclear) return [];
-          atPlace = "unclear";
-        }
+        const match = place ? placeMatch(place, areas, pcode) : "unmatched";
+        if (!match) return [];
+        // Not ruled out, so it must not be dropped.
+        atPlace = match === "yes" ? "yes" : "unclear";
       }
       return [
         {
@@ -220,6 +212,10 @@ async function currentFor(
       ];
     })
     .sort((a, b) => {
+      // Sure matches first, so a cut list never loses them to unclear ones.
+      const bySure =
+        Number(a.atPlace === "unclear") - Number(b.atPlace === "unclear");
+      if (bySure !== 0) return bySure;
       const byState =
         CURRENT_ORDER.indexOf(a.state) - CURRENT_ORDER.indexOf(b.state);
       if (byState !== 0) return byState;
@@ -228,14 +224,24 @@ async function currentFor(
     });
 
   const notes = [...fresh.notes];
-  if (!rows.some((r) => r.atPlace !== "unclear")) {
+  // "Is the power out now?" and "is an outage planned?" are separate questions.
+  const sure = rows.filter((r) => r.atPlace !== "unclear");
+  const placedHere = pcode ? "placed here " : "";
+  if (!sure.some((r) => r.state === "scheduled")) {
     notes.unshift(
-      `Beacon lists no outage ${pcode ? "placed here " : ""}for ${utility.shortName}. That does not mean the power is on: Beacon does not know.`,
+      fresh.fields.updatesPausedSince
+        ? `Beacon lists no upcoming planned outage ${placedHere}for ${utility.shortName}, but it does not know of any announced after its updates stopped.`
+        : `No upcoming planned outage ${placedHere}is listed for ${utility.shortName} in the next ${UPCOMING_DAYS} days. ${utility.shortName} may still announce some.`,
+    );
+  }
+  if (!sure.some((r) => r.state !== "scheduled")) {
+    notes.unshift(
+      `Beacon lists no current outage ${placedHere}for ${utility.shortName}. That does not mean the power is on: Beacon does not know.`,
     );
   }
   if (rows.some((r) => r.atPlace === "unclear")) {
     notes.push(
-      'Outages marked atPlace "unclear" could not be pinned down and may or may not reach this place.',
+      'Outages marked atPlace "unclear" could not be pinned down and may or may not reach this place. Read their advisoryArea.',
     );
   }
   if (rows.length > MAX_ROWS) {
@@ -395,9 +401,9 @@ export function createTools(services: () => Promise<McpServices>) {
           "No recorded outage started in this range and matched. One that started earlier may still be open: check current_outages. The record can be late or incomplete, so Beacon does not know that there was none.",
         );
       }
-      if (input.pcode && areaLevelOfPsgc(pcodeOf(input.pcode)) === "barangay") {
+      if (page.unclearOutages) {
         notes.push(
-          "Outages that name only part of the city, with no barangay, are left out of a barangay search. Use the city's pcode to see them.",
+          `Outages marked atPlace "unclear" (totalUnclear: ${page.unclearOutages} of ${page.total}) were placed only by their feeder, which serves many areas. Do not count them as sure; read their advisoryArea.`,
         );
       }
       if (
@@ -408,9 +414,12 @@ export function createTools(services: () => Promise<McpServices>) {
           "The range starts before Beacon began recording, so earlier outages are unknown.",
         );
       }
-      if (page.unplacedOutages) {
+      // Listed once, on the first page.
+      const unmatched =
+        page.unmatched?.total && !input.cursor ? page.unmatched : undefined;
+      if (unmatched) {
         notes.push(
-          `${page.unplacedOutages} outages in range could not be placed on any area, so the place filter could not match them.`,
+          `Not in the total but not ruled out for this place: ${unmatched.total} (totalUnmatched). Their place could not be pinned down. Read advisoryArea in unmatched${unmatched.total > unmatched.outages.length ? `, which shows only ${unmatched.outages.length}; use a shorter date range for the rest` : ""}.`,
         );
       }
       if (page.nextCursor) {
@@ -423,12 +432,16 @@ export function createTools(services: () => Promise<McpServices>) {
         ...fresh.fields,
         range: page.range,
         total: page.total,
+        ...(page.unclearOutages !== undefined
+          ? { totalUnclear: page.unclearOutages }
+          : {}),
         outages: page.outages.map((o) => ({
           id: o.id,
           kind: o.kind,
           state: o.state,
           startsAt: o.startsAt,
           endsAt: o.endsAt,
+          ...(o.atPlace ? { atPlace: o.atPlace } : {}),
           feeder: shortFeeder(o.feeder),
           consumers: o.consumers,
           placedBy: o.placedBy,
@@ -437,6 +450,18 @@ export function createTools(services: () => Promise<McpServices>) {
           advisoryReason: short(o.reason),
         })),
         nextCursor: page.nextCursor,
+        ...(unmatched
+          ? {
+              totalUnmatched: unmatched.total,
+              unmatched: unmatched.outages.map((o) => ({
+                id: o.id,
+                kind: o.kind,
+                startsAt: o.startsAt,
+                feeder: shortFeeder(o.feeder),
+                advisoryArea: short(o.area),
+              })),
+            }
+          : {}),
         notes,
         beaconUrl: link("/outages", {
           u: utility,
@@ -540,7 +565,7 @@ export function createTools(services: () => Promise<McpServices>) {
           ...head(fresh),
           barangay: { pcode, name, municipality },
           outageRecord: report.outageRecord,
-          uptimePct: report.uptimePct,
+          uptimePct: roundPct(report.uptimePct),
           downtimeMs: report.downtimeMs,
           outages: report.outages,
           possibleOutages: report.possibleOutages,
@@ -587,7 +612,7 @@ export function createTools(services: () => Promise<McpServices>) {
         feeders: report.feeders.map(
           ({ feeder, uptimePct, downtimeMs, outages }) => ({
             feeder: short(feeder),
-            uptimePct,
+            uptimePct: roundPct(uptimePct),
             downtimeMs,
             outages,
           }),
