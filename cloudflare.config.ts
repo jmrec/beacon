@@ -34,6 +34,11 @@ export default {
         namespace: "1001",
         simple: { limit: 60, period: 60 as const },
       },
+      MCP_LIMITER: {
+        type: "rate-limit" as const,
+        namespace: "1002",
+        simple: { limit: 300, period: 60 as const },
+      },
       GEO_BUNDLE_BASE_URL: text(
         "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024",
       ),

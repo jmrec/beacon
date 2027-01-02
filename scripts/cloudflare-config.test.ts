@@ -20,9 +20,16 @@ describe("Cloudflare configuration files", () => {
   });
 
   it("agree on values", () => {
-    const [limiter] = wrangler.ratelimits;
-    expect(env.API_LIMITER.namespace).toBe(limiter.namespace_id);
-    expect(env.API_LIMITER.simple).toEqual(limiter.simple);
+    const limiters: {
+      name: "API_LIMITER" | "MCP_LIMITER";
+      namespace_id: string;
+      simple: { limit: number; period: number };
+    }[] = wrangler.ratelimits;
+    expect(limiters.map((l) => l.name)).toEqual(["API_LIMITER", "MCP_LIMITER"]);
+    for (const limiter of limiters) {
+      expect(env[limiter.name].namespace).toBe(limiter.namespace_id);
+      expect(env[limiter.name].simple).toEqual(limiter.simple);
+    }
     expect(env.DB.id).toBe(wrangler.d1_databases[0].database_id);
     expect(compatibilityFlags).toEqual(wrangler.compatibility_flags);
     expect(triggers.map((t) => t.schedule)).toEqual(wrangler.triggers.crons);

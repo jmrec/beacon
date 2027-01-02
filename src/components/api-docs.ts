@@ -223,3 +223,25 @@ export const STATUS_MEANINGS: { state: string; meaning: string }[] = [
       "Beacon stopped getting updates before it could confirm how this outage ended. For an unplanned outage, no end time is given and downtime is counted only up to when updates stopped. For a planned one, the announced end time is kept.",
   },
 ];
+
+export const MCP_URL = "https://beacon.jmrecondo.com/mcp";
+
+/** What the docs page says about each tool in src/server/mcp/tools.ts. */
+export const MCP_TOOLS = [
+  {
+    name: "find_place",
+    does: "Finds a province, city or barangay by name, and which utilities serve it.",
+  },
+  {
+    name: "current_outages",
+    does: "Lists ongoing, unconfirmed and upcoming (next 14 days) outages for a place or a utility.",
+  },
+  {
+    name: "outage_history",
+    does: "Lists past outages. BENECO only, up to 90 days per request.",
+  },
+  {
+    name: "uptime",
+    does: "Shows how reliable the power was over 7, 30 or 90 days, based on recorded outages.",
+  },
+];

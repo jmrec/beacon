@@ -406,6 +406,21 @@ model {
         '''
       }
 
+      mcpServer = component "MCP server" {
+        technology "@tanstack/ai-mcp · src/server/mcp"
+        description '''
+          Read-only MCP server for AI assistants at `/mcp` (`src/routes/mcp.ts`),
+          stateless and without sign-in, loaded on first use. Tools:
+          `find_place`, `current_outages` (by utility or PSGC code, at most 3
+          utilities a call), `outage_history` (BENECO only, 90 days) and
+          `uptime`. They reuse the Open Data API's queries and history access
+          rule. Answers say when Beacon does not know, so an empty list is not
+          read as "no outage". The `MCP_LIMITER` rate limit binding allows 300
+          requests a minute per IP address (429 with `Retry-After`) and lets
+          requests through when the binding is missing.
+        '''
+      }
+
       openDataApi = component "Open Data API" {
         technology "Hono · @hono/zod-openapi · src/server/open-data-app.ts"
         description '''
@@ -1062,6 +1077,11 @@ model {
   }
 
   beacon.server.feed -> beacon.d1 "read advisories"
+  beacon.server.mcpServer -> beacon.server.areaSearch "find_place"
+  beacon.server.mcpServer -> beacon.server.feed "current_outages: getFeed"
+  beacon.server.mcpServer -> beacon.server.overlayFn "current_outages: getOverlay"
+  beacon.server.mcpServer -> beacon.server.uptimeFn "uptime: getUptime, getBarangayUptime, listBarangays"
+  beacon.server.mcpServer -> beacon.d1 "outage_history: advisories and placements; failed checks and recording start"
   beacon.server.openDataApi -> beacon.server.areaSearch "search places"
   beacon.server.openDataApi -> beacon.d1 "read advisories and placements for outage history"
   beacon.server.openDataApi -> beacon.server.analyticsFn "getAnalytics (allowlisted sources)"

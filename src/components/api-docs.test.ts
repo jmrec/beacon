@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { createTools } from "#/server/mcp/tools.ts";
 import { createApi } from "#/server/open-data-app.ts";
 import {
   API_BASE_URL,
   allowedValues,
   buildApiDocs,
   defaultOf,
+  MCP_TOOLS,
   type OpenApiDocument,
   STATUS_MEANINGS,
 } from "./api-docs.ts";
@@ -97,6 +99,15 @@ describe("API docs page data", () => {
     for (const e of docs.endpoints) {
       expect(e.errors.some((x) => x.status === 500)).toBe(false);
     }
+  });
+});
+
+describe("AI assistant section", () => {
+  it("lists exactly the tools the MCP server registers", () => {
+    const registered = createTools(async () => {
+      throw new Error("listing tools needs no services");
+    }).map((t) => t.name);
+    expect(MCP_TOOLS.map((t) => t.name).sort()).toEqual(registered.sort());
   });
 });
 

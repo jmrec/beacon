@@ -6,11 +6,14 @@ import {
   API_BASE_URL,
   type EndpointDoc,
   type ErrorDoc,
+  MCP_TOOLS,
+  MCP_URL,
   STATUS_MEANINGS,
 } from "#/components/api-docs.ts";
 import { pausedOverviewText } from "#/components/PausedNote.tsx";
 import { Button } from "#/components/ui/button.tsx";
 
+const CLAUDE_CODE_COMMAND = `claude mcp add --transport http beacon ${MCP_URL}`;
 const GITHUB_URL = "https://github.com/jmrec/beacon";
 const BROWNOUTBA_TERMS_URL = "https://brownoutba.com/terms";
 
@@ -89,10 +92,12 @@ function CodeBlock({ label, children }: { label: string; children: string }) {
 function Table({
   caption,
   heads,
+  minWidth = "min-w-[40rem]",
   children,
 }: {
   caption: string;
   heads: string[];
+  minWidth?: string;
   children: ReactNode;
 }) {
   return (
@@ -102,7 +107,9 @@ function Table({
       aria-label={caption}
       className={SCROLL}
     >
-      <table className="w-full min-w-[40rem] border-collapse text-sm [overflow-wrap:normal]">
+      <table
+        className={`w-full ${minWidth} border-collapse text-sm [overflow-wrap:normal]`}
+      >
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-(--surface) text-(--sea-ink)">
           <tr>
@@ -312,6 +319,67 @@ function ApiDocsPage() {
             <li>
               Some outages list <code className={CODE}>unresolved</code> names.
               Beacon could not place those on the map, but it still shows them.
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="ai-assistants" className="mt-10 max-w-3xl">
+          <h2 id="ai-assistants" className={H2}>
+            Use with AI assistants
+          </h2>
+          <p className="mt-3">
+            MCP (Model Context Protocol) lets AI assistants such as Claude look
+            up outages in Beacon. It is read-only and free, with no sign-in.
+          </p>
+          <p className="mt-3">The address:</p>
+          <div className="mt-2 flex flex-col gap-2">
+            <CodeBlock label="MCP server address">{MCP_URL}</CodeBlock>
+            <div>
+              <CopyButton text={MCP_URL} label="Copy MCP server address" />
+            </div>
+          </div>
+
+          <h3 className={H3}>Add it</h3>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              In Claude: open the settings, add a custom connector and paste the
+              address.
+            </li>
+            <li>In Claude Code: run this command.</li>
+          </ul>
+          <div className="mt-2">
+            <CodeBlock label="Claude Code command">
+              {CLAUDE_CODE_COMMAND}
+            </CodeBlock>
+          </div>
+
+          <h3 className={H3}>What it can look up</h3>
+          <Table
+            caption="MCP tools"
+            heads={["Tool", "What it does"]}
+            minWidth="min-w-0"
+          >
+            {MCP_TOOLS.map((t) => (
+              <tr key={t.name}>
+                <td className={TD}>
+                  <code className={CODE}>{t.name}</code>
+                </td>
+                <td className={TD}>{t.does}</td>
+              </tr>
+            ))}
+          </Table>
+          <p className="mt-3">
+            Try asking: &ldquo;Is there an outage in Loakan, Baguio?&rdquo;
+          </p>
+
+          <h3 className={H3}>Limits</h3>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>300 requests a minute for each internet (IP) address.</li>
+            <li>An empty answer does not prove the power is on.</li>
+            <li>Not for emergencies.</li>
+            <li>
+              An assistant can misread an answer, so check Beacon or your
+              utility.
             </li>
           </ul>
         </section>

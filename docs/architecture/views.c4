@@ -55,9 +55,9 @@ views {
   }
 
   view open-data {
-    title "Open Data API"
-    description "Read-only public JSON routes under /api/v1 and the Worker services they expose, backed by D1 and pre-sliced geo JSON on assets.jmrecondo.com."
-    include beacon.server.openDataApi, beacon.web.apiDocsPage
+    title "Open Data API and MCP server"
+    description "Read-only public JSON routes under /api/v1, the MCP server at /mcp, and the Worker services they expose, backed by D1 and pre-sliced geo JSON on assets.jmrecondo.com."
+    include beacon.server.openDataApi, beacon.server.mcpServer, beacon.web.apiDocsPage
     include beacon.server.feed, beacon.server.overlayFn, beacon.server.uptimeFn
     include beacon.server.areaSearch, beacon.server.analyticsFn
     include beacon.server.areaMatcher, beacon.server.crosswalk

@@ -20,11 +20,13 @@ export async function isLimited(
   }
 }
 
-/** The Worker's `API_LIMITER` binding, or undefined where there is none. */
-export async function workerLimiter(): Promise<Limiter | undefined> {
+/** One of the Worker's rate limit bindings, or undefined where there is none. */
+export async function workerLimiter(
+  binding: "API_LIMITER" | "MCP_LIMITER" = "API_LIMITER",
+): Promise<Limiter | undefined> {
   try {
     const { env } = await import("cloudflare:workers");
-    return (env as unknown as { API_LIMITER?: Limiter }).API_LIMITER;
+    return (env as unknown as Record<string, Limiter | undefined>)[binding];
   } catch {
     return undefined;
   }

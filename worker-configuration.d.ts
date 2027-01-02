@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	DB: D1Database;
 	API_LIMITER: RateLimit;
+	MCP_LIMITER: RateLimit;
 	GEO_BUNDLE_BASE_URL: "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024";
 	GITHUB_REPO: "jmrec/beacon";
 	GITHUB_WORKFLOW_ID: "poll.yml";
