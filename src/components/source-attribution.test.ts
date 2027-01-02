@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { UtilityConfig } from "../outages/utilities.ts";
 import {
+  BENECO_FACEBOOK_URL,
   BROWNOUTBA_HOME_URL,
   brownoutbaUrlFor,
   isBrownoutbaUtility,
+  lateFeedFacebookUrl,
 } from "./source-attribution.ts";
 
 const beneco: UtilityConfig = {
@@ -50,5 +52,13 @@ describe("source-attribution", () => {
     expect(brownoutbaUrlFor({ ...aleco, providerSlug: undefined })).toBe(
       BROWNOUTBA_HOME_URL,
     );
+  });
+});
+
+describe("lateFeedFacebookUrl", () => {
+  it("points only BENECO areas to its Facebook page", () => {
+    expect(lateFeedFacebookUrl(beneco)).toBe(BENECO_FACEBOOK_URL);
+    expect(lateFeedFacebookUrl(aleco)).toBeNull();
+    expect(lateFeedFacebookUrl(undefined)).toBeNull();
   });
 });

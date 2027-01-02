@@ -39,6 +39,9 @@ export function reportedOutagesLabel(count: number): string {
   return `${count} ${count === 1 ? "outage" : "outages"} reported`;
 }
 
+/** Follows an uptime percentage: even a complete record can list an outage late. */
+export const WITH_POWER_TEXT = "with power, based on reported outages";
+
 export const PARTIAL_RECORD_NOTE = "Some may be missing.";
 
 export const BAR_STATE_LABEL: Record<BarState, string> = {

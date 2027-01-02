@@ -17,6 +17,7 @@ import {
   saveHomeArea,
   useHomeArea,
 } from "#/components/home-area.ts";
+import LateFeedNote from "#/components/LateFeedNote.tsx";
 import PinnedAreas from "#/components/PinnedAreas.tsx";
 import type { SheetNode } from "#/components/sheet.ts";
 import { areaLevelOf } from "#/components/sheet.ts";
@@ -49,8 +50,9 @@ import {
   PARTIAL_RECORD_NOTE,
   reportedOutagesLabel,
   uptimeLabel,
+  WITH_POWER_TEXT,
 } from "#/outages/uptime-format.ts";
-import { getUtility, outageRecordOf } from "#/outages/utilities.ts";
+import { getUtility } from "#/outages/utilities.ts";
 
 export const Route = createFileRoute("/summary")({
   head: () => ({ meta: [{ title: "Summary · Beacon" }] }),
@@ -240,10 +242,6 @@ function HomeStatus({
       (id) => getUtility(id)?.capabilities.unscheduled === false,
     );
 
-  const partialRecord = utilityIds.some(
-    (id) => outageRecordOf(id) === "partial",
-  );
-
   const outageUtilityIds = new Set(
     (combined.ongoing.length > 0 ? combined.ongoing : combined.restored).map(
       (item) => item.utilityId,
@@ -282,9 +280,7 @@ function HomeStatus({
         ? name
         : scheduledOnly
           ? `No scheduled outage in ${name} right now`
-          : partialRecord
-            ? `No outage reported in ${name} right now`
-            : `No outage in ${name} right now`;
+          : `No outage reported in ${name} right now`;
   const showIcon = ongoing || (!pending && !failed);
   const preferred = preferredUtilityForArea(home, selectedUtilityId);
 
@@ -345,6 +341,13 @@ function HomeStatus({
         <p className="text-sm text-(--sea-ink-soft)">
           Status unavailable for this area.
         </p>
+      )}
+
+      {!ongoing && !pending && !failed && (
+        <LateFeedNote
+          utilityIds={utilityIds}
+          className="max-w-[60ch] text-sm text-(--sea-ink-soft)"
+        />
       )}
 
       {combined.ongoing.length > 0 && (
@@ -514,7 +517,7 @@ function HomeHistory({
               ? "in the "
               : report.uptimePct === null
                 ? ""
-                : "with power · "}
+                : `${WITH_POWER_TEXT} · `}
             {text.label}
             {partial ? `. ${PARTIAL_RECORD_NOTE}` : ""}
           </span>
@@ -593,7 +596,7 @@ function ReliabilitySection({
           Least reliable feeders
         </h2>
         <p className="text-sm text-(--sea-ink-soft)">
-          Share of the {text.label} with power.
+          Share of the {text.label} {WITH_POWER_TEXT}.
         </p>
       </div>
 

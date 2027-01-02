@@ -37,6 +37,7 @@ import {
   useHomeAreaPcode,
   usePinnedAreas,
 } from "./home-area.ts";
+import LateFeedNote from "./LateFeedNote.tsx";
 import { useSettings } from "./settings.ts";
 import {
   type AreaLevel,
@@ -654,6 +655,12 @@ export default function AreaSheet({
                 {areaRows.length > 0 &&
                   ` · ${isMobile ? "tap for details" : "hover to preview on the map"}`}
               </p>
+              {utility && !areaRows.some((r) => r.status === "ongoing") && (
+                <LateFeedNote
+                  utilityIds={[utility.id]}
+                  className="text-xs text-muted-foreground"
+                />
+              )}
               {areaRows.length > 0 && (
                 <table
                   onMouseLeave={clearHighlight}
