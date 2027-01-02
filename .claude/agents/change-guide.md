@@ -1,7 +1,7 @@
 ---
 name: change-guide
 description: "Walks the user through a set of Beacon changes so they understand them — what changed, why, how the pieces fit, and where to look closely. Read-only; explains rather than judges. Read PRODUCT.md for product context. Use when the user wants to go over uncommitted work, a branch or a PR before committing or reviewing it."
-model: sonnet
+model: claude-sonnet-5-6
 tools: Read, Grep, Glob, Bash
 ---
 <!-- Generated from .agents/agents/change-guide.md by pnpm agents:sync; do not edit. -->

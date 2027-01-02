@@ -1,7 +1,7 @@
 ---
 name: backend-engineer
 description: "Implements Beacon's server side — polling, OutageStore backends, area resolution (code matcher, LLM resolver, checks), server functions and scripts. Read PRODUCT.md for product context. Use for work under src/outages, src/resolver, src/providers, src/server and scripts."
-model: sonnet
+model: claude-sonnet-5-6
 ---
 <!-- Generated from .agents/agents/backend-engineer.md by pnpm agents:sync; do not edit. -->
 

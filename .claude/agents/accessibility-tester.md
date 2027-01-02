@@ -1,7 +1,7 @@
 ---
 name: accessibility-tester
 description: "Tests Beacon's pages for accessibility in a real headless browser — axe scans in light and dark themes, keyboard-only walkthroughs, focus visibility, 360 px layout, contrast, and what assistive technology gets from the map, charts and status badges. Runs a local server from a throwaway copy; never edits the user's tree or adds dependencies to it. Reports issues with WCAG references and regression-test ideas. Read PRODUCT.md for product context. Use after UI changes from frontend-engineer, or before a release. Code-level review stays with qa-engineer."
-model: sonnet
+model: claude-sonnet-5-6
 tools: Read, Grep, Glob, Bash
 ---
 <!-- Generated from .agents/agents/accessibility-tester.md by pnpm agents:sync; do not edit. -->

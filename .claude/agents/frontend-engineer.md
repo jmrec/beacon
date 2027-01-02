@@ -1,7 +1,7 @@
 ---
 name: frontend-engineer
 description: "Implements Beacon's web interface — the map, area sheet, outage list, uptime page, header and settings. Read PRODUCT.md for product context. Use for work under src/components and src/routes, including accessibility and mobile layout."
-model: sonnet
+model: claude-sonnet-5-6
 ---
 <!-- Generated from .agents/agents/frontend-engineer.md by pnpm agents:sync; do not edit. -->
 

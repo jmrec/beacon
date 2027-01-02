@@ -146,10 +146,10 @@ describe("parseAgent", () => {
 });
 
 describe("renderClaude", () => {
-  it.each(ALL_ROLES)("keeps model: sonnet for %s", (name) => {
+  it.each(ALL_ROLES)("keeps model: claude-sonnet-5-6 for %s", (name) => {
     const rendered = renderClaude(makeAgent(name));
     expect(rendered).toMatch(/^---\n/);
-    expect(rendered).toContain("\nmodel: sonnet\n");
+    expect(rendered).toContain("\nmodel: claude-sonnet-5-6\n");
     expect(rendered).toContain("name: " + name + "\n");
   });
 
