@@ -169,4 +169,21 @@ export class InMemoryOutageStore implements OutageStore {
     }
     return found;
   }
+
+  async listPlacements(
+    range: TimeRange,
+    utilityId?: string,
+  ): Promise<Map<string, SavedPlacement>> {
+    const found = new Map<string, SavedPlacement>();
+    for (const advisory of await this.listAdvisories(range, utilityId)) {
+      const key = placementKey(
+        advisory.utilityId ?? DEFAULT_UTILITY_ID,
+        advisory.kind,
+        advisory.id,
+      );
+      const placement = this.placements.get(key);
+      if (placement) found.set(key, structuredClone(placement));
+    }
+    return found;
+  }
 }

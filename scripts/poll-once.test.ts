@@ -121,6 +121,19 @@ afterEach(() => {
 });
 
 describe("runPollOnce", () => {
+  it("never requests a paused source, even when schedules are bypassed", async () => {
+    const fetchMock = stubFetch();
+    const summary = await runPollOnce({
+      store: new InMemoryOutageStore(),
+      now: NOW,
+      respectSchedule: false,
+    });
+    expect(summary.utilitiesPolled).toBe(1);
+    const urls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.filter((url) => url.includes("brownoutba"))).toEqual([]);
+  });
+
   it("performs zero fetches and returns the frozen summary", async () => {
     const fetchMock = stubFetch();
     const store = new InMemoryOutageStore();

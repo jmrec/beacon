@@ -7,9 +7,11 @@ import {
   filterActiveUtilities,
   getUtility,
   listActiveUtilities,
+  listPolledUtilities,
   loadUtilities,
   outageRecordOf,
   type UtilityConfig,
+  updatesPausedSince,
   utilityConfigSchema,
 } from "./utilities.ts";
 
@@ -25,6 +27,15 @@ describe("outageRecordOf", () => {
   it("is partial for the all-utilities scope and unknown ids", () => {
     expect(outageRecordOf(ALL_UTILITIES_ID)).toBe("partial");
     expect(outageRecordOf("nope")).toBe("partial");
+  });
+});
+
+describe("paused sources", () => {
+  it("polls only BENECO while keeping every utility listed", () => {
+    expect(listPolledUtilities().map((u) => u.id)).toEqual(["beneco"]);
+    expect(listActiveUtilities().length).toBeGreaterThan(1);
+    expect(updatesPausedSince("beneco")).toBeNull();
+    expect(updatesPausedSince("aleco")).toBeInstanceOf(Date);
   });
 });
 

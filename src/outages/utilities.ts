@@ -76,6 +76,29 @@ export function outageRecordOf(utilityId: string): OutageRecord {
     : "partial";
 }
 
+/**
+ * Sources Beacon has stopped polling, and since when. Their saved history stays
+ * available, but nothing newer is known. Delete a line to resume polling.
+ */
+const PAUSED_SOURCES: Partial<Record<UtilityConfig["sourceType"], Date>> = {
+  // No permission yet to collect brownoutba.com's data.
+  brownoutba: new Date("2027-01-03T00:30:00+08:00"),
+};
+
+/** When updates stopped for this utility, or null while it is still polled. */
+export function updatesPausedSince(utilityId: string | undefined): Date | null {
+  const utility = utilityId ? getUtility(utilityId) : undefined;
+  return utility ? (PAUSED_SOURCES[utility.sourceType] ?? null) : null;
+}
+
+/** True when none of these utilities is being polled. */
+export function allUpdatesPaused(utilityIds: readonly string[]): boolean {
+  return (
+    utilityIds.length > 0 &&
+    utilityIds.every((id) => updatesPausedSince(id) !== null)
+  );
+}
+
 export function filterActiveUtilities(
   list: readonly UtilityConfig[],
 ): UtilityConfig[] {
@@ -84,4 +107,11 @@ export function filterActiveUtilities(
 
 export function listActiveUtilities(): UtilityConfig[] {
   return filterActiveUtilities(utilities);
+}
+
+/** Active utilities whose source is not paused. */
+export function listPolledUtilities(): UtilityConfig[] {
+  return listActiveUtilities().filter(
+    (utility) => updatesPausedSince(utility.id) === null,
+  );
 }

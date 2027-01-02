@@ -34,7 +34,7 @@ import {
 } from "../outages/outage-status";
 import { dateTimeText, flagText } from "../outages/outage-time";
 import type { Outage, OutageFeed } from "../outages/types";
-import { getUtility } from "../outages/utilities";
+import { getUtility, updatesPausedSince } from "../outages/utilities";
 import type { SheetNode } from "./sheet";
 import { Badge } from "./ui/badge";
 import { useIsMobile } from "./use-is-mobile";
@@ -478,7 +478,11 @@ export default function OutageList() {
         {!isLoading && !isError && data && (
           <>
             <div className="page-wrap px-4">
-              <Overview data={data} showUnscheduled={unscheduledEnabled} />
+              <Overview
+                data={data}
+                showUnscheduled={unscheduledEnabled}
+                showOngoing={updatesPausedSince(u) === null}
+              />
             </div>
             <div className="flex flex-col gap-4">
               <div className="page-wrap flex flex-wrap items-center justify-between gap-3 px-4">
@@ -707,9 +711,11 @@ function EmptyNote({ text }: { text: string }) {
 function Overview({
   data,
   showUnscheduled,
+  showOngoing,
 }: {
   data: OutageFeed;
   showUnscheduled: boolean;
+  showOngoing: boolean;
 }) {
   const total = data.unscheduled.length + data.scheduled.length;
   const ongoing = [...data.unscheduled, ...data.scheduled].filter(
@@ -745,12 +751,16 @@ function Overview({
           },
         ]
       : []),
-    {
-      label: "Ongoing",
-      value: String(ongoing),
-      icon: Activity,
-      iconClass: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
-    },
+    ...(showOngoing
+      ? [
+          {
+            label: "Ongoing",
+            value: String(ongoing),
+            icon: Activity,
+            iconClass: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+          },
+        ]
+      : []),
     {
       label: "Scheduled",
       value: String(data.scheduled.length),

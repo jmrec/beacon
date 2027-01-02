@@ -614,6 +614,83 @@ describe.each(factories)("OutageStore: %s", (_name, create) => {
     );
   });
 
+  it("lists the placements of the advisories in a range, and no others", async () => {
+    const range = {
+      from: at("2026-12-01T00:00:00Z"),
+      to: at("2026-12-10T00:00:00Z"),
+    };
+    const inside = advisory({
+      id: 1,
+      startsAt: at("2026-12-05T00:00:00Z"),
+      endsAt: at("2026-12-05T02:00:00Z"),
+    });
+    const began = advisory({
+      id: 2,
+      startsAt: at("2026-11-01T00:00:00Z"),
+      endsAt: at("2026-12-02T00:00:00Z"),
+    });
+    const open = advisory({
+      id: 3,
+      state: "ongoing",
+      startsAt: at("2026-11-20T00:00:00Z"),
+      endsAt: null,
+    });
+    const noStart = advisory({
+      id: 4,
+      state: "ongoing",
+      startsAt: null,
+      endsAt: null,
+    });
+    const before = advisory({
+      id: 5,
+      startsAt: at("2026-11-01T00:00:00Z"),
+      endsAt: at("2026-11-01T02:00:00Z"),
+    });
+    const after = advisory({
+      id: 6,
+      startsAt: at("2026-12-20T00:00:00Z"),
+      endsAt: at("2026-12-20T02:00:00Z"),
+    });
+    const unplaced = advisory({
+      id: 7,
+      startsAt: at("2026-12-06T00:00:00Z"),
+      endsAt: at("2026-12-06T02:00:00Z"),
+    });
+    const other = advisory({
+      id: 8,
+      utilityId: "aleco",
+      startsAt: at("2026-12-05T00:00:00Z"),
+      endsAt: at("2026-12-05T02:00:00Z"),
+    });
+    const all = [inside, began, open, noStart, before, after, unplaced, other];
+    await store.upsertAdvisories(all);
+    const keyOf = (a: Advisory): AdvisoryKey => ({
+      utilityId: a.utilityId ?? DEFAULT_UTILITY_ID,
+      kind: a.kind,
+      id: a.id,
+    });
+    await store.savePlacements(
+      all.filter((a) => a !== unplaced).map((a) => placementFor(keyOf(a))),
+    );
+
+    const scoped = await store.listPlacements(range, DEFAULT_UTILITY_ID);
+    expect([...scoped.keys()].sort()).toEqual([
+      "beneco:unscheduled:1",
+      "beneco:unscheduled:2",
+      "beneco:unscheduled:3",
+      "beneco:unscheduled:4",
+    ]);
+    expect(scoped.get("beneco:unscheduled:1")).toEqual(
+      placementFor(keyOf(inside)),
+    );
+    const everyone = await store.listPlacements(range);
+    expect([...everyone.keys()]).toContain("aleco:unscheduled:8");
+    expect(everyone.size).toBe(5);
+    // Same advisories as listAdvisories, so callers can pair the two.
+    const listed = await store.listAdvisories(range, DEFAULT_UTILITY_ID);
+    expect(listed).toHaveLength(5); // the unplaced one is listed, with no placement
+  });
+
   it("ignores empty and missing keys when deleting", async () => {
     const range = {
       from: at("2026-11-01T00:00:00Z"),

@@ -1,7 +1,7 @@
 import { DEFAULT_UTILITY_ID } from "../utilities.ts";
 import type { Advisory } from "./types.ts";
 
-const TOLERANCE_MS = 60 * 60 * 1000;
+export const TWIN_TOLERANCE_MS = 60 * 60 * 1000;
 
 export const normalizeArea = (area: string) =>
   area
@@ -37,8 +37,8 @@ export function isTwin(
   const { startsAt: from, endsAt: to } = scheduled;
   const { startsAt, endsAt } = unscheduled;
   if (!from || !to || !startsAt) return false;
-  const windowStart = from.getTime() - TOLERANCE_MS;
-  const windowEnd = to.getTime() + TOLERANCE_MS;
+  const windowStart = from.getTime() - TWIN_TOLERANCE_MS;
+  const windowEnd = to.getTime() + TWIN_TOLERANCE_MS;
   const end = endsAt ?? now;
   return startsAt.getTime() >= windowStart && end.getTime() <= windowEnd;
 }

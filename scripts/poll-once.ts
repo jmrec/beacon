@@ -29,7 +29,7 @@ import type {
 } from "../src/outages/store/types.ts";
 import {
   DEFAULT_UTILITY_ID,
-  listActiveUtilities,
+  listPolledUtilities,
   type UtilityConfig,
 } from "../src/outages/utilities.ts";
 import {
@@ -256,7 +256,7 @@ export async function runPollOnce(options: {
   if (options.frozen) return { frozen: true, utilitiesPolled: 0 };
 
   const store = options.store;
-  const allUtilities = options.utilities ?? listActiveUtilities();
+  const allUtilities = options.utilities ?? listPolledUtilities();
   const now = options.now ?? new Date();
   const respectSchedule = options.respectSchedule ?? true;
   const scheduleWindowMs =

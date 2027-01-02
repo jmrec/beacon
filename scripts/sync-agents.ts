@@ -30,7 +30,7 @@ export const DEFAULT_DIRS: SyncDirs = {
 };
 
 interface ClaudePolicy {
-  model: "sonnet";
+  model: "claude-sonnet-5-6";
   tools?: readonly string[];
 }
 
@@ -42,13 +42,13 @@ interface CodexPolicy {
 // instead of forwarding the source tools list (read_file, edit_file, ...).
 // Unknown roles fail loudly so a new role cannot silently get the wrong tools.
 const CLAUDE_POLICY: Record<string, ClaudePolicy> = {
-  "accessibility-tester": { model: "sonnet", tools: ["Read", "Grep", "Glob", "Bash"] },
-  "backend-engineer": { model: "sonnet" },
-  "change-guide": { model: "sonnet", tools: ["Read", "Grep", "Glob", "Bash"] },
-  "frontend-engineer": { model: "sonnet" },
-  "mutation-tester": { model: "sonnet", tools: ["Read", "Grep", "Glob", "Bash"] },
-  "qa-engineer": { model: "sonnet", tools: ["Read", "Grep", "Glob", "Bash"] },
-  "security-tester": { model: "sonnet", tools: ["Read", "Grep", "Glob", "Bash"] },
+  "accessibility-tester": { model: "claude-sonnet-5-6", tools: ["Read", "Grep", "Glob", "Bash"] },
+  "backend-engineer": { model: "claude-sonnet-5-6" },
+  "change-guide": { model: "claude-sonnet-5-6", tools: ["Read", "Grep", "Glob", "Bash"] },
+  "frontend-engineer": { model: "claude-sonnet-5-6" },
+  "mutation-tester": { model: "claude-sonnet-5-6", tools: ["Read", "Grep", "Glob", "Bash"] },
+  "qa-engineer": { model: "claude-sonnet-5-6", tools: ["Read", "Grep", "Glob", "Bash"] },
+  "security-tester": { model: "claude-sonnet-5-6", tools: ["Read", "Grep", "Glob", "Bash"] },
 };
 
 // No model is set for Codex: subagents inherit the parent session model.

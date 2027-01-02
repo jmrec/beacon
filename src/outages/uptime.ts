@@ -2,6 +2,7 @@ import { pcodeAtLevel } from "../lib/psgc.ts";
 import type { BarangayScope } from "../resolver/area-types.ts";
 import { SystemClock } from "./adms/clock.ts";
 import type { Clock, FeederBarangayPair } from "./adms/types.ts";
+import { knownEnd } from "./advisory/downtime.ts";
 import { linkTwins } from "./advisory/link.ts";
 import type { Advisory } from "./advisory/types.ts";
 import { ReferenceCache, reachOf, type ServedBarangay } from "./areas/reach.ts";
@@ -114,6 +115,8 @@ export interface BarangayNotice {
   startsAt: Date | null;
   endsAt: Date | null;
   reach: NoticeReach;
+  /** Updates stopped before its end was known. */
+  unconfirmed?: true;
 }
 
 export interface BarangayPlanned extends PlannedAdvisory {
@@ -295,7 +298,7 @@ export class UptimeService {
           feederRaw: advisory.feederRaw,
           area: advisory.area,
           startsAt: advisory.startsAt,
-          endsAt: advisory.endsAt,
+          endsAt: knownEnd(advisory),
         });
         continue;
       }
@@ -421,8 +424,9 @@ export class UptimeService {
         area: advisory.area,
         reason: advisory.reason,
         startsAt: advisory.startsAt,
-        endsAt: advisory.endsAt,
+        endsAt: knownEnd(advisory),
         reach,
+        ...(advisory.state === "unconfirmed" ? { unconfirmed: true } : {}),
       });
     }
     notices.sort(

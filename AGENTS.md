@@ -53,7 +53,7 @@ pushes) to the user.
 
 - Subagent definitions: generated `.claude/agents/*.md` (`pnpm agents:sync`; never hand-edit).
 - Delegate via the Agent tool naming the project subagent (for example `qa-engineer`).
-- Model: `sonnet` from the generated frontmatter for every role.
+- Model: `claude-sonnet-5-6` from the generated frontmatter for every role.
 - Read-only roles (`qa-engineer`, `change-guide`, `mutation-tester`, `security-tester`, `accessibility-tester`) are restricted to `Read, Grep, Glob, Bash`; the two engineers are unrestricted.
 - Hooks: `.claude/settings.json` (LikeC4 PostToolUse on Edit|Write) and `.claude/settings.local.json` (impeccable/shadcn MCP) stay as configured.
 

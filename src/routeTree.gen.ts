@@ -14,14 +14,14 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as FeedersRouteImport } from './routes/feeders'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OutagesRouteImport } from './routes/outages'
 import { Route as SummaryRouteImport } from './routes/summary'
 import { Route as UptimeRouteImport } from './routes/uptime'
 import { Route as UtilitiesRouteImport } from './routes/utilities'
 import { Route as DevResolverRouteImport } from './routes/dev/resolver'
-import { Route as ApiV1OutagesRouteImport } from './routes/api/v1/outages'
-import { Route as ApiV1UptimeRouteImport } from './routes/api/v1/uptime'
-import { Route as ApiV1UtilitiesRouteImport } from './routes/api/v1/utilities'
+import { Route as DocsApiRouteImport } from './routes/docs.api'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +46,11 @@ const FeedersRoute = FeedersRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OutagesRoute = OutagesRouteImport.update({
@@ -73,19 +78,14 @@ const DevResolverRoute = DevResolverRouteImport.update({
   path: '/dev/resolver',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1OutagesRoute = ApiV1OutagesRouteImport.update({
-  id: '/api/v1/outages',
-  path: '/api/v1/outages',
+const DocsApiRoute = DocsApiRouteImport.update({
+  id: '/docs/api',
+  path: '/docs/api',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1UptimeRoute = ApiV1UptimeRouteImport.update({
-  id: '/api/v1/uptime',
-  path: '/api/v1/uptime',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiV1UtilitiesRoute = ApiV1UtilitiesRouteImport.update({
-  id: '/api/v1/utilities',
-  path: '/api/v1/utilities',
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -95,14 +95,14 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/feeders': typeof FeedersRoute
   '/map': typeof MapRoute
+  '/mcp': typeof McpRoute
   '/outages': typeof OutagesRoute
   '/summary': typeof SummaryRoute
   '/uptime': typeof UptimeRoute
   '/utilities': typeof UtilitiesRoute
   '/dev/resolver': typeof DevResolverRoute
-  '/api/v1/outages': typeof ApiV1OutagesRoute
-  '/api/v1/uptime': typeof ApiV1UptimeRoute
-  '/api/v1/utilities': typeof ApiV1UtilitiesRoute
+  '/docs/api': typeof DocsApiRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -110,14 +110,14 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/feeders': typeof FeedersRoute
   '/map': typeof MapRoute
+  '/mcp': typeof McpRoute
   '/outages': typeof OutagesRoute
   '/summary': typeof SummaryRoute
   '/uptime': typeof UptimeRoute
   '/utilities': typeof UtilitiesRoute
   '/dev/resolver': typeof DevResolverRoute
-  '/api/v1/outages': typeof ApiV1OutagesRoute
-  '/api/v1/uptime': typeof ApiV1UptimeRoute
-  '/api/v1/utilities': typeof ApiV1UtilitiesRoute
+  '/docs/api': typeof DocsApiRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -126,14 +126,14 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/feeders': typeof FeedersRoute
   '/map': typeof MapRoute
+  '/mcp': typeof McpRoute
   '/outages': typeof OutagesRoute
   '/summary': typeof SummaryRoute
   '/uptime': typeof UptimeRoute
   '/utilities': typeof UtilitiesRoute
   '/dev/resolver': typeof DevResolverRoute
-  '/api/v1/outages': typeof ApiV1OutagesRoute
-  '/api/v1/uptime': typeof ApiV1UptimeRoute
-  '/api/v1/utilities': typeof ApiV1UtilitiesRoute
+  '/docs/api': typeof DocsApiRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -143,14 +143,14 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/feeders'
     | '/map'
+    | '/mcp'
     | '/outages'
     | '/summary'
     | '/uptime'
     | '/utilities'
     | '/dev/resolver'
-    | '/api/v1/outages'
-    | '/api/v1/uptime'
-    | '/api/v1/utilities'
+    | '/docs/api'
+    | '/api/v1/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -158,14 +158,14 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/feeders'
     | '/map'
+    | '/mcp'
     | '/outages'
     | '/summary'
     | '/uptime'
     | '/utilities'
     | '/dev/resolver'
-    | '/api/v1/outages'
-    | '/api/v1/uptime'
-    | '/api/v1/utilities'
+    | '/docs/api'
+    | '/api/v1/$'
   id:
     | '__root__'
     | '/'
@@ -173,14 +173,14 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/feeders'
     | '/map'
+    | '/mcp'
     | '/outages'
     | '/summary'
     | '/uptime'
     | '/utilities'
     | '/dev/resolver'
-    | '/api/v1/outages'
-    | '/api/v1/uptime'
-    | '/api/v1/utilities'
+    | '/docs/api'
+    | '/api/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -189,14 +189,14 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   FeedersRoute: typeof FeedersRoute
   MapRoute: typeof MapRoute
+  McpRoute: typeof McpRoute
   OutagesRoute: typeof OutagesRoute
   SummaryRoute: typeof SummaryRoute
   UptimeRoute: typeof UptimeRoute
   UtilitiesRoute: typeof UtilitiesRoute
   DevResolverRoute: typeof DevResolverRoute
-  ApiV1OutagesRoute: typeof ApiV1OutagesRoute
-  ApiV1UptimeRoute: typeof ApiV1UptimeRoute
-  ApiV1UtilitiesRoute: typeof ApiV1UtilitiesRoute
+  DocsApiRoute: typeof DocsApiRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -236,6 +236,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/outages': {
       id: '/outages'
       path: '/outages'
@@ -271,25 +278,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevResolverRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/outages': {
-      id: '/api/v1/outages'
-      path: '/api/v1/outages'
-      fullPath: '/api/v1/outages'
-      preLoaderRoute: typeof ApiV1OutagesRouteImport
+    '/docs/api': {
+      id: '/docs/api'
+      path: '/docs/api'
+      fullPath: '/docs/api'
+      preLoaderRoute: typeof DocsApiRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/uptime': {
-      id: '/api/v1/uptime'
-      path: '/api/v1/uptime'
-      fullPath: '/api/v1/uptime'
-      preLoaderRoute: typeof ApiV1UptimeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/utilities': {
-      id: '/api/v1/utilities'
-      path: '/api/v1/utilities'
-      fullPath: '/api/v1/utilities'
-      preLoaderRoute: typeof ApiV1UtilitiesRouteImport
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -301,14 +301,14 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   FeedersRoute: FeedersRoute,
   MapRoute: MapRoute,
+  McpRoute: McpRoute,
   OutagesRoute: OutagesRoute,
   SummaryRoute: SummaryRoute,
   UptimeRoute: UptimeRoute,
   UtilitiesRoute: UtilitiesRoute,
   DevResolverRoute: DevResolverRoute,
-  ApiV1OutagesRoute: ApiV1OutagesRoute,
-  ApiV1UptimeRoute: ApiV1UptimeRoute,
-  ApiV1UtilitiesRoute: ApiV1UtilitiesRoute,
+  DocsApiRoute: DocsApiRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

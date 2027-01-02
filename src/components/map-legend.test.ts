@@ -21,6 +21,7 @@ describe("summarizeMapLegend", () => {
       active: 0,
       resolved: 0,
       scheduled: 0,
+      unconfirmed: 0,
     });
   });
 
@@ -41,6 +42,23 @@ describe("summarizeMapLegend", () => {
       active: 2,
       resolved: 2,
       scheduled: 1,
+      unconfirmed: 0,
+    });
+  });
+
+  it("counts unconfirmed outages in both feeds separately from active", () => {
+    const feed: OutageFeed = {
+      unscheduled: [
+        makeOutage(1, { kind: "unscheduled", state: "unconfirmed" }),
+        makeOutage(2, { kind: "unscheduled", state: "ongoing" }),
+      ],
+      scheduled: [makeOutage(3, { kind: "scheduled", state: "unconfirmed" })],
+    };
+    expect(summarizeMapLegend(feed)).toEqual({
+      active: 1,
+      resolved: 0,
+      scheduled: 0,
+      unconfirmed: 2,
     });
   });
 });

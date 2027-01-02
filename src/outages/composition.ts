@@ -17,6 +17,7 @@ import {
   D1OutageStore,
 } from "./store/d1-store.ts";
 import { InMemoryOutageStore } from "./store/memory-store.ts";
+import { withPausedSources } from "./store/paused-store.ts";
 import type { OutageStore } from "./store/types.ts";
 import { UptimeService } from "./uptime.ts";
 import { UtilitiesOverviewService } from "./utilities-overview.ts";
@@ -67,7 +68,8 @@ function createAreaSearch(d1?: D1Executor): AreaSearchService {
 
 async function getRuntime(): Promise<Runtime> {
   if (runtime) return runtime;
-  const { store, d1 } = await createStore();
+  const { store: saved, d1 } = await createStore();
+  const store = withPausedSources(saved);
   runtime = {
     store,
     areaSearch: createAreaSearch(d1),
@@ -87,11 +89,18 @@ async function getRuntime(): Promise<Runtime> {
 export async function getOutageServices(): Promise<
   Pick<
     Runtime,
-    "overlay" | "feed" | "uptime" | "analytics" | "overview" | "areaSearch"
+    | "store"
+    | "overlay"
+    | "feed"
+    | "uptime"
+    | "analytics"
+    | "overview"
+    | "areaSearch"
   >
 > {
   const current = await getRuntime();
   return {
+    store: current.store,
     overlay: current.overlay,
     feed: current.feed,
     uptime: current.uptime,

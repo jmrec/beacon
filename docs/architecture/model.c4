@@ -27,7 +27,9 @@ model {
       The Worker at `beacon.jmrecondo.com` serves reads and its Cron Trigger
       dispatches GitHub Actions `poll.yml` every five minutes. The poll gates
       each utility by its own UTC cron schedule (BENECO every 5 minutes, the
-      132 brownoutba utilities every 15). Checked AI answers and pre-computed
+      132 brownoutba utilities every 15). brownoutba.com polling is paused
+      since 3 January 2027; its saved history is still served, with no current
+      status. Checked AI answers and pre-computed
       `advisory_placements` are saved in D1, and the map adds the answers to
       the matcher's reading.
     '''
@@ -123,6 +125,14 @@ model {
         description '''
           `/about`: static page rendered from `src/data/about.md`; not in the
           primary navigation.
+        '''
+      }
+
+      apiDocsPage = component "API docs page" {
+        technology "TanStack Router"
+        description '''
+          `/docs/api`: server-rendered from the generated OpenAPI document;
+          linked from the footer and About.
         '''
       }
 
@@ -396,16 +406,35 @@ model {
         '''
       }
 
-      openDataApi = component "Open Data API" {
-        technology "TanStack Start server routes · src/server/open-data-api.ts"
+      mcpServer = component "MCP server" {
+        technology "@tanstack/ai-mcp · src/server/mcp"
         description '''
-          Read-only public JSON API under `/api/v1` (`src/routes/api/v1/`),
-          CORS-enabled (`GET`, `OPTIONS` with a preflight 204) with JSON error
+          Read-only MCP server for AI assistants at `/mcp` (`src/routes/mcp.ts`),
+          stateless and without sign-in, loaded on first use. Tools:
+          `find_place`, `current_outages` (by utility or PSGC code, at most 3
+          utilities a call), `outage_history` (BENECO only, 90 days) and
+          `uptime`. They reuse the Open Data API's queries and history access
+          rule. Answers say when Beacon does not know, so an empty list is not
+          read as "no outage". The `MCP_LIMITER` rate limit binding allows 300
+          requests a minute per IP address (429 with `Retry-After`) and lets
+          requests through when the binding is missing.
+        '''
+      }
+
+      openDataApi = component "Open Data API" {
+        technology "Hono · @hono/zod-openapi · src/server/open-data-app.ts"
+        description '''
+          Read-only public JSON API under `/api/v1`. One catch-all route
+          (`src/routes/api/v1/$.ts`) passes requests to a lazily loaded Hono
+          app, CORS-enabled (`GET`, `OPTIONS` with a preflight 204) with JSON error
           objects and a `meta` envelope (`version: "v1"`, `generatedAt`,
           `psgcVersion: "Q2_2024"`, attribution). Defaults: `utility=beneco`,
           `period=today`, uptime `window=30d` (only 7d, 30d, and 90d accepted).
           `GET /api/v1/utilities` lists active utilities with their franchise
-          metadata (cache 1 h / 1 day). `GET /api/v1/outages?utility=&period=`
+          metadata (cache 1 h / 1 day). Each utility, and the `meta` of the
+          outage and uptime endpoints, has `updatesPausedSince` (ISO time or
+          null); open outages of a paused utility have status `unconfirmed`,
+          never `ongoing`. `GET /api/v1/outages?utility=&period=`
           (`period` stays the legacy today / this_week / last_week) returns
           the normalized advisories plus overlay-resolved 10-digit PSGC areas
           and unresolved count (60 s / 300 s / stale-while-revalidate 600 s).
@@ -419,6 +448,16 @@ model {
           barangay pcodes using the pre-sliced per-utility gazetteer on
           assets.jmrecondo.com. Internal or dev-only fields and secrets are
           never exposed. No write path.
+          `GET /outages/history` (up to 90 Philippine days; kind, state and
+          PSGC filters; cursor paging; JSON or CSV) and `GET /analytics` are
+          limited to source types on the allowlist in
+          `src/server/open-data/access.ts` (BENECO only, until brownoutba.com
+          gives permission); others get 403 `HISTORY_NOT_AVAILABLE`. The rule
+          sits in the query functions, not the routes. `GET /places` searches
+          PSGC places. `GET /openapi.json` is generated from the schemas. The
+          `API_LIMITER` rate limit binding allows 60 requests a minute per IP
+          and location (429 `RATE_LIMITED`), and lets requests through when
+          it is missing; IPs are not stored or logged.
         '''
       }
 
@@ -558,7 +597,9 @@ model {
       run = component "Poller CLI" {
         technology "tsx script (pnpm poll:once)"
         description '''
-          `scripts/poll-once.ts`; loads the national geo bundle once, builds
+          `scripts/poll-once.ts`; skips utilities whose source is listed in
+          `PAUSED_SOURCES` (`src/outages/utilities.ts`), even with `--force`
+          (currently brownoutba). Loads the national geo bundle once, builds
           one poller per active utility in `src/data/utilities.json` (one
           utility's failure does not block another; `beneco-adms` utilities
           use the advisory and mapping clients, brownoutba utilities use
@@ -645,6 +686,9 @@ model {
         brownoutba = component "brownoutba.com adapter" {
           technology "fetch · cheerio"
           description '''
+            Paused since 3 January 2027 (`PAUSED_SOURCES`): no requests are
+            made, and `withPausedSources` marks its still-open advisories
+            `unconfirmed` when they are read.
             `src/providers/brownoutba`. Fetches only the root
             `https://brownoutba.com/` (never `/advisories`) (15s timeout,
             text/html check, 5 MB cap), sending an identifying `User-Agent`
@@ -926,6 +970,10 @@ model {
   user -> beacon.web.utilitiesPage "browses electric utilities"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"
   user -> beacon.web.aboutPage "reads about Beacon"
+  user -> beacon.web.apiDocsPage "reads how to use the API"
+  beacon.web.apiDocsPage -> beacon.server.openDataApi "getApiDocs() (OpenAPI document)" {
+    technology "TanStack Start server function"
+  }
   user -> beacon.web.homeAreaChip "sets the current area"
 
   beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? })" {
@@ -1029,6 +1077,14 @@ model {
   }
 
   beacon.server.feed -> beacon.d1 "read advisories"
+  beacon.server.mcpServer -> beacon.server.areaSearch "find_place"
+  beacon.server.mcpServer -> beacon.server.feed "current_outages: getFeed"
+  beacon.server.mcpServer -> beacon.server.overlayFn "current_outages: getOverlay"
+  beacon.server.mcpServer -> beacon.server.uptimeFn "uptime: getUptime, getBarangayUptime, listBarangays"
+  beacon.server.mcpServer -> beacon.d1 "outage_history: advisories and placements; failed checks and recording start"
+  beacon.server.openDataApi -> beacon.server.areaSearch "search places"
+  beacon.server.openDataApi -> beacon.d1 "read advisories and placements for outage history"
+  beacon.server.openDataApi -> beacon.server.analyticsFn "getAnalytics (allowlisted sources)"
   beacon.server.openDataApi -> beacon.server.feed "getFeed(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.overlayFn "getOverlay(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.uptimeFn "getUptime, getBarangayUptime, listUptimeBarangays"

@@ -10,6 +10,7 @@ import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { rememberUtility } from "#/components/utility-preference.ts";
 import { getUtilitiesOverview } from "#/outages/outage.functions.ts";
 import type { RangeSearch } from "#/outages/outage-range.ts";
+import { updatesPausedSince } from "#/outages/utilities.ts";
 import type {
   IslandGroup,
   UtilitiesOverview,
@@ -302,6 +303,11 @@ function UtilityCard({
             ? "Unscheduled + Scheduled"
             : "Scheduled only"}
         </span>
+        {updatesPausedSince(item.id) && (
+          <span className="rounded-none border border-(--line) px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase">
+            Updates paused
+          </span>
+        )}
       </div>
 
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-(--line) pt-3 text-xs font-semibold">

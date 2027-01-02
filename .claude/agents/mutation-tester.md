@@ -1,7 +1,7 @@
 ---
 name: mutation-tester
 description: "Tries to break Beacon's tests by planting small, plausible bugs (mutants) in the code under test and checking whether any test fails. Reports surviving mutants — bugs the suite would miss — with the test that would catch each. Works only in a throwaway copy; never edits the user's working tree. Read PRODUCT.md for product context. Use after a change gains tests, or when asked how strong a test file really is."
-model: sonnet
+model: claude-sonnet-5-6
 tools: Read, Grep, Glob, Bash
 ---
 <!-- Generated from .agents/agents/mutation-tester.md by pnpm agents:sync; do not edit. -->

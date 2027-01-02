@@ -6,7 +6,9 @@ export type AdvisoryState =
   | "restored"
   | "scheduled"
   | "cancelled"
-  | "withdrawn";
+  | "withdrawn"
+  // Read side only: updates stopped before its end was known. Never stored.
+  | "unconfirmed";
 
 export interface Advisory {
   id: number;

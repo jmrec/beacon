@@ -1,7 +1,7 @@
 ---
 name: security-tester
 description: "Actively probes Beacon for security weaknesses — prompt injection into the area resolver, server function input abuse, server-only code or secrets reaching the browser, unsafe rendering of advisory text, dev-only endpoints exposed in production, and dependency/config issues. Attacks only a local copy and a local server; never BENECO, the LLM provider or anything deployed. Read-only on the user's tree; reports proofs of concept and regression-test ideas. Read PRODUCT.md for product context. Use before a release or after changes to the resolver, server functions, env handling or rendering of feed text. Per-change review stays with qa-engineer."
-model: sonnet
+model: claude-sonnet-5-6
 tools: Read, Grep, Glob, Bash
 ---
 <!-- Generated from .agents/agents/security-tester.md by pnpm agents:sync; do not edit. -->

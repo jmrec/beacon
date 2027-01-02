@@ -117,6 +117,11 @@ export interface PlacementStore {
   loadPlacements(
     keys: readonly AdvisoryKey[],
   ): Promise<Map<string, SavedPlacement>>;
+  /** The saved placements of the advisories `listAdvisories(range, utilityId)` would return, in one read. */
+  listPlacements(
+    range: TimeRange,
+    utilityId?: string,
+  ): Promise<Map<string, SavedPlacement>>;
 }
 
 export type OutageStore = AdvisoryStore &
