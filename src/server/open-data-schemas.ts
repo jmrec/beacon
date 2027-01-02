@@ -595,6 +595,14 @@ export const historyResponse = envelope(
               "Place names Beacon could not match. Such outages stay in the results.",
             ),
           ),
+        atPlace: z
+          .enum(["yes", "unclear"])
+          .optional()
+          .openapi(
+            d(
+              "Only with `pcode`. unclear: matched only through its feeder, which serves many areas, so it may not have reached the place.",
+            ),
+          ),
       }),
     ),
     nextCursor: z
@@ -617,6 +625,30 @@ export const historyResponse = envelope(
       .openapi(
         d(
           "Only with `pcode`: outages in range that could not be placed on any area, so the filter could not match them.",
+        ),
+      ),
+    unclearOutages: z
+      .number()
+      .int()
+      .optional()
+      .openapi(d("Only with `pcode`: how many of `total` are `unclear`.")),
+    unmatched: z
+      .object({
+        total: z.number().int(),
+        outages: z.array(
+          z.object({
+            id: z.number().int(),
+            kind: z.enum(["scheduled", "unscheduled"]),
+            startsAt: isoPht("Start, Philippine time."),
+            feeder: z.string().nullable(),
+            area: z.string().openapi(d("The utility's own wording.")),
+          }),
+        ),
+      })
+      .optional()
+      .openapi(
+        d(
+          "Only with `pcode`: outages in range that are not in `total` but may belong there, because their place could not be pinned down. Same city first, then newest, at most 20.",
         ),
       ),
   }),

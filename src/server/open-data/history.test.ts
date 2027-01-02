@@ -422,6 +422,46 @@ describe("history places", () => {
     expect(page.unplacedOutages).toBe(1);
   });
 
+  it("marks feeder matches unclear and lists what it could not rule out", async () => {
+    const byFeeder = async (id: number) => {
+      const placed = await store.loadPlacements([
+        { utilityId: "beneco", kind: "unscheduled", id },
+      ]);
+      const [saved] = placed.values();
+      await store.savePlacements([{ ...saved, placedBy: "feeder" }]);
+    };
+    await byFeeder(2); // placed in Asin only through its feeder
+    await byFeeder(3); // placed in Buguias only through its feeder
+
+    const asin = await history({ pcode: ASIN });
+    expect(asin.outages.map((o) => [o.id, o.atPlace])).toEqual([
+      [1, "yes"],
+      [2, "unclear"],
+    ]);
+    expect(asin.unclearOutages).toBe(1);
+    // 3: a feeder guess elsewhere. 5: part of the city. 6: place unknown.
+    expect(asin.unmatched).toMatchObject({
+      total: 3,
+      outages: [{ id: 5 }, { id: 3 }, { id: 6, area: "Area 6" }],
+    });
+    // 4 spares Asin by name, so it is ruled out.
+    expect(asin.unmatched?.outages.map((o) => o.id)).not.toContain(4);
+
+    const all = await history();
+    expect(all.outages[0]).not.toHaveProperty("atPlace");
+    expect(all.unmatched).toBeUndefined();
+  });
+
+  it("lists at most 20 unmatched outages and counts them all", async () => {
+    for (let id = 100; id < 125; id++) {
+      await add(advisory(id, { startsAt: at(1) }), [], ["Somewhere"]);
+    }
+    const { unmatched } = await history({ pcode: IRISAN });
+    expect(unmatched?.outages).toHaveLength(20);
+    expect(unmatched?.total).toBeGreaterThanOrEqual(25);
+    expect(unmatched?.outages[0].id).toBe(5); // same city, though older
+  });
+
   it("keeps unresolved outages in unfiltered results with their names", async () => {
     const page = await history();
     const unresolved = page.outages.find((o) => o.id === 6);

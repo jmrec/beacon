@@ -83,7 +83,14 @@ export interface HistoryOutage {
   areas: HistoryArea[];
   /** Places in the wording that Beacon could not match to a PSGC area. */
   unresolved: string[];
+  /** Only with `pcode`. unclear: matched only through its feeder, so it may not have reached the place. */
+  atPlace?: "yes" | "unclear";
 }
+
+export type UnmatchedOutage = Pick<
+  HistoryOutage,
+  "id" | "kind" | "startsAt" | "feeder" | "area"
+>;
 
 export interface HistoryPage {
   range: { from: string; to: string };
@@ -94,7 +101,17 @@ export interface HistoryPage {
   outageRecord: OutageRecord;
   /** Only with `pcode`: outages in range that could not be placed on any area, so no place filter can match them. */
   unplacedOutages?: number;
+  /** Only with `pcode`: how many of `total` are `unclear`. */
+  unclearOutages?: number;
+  /**
+   * Only with `pcode`: outages in range that are not in `total` but may belong
+   * there, because their place is unknown, guessed from the feeder, or only
+   * partly named. Same city first, then newest, at most 20.
+   */
+  unmatched?: { total: number; outages: UnmatchedOutage[] };
 }
+
+const MAX_UNMATCHED = 20;
 
 export interface HistoryDeps {
   /** The read-only store from composition.ts, which knows which sources are paused. */
@@ -260,6 +277,32 @@ export function reaches(areas: readonly HistoryArea[], pcode: string): boolean {
   );
 }
 
+/**
+ * How an outage relates to a place. A feeder serves many areas, so an outage
+ * placed only by its feeder is never a sure match, and may belong to a place
+ * the feeder does not list. "unmatched": not found there, but not ruled out.
+ */
+export function placeMatch(
+  placed: Pick<AreaOverlayOutage, "municipalities" | "placedBy" | "unresolved">,
+  areas: readonly HistoryArea[],
+  pcode: string,
+): "yes" | "unclear" | "unmatched" | null {
+  const byFeeder = placed.placedBy === "feeder";
+  if (reaches(areas, pcode)) return byFeeder ? "unclear" : "yes";
+  const city =
+    areaLevelOfPsgc(pcode) === "barangay"
+      ? pcodeAtLevel(pcode, "city")
+      : undefined;
+  const open =
+    byFeeder ||
+    areas.length === 0 ||
+    areas.some((a) => a.pcode === null && a.scope !== "not_affected") ||
+    placed.unresolved.length > 0 ||
+    (city !== undefined &&
+      areas.some((a) => a.pcode === city && a.scope === "partial"));
+  return open ? "unmatched" : null;
+}
+
 async function place(
   store: OutageStore,
   utilityId: string,
@@ -363,6 +406,8 @@ export async function getHistory(
   let candidates = matching;
   let placedAll: AreaOverlayOutage[] | undefined;
   let unplaced: number | undefined;
+  let matches: ReturnType<typeof placeMatch>[] = [];
+  let unmatched: HistoryPage["unmatched"];
   if (pcode) {
     // One read for every saved placement in the range, not one per 30 outages.
     placedAll = await place(
@@ -372,9 +417,35 @@ export async function getHistory(
       await store.listPlacements(span, input.utilityId),
     );
     unplaced = placedAll.filter((p) => areasOf(p).length === 0).length;
-    const keep = placedAll.map((p) => reaches(areasOf(p), pcode as string));
+    const all = placedAll.map((p) =>
+      placeMatch(p, areasOf(p), pcode as string),
+    );
+    const city = pcodeAtLevel(pcode, "city");
+    const nearby = new Set(
+      matching.filter((_, i) =>
+        areasOf((placedAll as AreaOverlayOutage[])[i]).some(
+          (a) => a.pcode && city && pcodeAtLevel(a.pcode, "city") === city,
+        ),
+      ),
+    );
+    const keep = all.map((m) => m === "yes" || m === "unclear");
     candidates = matching.filter((_, i) => keep[i]);
     placedAll = placedAll.filter((_, i) => keep[i]);
+    matches = all.filter((_, i) => keep[i]);
+    // The same city first, so the cut leaves out the least likely ones.
+    const rest = matching
+      .filter((_, i) => all[i] === "unmatched")
+      .sort((a, b) => Number(nearby.has(b)) - Number(nearby.has(a)));
+    unmatched = {
+      total: rest.length,
+      outages: rest.slice(0, MAX_UNMATCHED).map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        startsAt: toIso(a.startsAt as Date),
+        feeder: a.feeder,
+        area: a.area,
+      })),
+    };
   }
 
   const startIndex = cursor
@@ -397,9 +468,17 @@ export async function getHistory(
   return {
     range: { from, to },
     total: candidates.length,
-    outages: page.map((a, i) =>
-      present(a, stateOf.get(a) as StatusKey, placedPage[i], input.utilityId),
-    ),
+    outages: page.map((a, i) => ({
+      ...present(
+        a,
+        stateOf.get(a) as StatusKey,
+        placedPage[i],
+        input.utilityId,
+      ),
+      ...(pcode
+        ? { atPlace: matches[startIndex + i] as "yes" | "unclear" }
+        : {}),
+    })),
     nextCursor:
       more && page.length > 0
         ? encodeCursor(positionOf(page[page.length - 1]))
@@ -407,6 +486,12 @@ export async function getHistory(
     coverageStart: coverageStart ? toIso(coverageStart) : null,
     outageRecord: outageRecordOf(input.utilityId),
     ...(unplaced !== undefined ? { unplacedOutages: unplaced } : {}),
+    ...(unmatched
+      ? {
+          unclearOutages: matches.filter((m) => m === "unclear").length,
+          unmatched,
+        }
+      : {}),
   };
 }
 

@@ -27,6 +27,7 @@ const BENGUET = "1401100000";
 const BAGUIO = "1430300000";
 const ASIN = "1430300002";
 const IRISAN = "1430300013";
+const LA_TRINIDAD = "1401110000";
 
 const advisory = (id: number, overrides: Partial<Advisory> = {}): Advisory => ({
   id,
@@ -58,7 +59,11 @@ const city = (
 
 let raw: InMemoryOutageStore;
 
-async function add(a: Advisory, municipalities: MunicipalityAffect[] = []) {
+async function add(
+  a: Advisory,
+  municipalities: MunicipalityAffect[] = [],
+  placedBy: "rules" | "feeder" = "rules",
+) {
   await raw.upsertAdvisories([a]);
   await raw.savePlacements([
     {
@@ -68,7 +73,7 @@ async function add(a: Advisory, municipalities: MunicipalityAffect[] = []) {
       areaKey: resolutionKey(a.area, a.feeder),
       gazetteerVersion: "v",
       rulesVersion: MATCHING_RULES_VERSION,
-      placedBy: "rules",
+      placedBy,
       affected: {},
       unresolved: [],
       updatedAt: NOW,
@@ -270,6 +275,82 @@ describe("current_outages", () => {
     expect(notes).toContain("Beacon does not know");
   });
 
+  it("answers current and planned outages separately", async () => {
+    const notesFor = async () =>
+      (
+        await call("current_outages", { utility: "beneco", pcode: ASIN })
+      ).data.utilities[0].notes.join(" ");
+    const noCurrent = "no current outage placed here for BENECO";
+    const noPlanned =
+      "No upcoming planned outage placed here is listed for BENECO in the next 14 days. BENECO may still announce some.";
+
+    const empty = await notesFor();
+    expect(empty).toContain(noCurrent);
+    expect(empty).toContain(noPlanned);
+
+    await add(advisory(1), [city("whole")]);
+    const ongoing = await notesFor();
+    expect(ongoing).not.toContain(noCurrent);
+    expect(ongoing).toContain(noPlanned);
+
+    await add(advisory(1, { state: "restored", endsAt: at(1) }), [
+      city("whole"),
+    ]);
+    await add(
+      advisory(2, {
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: at(-48),
+        endsAt: at(-52),
+      }),
+      [city("whole")],
+    );
+    const planned = await notesFor();
+    expect(planned).toContain(noCurrent);
+    expect(planned).not.toContain("No upcoming planned outage");
+  });
+
+  it("does not deny a planned outage that is under way", async () => {
+    await add(
+      advisory(1, { kind: "scheduled", state: "scheduled", endsAt: at(-2) }),
+      [city("whole")],
+    );
+    const { data } = await call("current_outages", { pcode: ASIN });
+    expect(data.utilities[0].outages).toMatchObject([
+      { id: 1, kind: "scheduled", state: "ongoing" },
+    ]);
+    const notes = data.utilities[0].notes.join(" ");
+    expect(notes).not.toContain("No planned outage");
+    expect(notes).toContain("No upcoming planned outage");
+  });
+
+  it("keeps a sure match when unclear ones fill the list", async () => {
+    for (let id = 1; id <= 21; id++) {
+      await add(advisory(id), [city("whole")], "feeder");
+    }
+    await add(
+      advisory(50, {
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: at(-48),
+        endsAt: at(-52),
+      }),
+      [city("whole")],
+    );
+    const { data } = await call("current_outages", { pcode: BAGUIO });
+    expect(data.utilities[0].outages[0]).toMatchObject({
+      id: 50,
+      atPlace: "yes",
+    });
+  });
+
+  it("does not say a paused utility has nothing planned", async () => {
+    const { data } = await call("current_outages", { utility: "aleco" });
+    const notes = data.utilities[0].notes.join(" ");
+    expect(notes).toContain("any announced after its updates stopped");
+    expect(notes).not.toContain("may still announce");
+  });
+
   it("says when recent checks failed, and when nothing was ever recorded", async () => {
     await raw.recordGap({
       at: at(0.1),
@@ -344,6 +425,28 @@ describe("current_outages", () => {
     expect(data.utilities[0].outages[0].feeder).toHaveLength(300);
   });
 
+  it("marks a feeder match unclear, wherever the feeder points", async () => {
+    await add(advisory(1), [city("whole")], "feeder");
+    await add(
+      advisory(2, { startsAt: at(3) }),
+      [city("whole", "La Trinidad", LA_TRINIDAD)],
+      "feeder",
+    );
+    await add(advisory(3, { startsAt: at(4) }), [
+      city("whole", "La Trinidad", LA_TRINIDAD),
+    ]);
+    const { data } = await call("current_outages", { pcode: BAGUIO });
+    expect(
+      data.utilities[0].outages.map((o: { id: number; atPlace: string }) => [
+        o.id,
+        o.atPlace,
+      ]),
+    ).toEqual([
+      [1, "unclear"],
+      [2, "unclear"],
+    ]);
+  });
+
   it("does not answer for a utility that does not serve the place", async () => {
     const { data } = await call("current_outages", {
       utility: "aleco",
@@ -375,6 +478,46 @@ describe("current_outages", () => {
 });
 
 describe("outage_history", () => {
+  it("separates sure, feeder-only and unmatched outages at a place", async () => {
+    await add(advisory(1), [city("whole")]);
+    await add(advisory(2, { startsAt: at(3) }), [city("whole")], "feeder");
+    await add(
+      advisory(3, { startsAt: at(4), area: "Tublay: Parts of Caponga" }),
+      [city("whole", "La Trinidad", LA_TRINIDAD)],
+      "feeder",
+    );
+    const { data } = await call("outage_history", { pcode: BAGUIO });
+    expect(data).toMatchObject({
+      total: 2,
+      totalUnclear: 1,
+      outages: [
+        { id: 1, atPlace: "yes" },
+        { id: 2, atPlace: "unclear" },
+      ],
+      unmatched: [{ id: 3, advisoryArea: "Tublay: Parts of Caponga" }],
+    });
+    const notes = data.notes.join(" ");
+    expect(notes).toContain("totalUnclear: 1 of 2");
+    expect(notes).toContain("not ruled out for this place: 1");
+
+    const first = (await call("outage_history", { pcode: BAGUIO, limit: 1 }))
+      .data;
+    const second = (
+      await call("outage_history", {
+        pcode: BAGUIO,
+        limit: 1,
+        cursor: first.nextCursor,
+      })
+    ).data;
+    expect(second.outages).toMatchObject([{ id: 2, atPlace: "unclear" }]);
+    expect(first).toHaveProperty("unmatched");
+    expect(second).not.toHaveProperty("unmatched");
+
+    const all = (await call("outage_history", {})).data;
+    expect(all).not.toHaveProperty("unmatched");
+    expect(all).not.toHaveProperty("totalUnclear");
+  });
+
   it("returns one page, the total and a link", async () => {
     await add(advisory(1), [city("whole")]);
     await add(advisory(2, { startsAt: at(30) }), [city("whole")]);
@@ -405,13 +548,14 @@ describe("outage_history", () => {
     expect(data.notes.join(" ")).toContain("check current_outages");
   });
 
-  it("warns that a barangay search leaves out city-level outages", async () => {
+  it("lists city-level outages a barangay search cannot match", async () => {
     await add(advisory(1), [city("partial")]);
     const barangay = await call("outage_history", { pcode: ASIN });
     expect(barangay.data.total).toBe(0);
-    expect(barangay.data.notes.join(" ")).toContain("part of the city");
+    expect(barangay.data.unmatched).toMatchObject([{ id: 1 }]);
     const whole = await call("outage_history", { pcode: BAGUIO });
-    expect(whole.data.notes.join(" ")).not.toContain("part of the city");
+    expect(whole.data).toMatchObject({ total: 1, totalUnclear: 0 });
+    expect(whole.data).not.toHaveProperty("unmatched");
   });
 
   it("refuses history for any utility but BENECO", async () => {
@@ -446,6 +590,28 @@ describe("uptime", () => {
     expect(data.beaconUrl).toBe(
       `https://beacon.jmrecondo.com/uptime?u=beneco&b=${ASIN}&w=7d`,
     );
+  });
+
+  it("rounds to one decimal, never up to 100", async () => {
+    await add(
+      advisory(1, { state: "restored", startsAt: at(20), endsAt: at(3) }),
+      [city("whole")],
+    );
+    const long = (await call("uptime", { pcode: ASIN, window: "90d" })).data;
+    expect(long.uptimePct).toBeLessThan(99.9);
+    expect(long.uptimePct).toBe(Number(long.uptimePct.toFixed(1)));
+
+    await add(
+      advisory(1, { state: "restored", startsAt: at(3.02), endsAt: at(3) }),
+      [city("whole")],
+    );
+    const brief = (await call("uptime", { pcode: ASIN, window: "90d" })).data;
+    expect(brief.downtimeMs).toBeGreaterThan(0);
+    expect(brief.uptimePct).toBe(99.9);
+
+    const { feeders } = (await call("uptime", { window: "90d" })).data;
+    const feeder = feeders.find((f: { outages: number }) => f.outages > 0);
+    expect(feeder.uptimePct).toBe(99.9);
   });
 
   /** A feeder that serves Asin, so its outages can reach it. */
