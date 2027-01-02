@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import {
   hydrateUtilityPreference,
@@ -13,7 +13,9 @@ export default function UtilityGate({ children }: { children: ReactNode }) {
   const { u } = useSearch({ from: "__root__" });
   const preference = useUtilityPreference();
   const navigate = useNavigate();
-  const gate = utilityGateState(u, preference);
+  // Docs do not depend on a utility, so they render on the server too.
+  const isDocs = useLocation({ select: (l) => l.pathname.startsWith("/docs") });
+  const gate = isDocs ? "all" : utilityGateState(u, preference);
 
   useEffect(() => {
     hydrateUtilityPreference();

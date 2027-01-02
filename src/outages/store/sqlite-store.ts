@@ -11,6 +11,7 @@ import {
   encodeResolution,
   placementKey,
 } from "./codec.ts";
+import { advisoryRangeSql, placementRangeSql } from "./range-sql.ts";
 import { isOpen } from "./rules.ts";
 import type {
   AdvisoryKey,
@@ -128,18 +129,8 @@ export class SqliteOutageStore implements OutageStore {
     range: TimeRange,
     utilityId?: string,
   ): Promise<Advisory[]> {
-    const filter = utilityId === undefined ? "" : " AND utility_id = ?";
-    const params =
-      utilityId === undefined
-        ? [range.to.getTime(), range.from.getTime()]
-        : [range.to.getTime(), range.from.getTime(), utilityId];
-    const rows = this.db
-      .prepare(
-        `SELECT data FROM advisories
-         WHERE ((starts_at IS NULL AND state = 'ongoing')
-            OR (starts_at <= ? AND ends_at >= ?))${filter}`,
-      )
-      .all(...params) as { data: string }[];
+    const { sql, params } = advisoryRangeSql("data", range, utilityId);
+    const rows = this.db.prepare(sql).all(...params) as { data: string }[];
     return rows.map((row) => decodeAdvisory(row.data));
   }
 
@@ -381,6 +372,23 @@ export class SqliteOutageStore implements OutageStore {
       if (row) {
         found.set(placementKey(utilityId, kind, id), decodePlacement(row.data));
       }
+    }
+    return found;
+  }
+
+  async listPlacements(
+    range: TimeRange,
+    utilityId?: string,
+  ): Promise<Map<string, SavedPlacement>> {
+    const { sql, params } = placementRangeSql(range, utilityId);
+    const rows = this.db.prepare(sql).all(...params) as { data: string }[];
+    const found = new Map<string, SavedPlacement>();
+    for (const row of rows) {
+      const placement = decodePlacement(row.data);
+      found.set(
+        placementKey(placement.utilityId, placement.kind, placement.id),
+        placement,
+      );
     }
     return found;
   }

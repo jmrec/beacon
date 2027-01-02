@@ -169,3 +169,25 @@ describe("OverlayService all-utilities behavior", () => {
     });
   });
 });
+
+describe("OverlayService order", () => {
+  it("lists newest start first, then kind and id, whatever the store returns", async () => {
+    const store = new InMemoryOutageStore();
+    await store.upsertAdvisories([
+      advisory({ id: 1, startsAt: at(3) }),
+      advisory({ id: 2, startsAt: at(1) }),
+      advisory({ id: 3, startsAt: at(2) }),
+      advisory({
+        id: 4,
+        kind: "scheduled",
+        state: "scheduled",
+        startsAt: at(2),
+        endsAt: at(-1),
+      }),
+      advisory({ id: 5, startsAt: at(2) }),
+    ]);
+    const overlay = new OverlayService({ store, clock });
+    const outages = await overlay.getOverlay("today", ALL_UTILITIES_ID);
+    expect(outages.map((o) => o.outageId)).toEqual([2, 4, 5, 3, 1]);
+  });
+});

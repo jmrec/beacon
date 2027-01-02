@@ -134,6 +134,9 @@ export default function Footer() {
             <Link to="/map" className={FOOTER_LINK}>
               Map
             </Link>
+            <Link to="/docs/api" className={FOOTER_LINK}>
+              API
+            </Link>
             <a
               href={GITHUB_URL}
               target="_blank"

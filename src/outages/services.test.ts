@@ -403,12 +403,12 @@ describe("OverlayService", () => {
       }),
     ]);
     const outages = await overlay.getOverlay("today");
-    expect(outages.map((o) => o.outageId)).toEqual([20, 21, 22]);
-    expect(outages[0]).toMatchObject({
+    expect(outages.map((o) => o.outageId)).toEqual([21, 20, 22]);
+    expect(outages[1]).toMatchObject({
       ongoing: true,
       resolvedRecently: false,
     });
-    expect(outages[1]).toMatchObject({
+    expect(outages[0]).toMatchObject({
       ongoing: false,
       resolvedRecently: false,
       scheduled: true,

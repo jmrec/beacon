@@ -29,6 +29,11 @@ export default {
         name: "beacon-db",
         id: "443a9a79-46f4-4901-96ab-7af2133cb700",
       },
+      API_LIMITER: {
+        type: "rate-limit" as const,
+        namespace: "1001",
+        simple: { limit: 60, period: 60 as const },
+      },
       GEO_BUNDLE_BASE_URL: text(
         "https://assets.jmrecondo.com/ph-administrative-boundaries/q2-2024",
       ),

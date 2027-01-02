@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@hono/zod-openapi": "^1.8.0",
     "@js-temporal/polyfill": "^0.5.1",
     "@t3-oss/env-core": "^0.13.10",
     "@tailwindcss/vite": "^4.1.18",
@@ -66,6 +67,7 @@
     "cmdk": "^1.1.1",
     "cn": "^0.2.4",
     "croner": "^11.2.1",
+    "hono": "^5.0.8",
     "lucide-react": "^0.577.0",
     "maplibre-gl": "^6.6.0",
     "minisearch": "^7.3.0",

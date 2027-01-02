@@ -128,6 +128,14 @@ model {
         '''
       }
 
+      apiDocsPage = component "API docs page" {
+        technology "TanStack Router"
+        description '''
+          `/docs/api`: server-rendered from the generated OpenAPI document;
+          linked from the footer and About.
+        '''
+      }
+
       areaSheet = component "Area sheet" {
         technology "shadcn Sheet · TanStack Table"
         description '''
@@ -399,10 +407,11 @@ model {
       }
 
       openDataApi = component "Open Data API" {
-        technology "TanStack Start server routes · src/server/open-data-api.ts"
+        technology "Hono · @hono/zod-openapi · src/server/open-data-app.ts"
         description '''
-          Read-only public JSON API under `/api/v1` (`src/routes/api/v1/`),
-          CORS-enabled (`GET`, `OPTIONS` with a preflight 204) with JSON error
+          Read-only public JSON API under `/api/v1`. One catch-all route
+          (`src/routes/api/v1/$.ts`) passes requests to a lazily loaded Hono
+          app, CORS-enabled (`GET`, `OPTIONS` with a preflight 204) with JSON error
           objects and a `meta` envelope (`version: "v1"`, `generatedAt`,
           `psgcVersion: "Q2_2024"`, attribution). Defaults: `utility=beneco`,
           `period=today`, uptime `window=30d` (only 7d, 30d, and 90d accepted).
@@ -424,6 +433,16 @@ model {
           barangay pcodes using the pre-sliced per-utility gazetteer on
           assets.jmrecondo.com. Internal or dev-only fields and secrets are
           never exposed. No write path.
+          `GET /outages/history` (up to 90 Philippine days; kind, state and
+          PSGC filters; cursor paging; JSON or CSV) and `GET /analytics` are
+          limited to source types on the allowlist in
+          `src/server/open-data/access.ts` (BENECO only, until brownoutba.com
+          gives permission); others get 403 `HISTORY_NOT_AVAILABLE`. The rule
+          sits in the query functions, not the routes. `GET /places` searches
+          PSGC places. `GET /openapi.json` is generated from the schemas. The
+          `API_LIMITER` rate limit binding allows 60 requests a minute per IP
+          and location (429 `RATE_LIMITED`), and lets requests through when
+          it is missing; IPs are not stored or logged.
         '''
       }
 
@@ -936,6 +955,10 @@ model {
   user -> beacon.web.utilitiesPage "browses electric utilities"
   user -> beacon.web.feedersPage "looks up what a feeder reaches"
   user -> beacon.web.aboutPage "reads about Beacon"
+  user -> beacon.web.apiDocsPage "reads how to use the API"
+  beacon.web.apiDocsPage -> beacon.server.openDataApi "getApiDocs() (OpenAPI document)" {
+    technology "TanStack Start server function"
+  }
   user -> beacon.web.homeAreaChip "sets the current area"
 
   beacon.web.map -> beacon.server.overlayFn "getOutageOverlay({ from, to, range, utilityId? })" {
@@ -1039,6 +1062,9 @@ model {
   }
 
   beacon.server.feed -> beacon.d1 "read advisories"
+  beacon.server.openDataApi -> beacon.server.areaSearch "search places"
+  beacon.server.openDataApi -> beacon.d1 "read advisories and placements for outage history"
+  beacon.server.openDataApi -> beacon.server.analyticsFn "getAnalytics (allowlisted sources)"
   beacon.server.openDataApi -> beacon.server.feed "getFeed(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.overlayFn "getOverlay(period, utilityId)"
   beacon.server.openDataApi -> beacon.server.uptimeFn "getUptime, getBarangayUptime, listUptimeBarangays"

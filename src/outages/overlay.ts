@@ -51,7 +51,14 @@ export class OverlayService {
       ? this.reference.getAll(pairSet)
       : this.reference.get(pairSet, utilityId);
 
-    const active = linkTwins(advisories, now).flatMap((advisory) => {
+    // Stores promise no order: newest start first, then kind and id.
+    const ordered = linkTwins(advisories, now).sort(
+      (a, b) =>
+        (b.startsAt?.getTime() ?? 0) - (a.startsAt?.getTime() ?? 0) ||
+        a.kind.localeCompare(b.kind) ||
+        b.id - a.id,
+    );
+    const active = ordered.flatMap((advisory) => {
       const unconfirmed = advisory.state === "unconfirmed";
       const ongoing = isDowntimeAt(advisory, now);
       const resolvedRecently =

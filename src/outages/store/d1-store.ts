@@ -12,6 +12,7 @@ import {
   placementKey,
 } from "./codec.ts";
 import { pairsEqual } from "./diff.ts";
+import { advisoryRangeSql, placementRangeSql } from "./range-sql.ts";
 import { isOpen } from "./rules.ts";
 import type {
   AdvisoryKey,
@@ -238,17 +239,8 @@ export class D1OutageStore implements OutageStore {
     range: TimeRange,
     utilityId?: string,
   ): Promise<Advisory[]> {
-    const filter = utilityId === undefined ? "" : " AND utility_id = ?";
-    const params =
-      utilityId === undefined
-        ? [range.to.getTime(), range.from.getTime()]
-        : [range.to.getTime(), range.from.getTime(), utilityId];
-    const rows = await this.d1.query<{ data: string }>({
-      sql: `SELECT data FROM advisories
-            WHERE ((starts_at IS NULL AND state = 'ongoing')
-               OR (starts_at <= ? AND ends_at >= ?))${filter}`,
-      params,
-    });
+    const { sql, params } = advisoryRangeSql("data", range, utilityId);
+    const rows = await this.d1.query<{ data: string }>({ sql, params });
     return rows.map((row) => decodeAdvisory(row.data));
   }
 
@@ -526,6 +518,23 @@ export class D1OutageStore implements OutageStore {
           placement,
         );
       }
+    }
+    return found;
+  }
+
+  async listPlacements(
+    range: TimeRange,
+    utilityId?: string,
+  ): Promise<Map<string, SavedPlacement>> {
+    const { sql, params } = placementRangeSql(range, utilityId);
+    const rows = await this.d1.query<{ data: string }>({ sql, params });
+    const found = new Map<string, SavedPlacement>();
+    for (const row of rows) {
+      const placement = decodePlacement(row.data);
+      found.set(
+        placementKey(placement.utilityId, placement.kind, placement.id),
+        placement,
+      );
     }
     return found;
   }

@@ -89,11 +89,18 @@ async function getRuntime(): Promise<Runtime> {
 export async function getOutageServices(): Promise<
   Pick<
     Runtime,
-    "overlay" | "feed" | "uptime" | "analytics" | "overview" | "areaSearch"
+    | "store"
+    | "overlay"
+    | "feed"
+    | "uptime"
+    | "analytics"
+    | "overview"
+    | "areaSearch"
   >
 > {
   const current = await getRuntime();
   return {
+    store: current.store,
     overlay: current.overlay,
     feed: current.feed,
     uptime: current.uptime,

@@ -295,6 +295,7 @@ describe("Open Data API", () => {
         capabilities: active[0].capabilities,
         schedule: active[0].schedule,
         updatesPausedSince: null,
+        historyAvailable: true,
         provenance: active[0].provenance,
       });
       const paused = body.data.find((u: { id: string }) => u.id === "aleco");

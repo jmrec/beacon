@@ -140,14 +140,18 @@ export async function placeAdvisories(
   reference: AreaReference,
   pairs: readonly FeederBarangayPair[],
   items: readonly { advisory: Advisory; flags: PlacementFlags }[],
+  /** Saved placements already read for these items (`listPlacements`); a missing key means none is saved. */
+  preloaded?: Map<string, SavedPlacement>,
 ): Promise<AreaOverlayOutage[]> {
-  const placements = await store.loadPlacements(
-    items.map(({ advisory }) => ({
-      utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
-      kind: advisory.kind,
-      id: advisory.id,
-    })),
-  );
+  const placements =
+    preloaded ??
+    (await store.loadPlacements(
+      items.map(({ advisory }) => ({
+        utilityId: advisory.utilityId ?? DEFAULT_UTILITY_ID,
+        kind: advisory.kind,
+        id: advisory.id,
+      })),
+    ));
   const fresh = items.map(({ advisory }) => {
     const key = placementKey(
       advisory.utilityId ?? DEFAULT_UTILITY_ID,

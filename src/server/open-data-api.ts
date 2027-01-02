@@ -24,6 +24,7 @@ import {
   type UtilityConfig,
   updatesPausedSince,
 } from "../outages/utilities.ts";
+import { historyAllowedFor as historyAvailableFor } from "./open-data/access.ts";
 
 const API_VERSION = "v1";
 const PSGC_VERSION = "Q2_2024";
@@ -148,7 +149,9 @@ function isUptimeWindow(value: string): value is UptimeWindow {
 }
 
 /** ISO time Beacon stopped updating this utility, or null while it still does. */
-function pausedMeta(utilityId: string): { updatesPausedSince: string | null } {
+export function pausedMeta(utilityId: string): {
+  updatesPausedSince: string | null;
+} {
   return {
     updatesPausedSince: updatesPausedSince(utilityId)?.toISOString() ?? null,
   };
@@ -164,6 +167,7 @@ function publicUtility(utility: UtilityConfig) {
     capabilities: utility.capabilities,
     schedule: utility.schedule,
     ...pausedMeta(utility.id),
+    historyAvailable: historyAvailableFor(utility.sourceType),
     provenance: utility.provenance,
   };
 }

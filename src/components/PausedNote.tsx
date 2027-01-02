@@ -63,7 +63,12 @@ const NO_BANNER_PAGES = ["/summary", "/about"];
 export function PausedBanner() {
   const { u, scope } = useSearch({ from: "__root__" });
   const path = useLocation({ select: (l) => l.pathname.replace(/\/$/, "") });
-  if (NO_BANNER_PAGES.includes(path) || path.startsWith("/dev")) return null;
+  if (
+    NO_BANNER_PAGES.includes(path) ||
+    path.startsWith("/dev") ||
+    path.startsWith("/docs")
+  )
+    return null;
   const text =
     u && scope !== "national" && !ALL_UTILITIES_PAGES.includes(path)
       ? pausedNoteText(u)
