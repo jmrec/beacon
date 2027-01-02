@@ -37,8 +37,12 @@ import {
   getUtilityGeo,
 } from "#/outages/outage.functions.ts";
 import type { UptimeWindow } from "#/outages/uptime.ts";
-import { reportedOutagesLabel, uptimeLabel } from "#/outages/uptime-format.ts";
-import { getUtility, outageRecordOf } from "#/outages/utilities.ts";
+import {
+  reportedOutagesLabel,
+  uptimeLabel,
+  WITH_POWER_TEXT,
+} from "#/outages/uptime-format.ts";
+import { getUtility } from "#/outages/utilities.ts";
 
 const LINK =
   "inline-flex items-center gap-1.5 text-sm font-semibold text-(--lagoon-deep) underline-offset-4 hover:text-(--ed-red) hover:underline";
@@ -264,14 +268,13 @@ function PinnedRow({
     pending,
     failed,
     scheduledOnly,
-    partialRecord: utilityIds.some((id) => outageRecordOf(id) === "partial"),
   });
   const history = pickUptimeReport(historyResults)?.report;
   const historyText =
     history?.outageRecord === "partial"
       ? reportedOutagesLabel(history.outages)
       : history?.uptimePct != null
-        ? `${uptimeLabel(history.uptimePct)} with power`
+        ? `${uptimeLabel(history.uptimePct)} ${WITH_POWER_TEXT}`
         : null;
   const name = area.labels.primary;
   const fullName = [name, area.labels.secondary].filter(Boolean).join(", ");

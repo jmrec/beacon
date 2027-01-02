@@ -210,17 +210,12 @@ describe("areaStatusText", () => {
     expect(areaStatusText({ scheduledOnly: true })).toBe("No scheduled outage");
   });
 
-  it("shows no outage otherwise", () => {
-    expect(areaStatusText({})).toBe("No outage");
-    expect(areaStatusText({ ongoing: 0, restored: 0 })).toBe("No outage");
-    expect(areaStatusText({ scheduledOnly: false })).toBe("No outage");
-  });
-
-  it("says none was reported when the source misses outages", () => {
-    expect(areaStatusText({ partialRecord: true })).toBe("No outage reported");
-    expect(areaStatusText({ partialRecord: true, ongoing: 1 })).toBe(
-      "Outage now",
+  it("says none was reported, never that there is no outage", () => {
+    expect(areaStatusText({})).toBe("No outage reported");
+    expect(areaStatusText({ ongoing: 0, restored: 0 })).toBe(
+      "No outage reported",
     );
+    expect(areaStatusText({ scheduledOnly: false })).toBe("No outage reported");
   });
 });
 

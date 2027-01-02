@@ -3204,7 +3204,7 @@ export default function OutageMap({
               </>
             ) : (
               <p className="text-xs text-muted-foreground">
-                No color = no outage
+                No color = no outage reported
               </p>
             )}
           </CardFooter>
