@@ -28,7 +28,7 @@ model {
       dispatches GitHub Actions `poll.yml` every five minutes. The poll gates
       each utility by its own UTC cron schedule (BENECO every 5 minutes, the
       132 brownoutba utilities every 15). brownoutba.com polling is paused
-      since 2 January 2027; its saved history is still served, with no current
+      since 3 January 2027; its saved history is still served, with no current
       status. Checked AI answers and pre-computed
       `advisory_placements` are saved in D1, and the map adds the answers to
       the matcher's reading.
@@ -686,7 +686,7 @@ model {
         brownoutba = component "brownoutba.com adapter" {
           technology "fetch · cheerio"
           description '''
-            Paused since 2 January 2027 (`PAUSED_SOURCES`): no requests are
+            Paused since 3 January 2027 (`PAUSED_SOURCES`): no requests are
             made, and `withPausedSources` marks its still-open advisories
             `unconfirmed` when they are read.
             `src/providers/brownoutba`. Fetches only the root

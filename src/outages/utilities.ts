@@ -82,7 +82,7 @@ export function outageRecordOf(utilityId: string): OutageRecord {
  */
 const PAUSED_SOURCES: Partial<Record<UtilityConfig["sourceType"], Date>> = {
   // No permission yet to collect brownoutba.com's data.
-  brownoutba: new Date("2027-01-02T21:30:00+08:00"),
+  brownoutba: new Date("2027-01-03T00:30:00+08:00"),
 };
 
 /** When updates stopped for this utility, or null while it is still polled. */

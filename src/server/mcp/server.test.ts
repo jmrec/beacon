@@ -264,7 +264,7 @@ describe("current_outages", () => {
     const { data } = await call("current_outages", { utility: "aleco" });
     const notes = data.utilities[0].notes.join(" ");
     expect(data.utilities[0].updatesPausedSince).toBe(
-      "2027-01-02T21:30:00+08:00",
+      "2027-01-03T00:30:00+08:00",
     );
     expect(notes).toContain("stopped updating ALECO");
     expect(notes).toContain("Beacon does not know");
